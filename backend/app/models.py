@@ -1,0 +1,163 @@
+from datetime import date
+from typing import Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+def new_id() -> str:
+    return uuid4().hex
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+
+
+class Participant(Model):
+    id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=80)
+    role: Literal["Организатор", "Завпит", "Завснар", "Ремонтник", "Медик", "Участник"] = "Участник"
+    base_weight_g: int = Field(default=6000, ge=0, le=100000)
+    gender: Literal["male", "female", "unspecified"] = "unspecified"
+    load_factor: float = Field(default=1, gt=0, le=3)
+    exclusions: list[Literal["мясо", "рыба", "молоко", "глютен", "орехи"]] = Field(default_factory=list, max_length=5)
+
+    @model_validator(mode="after")
+    def automatic_load_factor(self):
+        self.load_factor = 0.7 if self.gender == "female" else 1.0
+        return self
+
+
+def product_key(name: str) -> str:
+    return " ".join(name.lower().replace("ё", "е").split())
+
+
+def default_shared(name: str) -> bool:
+    name = product_key(name)
+    return name in {"соль", "сахар", "масло", "сухое молоко", "молоко сухое", "специи", "приправы", "чай"} or name.startswith(("масло ", "чай ", "специи ", "приправы "))
+
+
+def food_id(meal_id: str, ingredient_id: str, name: str, carry_mode: str) -> str:
+    if carry_mode == "shared":
+        return "stock_" + product_key(name)
+    return f"food_{meal_id}:{ingredient_id}"
+
+
+class Ingredient(Model):
+    id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=80)
+    grams: float = Field(gt=0, le=5000)
+    kcal_per_100: float = Field(ge=0, le=1000)
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    carry_mode: Literal["meal", "shared"] = "meal"
+
+    @model_validator(mode="before")
+    @classmethod
+    def choose_default_carry_mode(cls, data):
+        if isinstance(data, dict) and "carry_mode" not in data:
+            data = {**data, "carry_mode": "shared" if default_shared(data.get("name", "")) else "meal"}
+        return data
+
+
+class Meal(Model):
+    id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    day: int = Field(ge=1, le=30)
+    kind: Literal["Завтрак", "Обед", "Ужин", "Перекус"]
+    title: str = Field(min_length=1, max_length=120)
+    ingredients: list[Ingredient] = Field(min_length=1, max_length=30)
+    cooking_minutes: int = Field(default=0, ge=0, le=180)
+
+
+class FoodPacking(Model):
+    packaging_g: int = Field(ge=0, le=2000)
+    packed: bool = False
+
+
+class Gear(Model):
+    id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=120)
+    category: Literal["Лагерь", "Кухня", "Топливо", "Ремнабор", "Аптечка", "Другое"] = "Другое"
+    weight_g: int = Field(gt=0, le=100000)
+    owner: str = Field(default="Общее", max_length=80)
+    packed: bool = False
+
+
+class Trip(Model):
+    schema_version: Literal[2] = 2
+    id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    version: int = Field(default=0, ge=0)
+    title: str = Field(min_length=1, max_length=120)
+    region: str = Field(default="", max_length=160)
+    start_date: date
+    end_date: date
+    notes: str = Field(default="", max_length=2000)
+    participants: list[Participant] = Field(min_length=1, max_length=40)
+    meals: list[Meal] = Field(default_factory=list, max_length=120)
+    gear: list[Gear] = Field(default_factory=list, max_length=500)
+    food_packing: dict[str, FoodPacking] = Field(default_factory=dict, max_length=5000)
+    assignments: dict[str, str] = Field(default_factory=dict, max_length=5000)
+    locked_ids: list[str] = Field(default_factory=list, max_length=5000)
+    distribution_hash: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="before")
+    @classmethod
+    def upgrade_legacy_document(cls, data):
+        if not isinstance(data, dict) or data.get("schema_version") == 2:
+            return data
+        from copy import deepcopy
+        data = deepcopy(data)
+        data["schema_version"] = 2
+        legacy = "balance_mode" in data or any(isinstance(p, dict) and ("capacity_g" in p or "portion_factor" in p) for p in data.get("participants", []))
+        if not legacy:
+            return data
+        data.pop("balance_mode", None)
+        for p in data.get("participants", []):
+            p.pop("capacity_g", None)
+            p.pop("portion_factor", None)
+        for meal in data.get("meals", []):
+            meal.pop("packaging_g", None)
+            meal.pop("packed", None)
+            for index, ingredient in enumerate(meal.get("ingredients", [])):
+                ingredient.setdefault("id", f"i{index}")
+        # Old whole-meal assignments cannot identify who holds each ingredient.
+        data["assignments"] = {k: v for k, v in data.get("assignments", {}).items() if k.startswith("gear_")}
+        data["locked_ids"] = [k for k in data.get("locked_ids", []) if k.startswith("gear_")]
+        data["food_packing"] = {}
+        data["distribution_hash"] = None
+        return data
+
+    @property
+    def days(self) -> int:
+        return (self.end_date - self.start_date).days + 1
+
+    @model_validator(mode="after")
+    def check_consistency(self):
+        if not 1 <= self.days <= 30:
+            raise ValueError("Продолжительность похода должна быть от 1 до 30 дней")
+        for items in [self.participants, self.meals, self.gear]:
+            ids = [item.id for item in items]
+            if len(ids) != len(set(ids)):
+                raise ValueError("Идентификаторы строк не должны повторяться")
+        if any(meal.day > self.days for meal in self.meals):
+            raise ValueError("Приём пищи находится за пределами дат похода")
+        if len(self.locked_ids) != len(set(self.locked_ids)):
+            raise ValueError("Закрепления не должны повторяться")
+        for meal in self.meals:
+            ids = [i.id for i in meal.ingredients]
+            if len(ids) != len(set(ids)):
+                raise ValueError("Идентификаторы ингредиентов одного блюда не должны повторяться")
+        cargo_ids = {f"gear_{g.id}" for g in self.gear} | {food_id(m.id, i.id, i.name, i.carry_mode) for m in self.meals for i in m.ingredients}
+        participant_ids = {p.id for p in self.participants}
+        if any(key not in cargo_ids or person not in participant_ids for key, person in self.assignments.items()):
+            raise ValueError("Назначение ссылается на отсутствующую вещь или участника")
+        if any(key not in self.assignments for key in self.locked_ids):
+            raise ValueError("Для закреплённой вещи нужно выбрать переносчика")
+        if any(key not in cargo_ids or key.startswith("gear_") for key in self.food_packing):
+            raise ValueError("Упаковка ссылается на отсутствующий продукт")
+        return self
+
+
+class GenerateRequest(Model):
+    trip: Trip
+    variant: Literal["balanced", "light", "simple"] = "balanced"
+

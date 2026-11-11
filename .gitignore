@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.db
+*.db-journal
+tmp/
+releases/
+.DS_Store
+*.tsbuildinfo
+.coverage
+
