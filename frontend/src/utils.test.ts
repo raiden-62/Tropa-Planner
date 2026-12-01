@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balanceKey, daysCount, defaultShared, getCargo, kcalPerDay, loadFactor, mealWeight, menuWarnings } from './utils';
+import { balanceKey, daysCount, defaultShared, getCargo, kcalPerDay, loadFactor, mealWeight, menuWarnings, sharedTrip } from './utils';
 import type { Trip } from './types';
 const trip: Trip = {
   schema_version: 2, id: 't', version: 1, title: 'Тест', region: '', start_date: '2027-07-01', end_date: '2027-07-03', notes: '',
@@ -12,6 +12,20 @@ const trip: Trip = {
   assignments: {}, locked_ids: [], distribution_hash: null, food_packing: {},
 };
 describe('packing and shared-load rules', () => {
+  it('removes personal restrictions from shared exports without changing the plan', () => {
+    const next = structuredClone(trip); next.participants[0].exclusions = ['молоко'];
+    const exported = sharedTrip(next);
+    expect(exported.participants[0]).not.toHaveProperty('exclusions');
+    expect(next.participants[0].exclusions).toEqual(['молоко']);
+    expect(exported.meals).toEqual(next.meals);
+  });
+  it('handles a member response with hidden restrictions', () => {
+    const next = structuredClone(trip);
+    delete next.participants[0].exclusions;
+    next.participants[0].exclusions_hidden = true;
+    expect(menuWarnings(next)).toEqual([]);
+    expect(sharedTrip(next).participants[0]).not.toHaveProperty('exclusions_hidden');
+  });
   it('includes both dates', () => expect(daysCount(trip)).toBe(3));
   it('uses equal portions regardless of gender and personal weight', () => {
     expect(mealWeight(trip.meals[0], trip)).toBe(90);

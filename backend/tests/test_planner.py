@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from backend.app.domain import PlanningError, cargo, demo_trip, distribute, fingerprint, food_cargo, generate, meal_weight, present
 from backend.app.main import MigrationBackup, TripRecord, create_app
 from backend.app.models import FoodPacking, Gear, Ingredient, Meal, Participant, Trip
+from backend.tests.helpers import claim, register
 
 
 def small_trip():
@@ -141,6 +142,7 @@ def test_legacy_migration_preserves_data_and_gear_locks():
 def test_api_conflicts_persistence_migration_and_backup(tmp_path):
     url=f"sqlite:///{tmp_path/'test.db'}"
     with TestClient(create_app(url,seed=False)) as c:
+        register(c)
         response=c.post("/api/trips",json=small_trip().model_dump(mode="json"));assert response.status_code==201
         saved=response.json()["trip"];saved["title"]="Новое название"
         assert c.put(f'/api/trips/{saved["id"]}',json=saved).json()["trip"]["version"]==2
@@ -150,10 +152,14 @@ def test_api_conflicts_persistence_migration_and_backup(tmp_path):
     engine=create_engine(url);legacy=legacy_document();legacy["id"]="legacy"
     with Session(engine) as db:db.add(TripRecord(id="legacy",version=4,payload=legacy,updated_at=datetime.now(timezone.utc)));db.commit()
     with TestClient(create_app(url,seed=False)) as c:
+        response = c.post("/api/auth/login", headers={"Origin": "http://testserver"}, json={"email": "owner@example.com", "password": "a long test password "})
+        assert response.status_code == 200
+        claim(c, "legacy")
         t=c.get("/api/trips/legacy").json()["trip"]
-        assert t["version"]==5 and t["schema_version"]==2 and t["assignments"]=={"gear_tent":"a"}
+        assert t["version"]==6 and t["schema_version"]==2 and t["assignments"]=={"gear_tent":"a"}
         paths=c.get("/api/openapi.json").json()["paths"]
-        assert sum(len([k for k in p if k in {"get","post","put"}]) for p in paths.values())==6
+        original_paths = ["/api/trips", "/api/trips/{trip_id}", "/api/plan/generate", "/api/plan/distribute"]
+        assert sum(len([k for k in paths[path] if k in {"get","post","put"}]) for path in original_paths)==6
     with Session(engine) as db:assert db.scalar(select(MigrationBackup)).payload==legacy
     engine.dispose()
 
@@ -165,6 +171,8 @@ def test_initial_snapshot_loads_once_and_preserves_edits(tmp_path):
     source.write_text(json.dumps([trip.model_dump(mode="json")], ensure_ascii=False), encoding="utf-8")
     url = f"sqlite:///{tmp_path/'shared.db'}"
     with TestClient(create_app(url, initial_trips_file=str(source))) as client:
+        register(client)
+        claim(client, trip.id)
         assert [t["id"] for t in client.get("/api/trips").json()] == [trip.id]
         saved = client.get(f"/api/trips/{trip.id}").json()["trip"]
         saved["title"] = "Изменено другом"
@@ -172,6 +180,8 @@ def test_initial_snapshot_loads_once_and_preserves_edits(tmp_path):
     # A restart must not depend on the snapshot or overwrite the edited trip.
     source.write_text("invalid JSON", encoding="utf-8")
     with TestClient(create_app(url, initial_trips_file=str(source))) as client:
+        response = client.post("/api/auth/login", headers={"Origin": "http://testserver"}, json={"email": "owner@example.com", "password": "a long test password "})
+        assert response.status_code == 200
         assert client.get(f"/api/trips/{trip.id}").json()["trip"]["title"] == "Изменено другом"
 
 
@@ -183,4 +193,5 @@ def test_invalid_snapshot_does_not_partially_seed(tmp_path):
         with TestClient(create_app(url, initial_trips_file=str(source))):
             pass
     with TestClient(create_app(url, seed=False)) as client:
+        register(client)
         assert client.get("/api/trips").json() == []

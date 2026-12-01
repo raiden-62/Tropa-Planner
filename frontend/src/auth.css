@@ -1,0 +1,10 @@
+.auth-page{min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f6f8ef}
+.auth-card{width:min(100%,440px);background:#fff;border:1px solid #e0e8d5;border-radius:14px;box-shadow:0 12px 40px #284b3a0b;padding:28px 0 6px}
+.auth-brand{display:flex;align-items:center;justify-content:center;gap:12px;color:#284b3a}.auth-brand h1{font-size:36px;letter-spacing:-2px}
+.auth-intro{text-align:center;padding:12px 27px;color:#718365;font-size:14px;line-height:1.8}.auth-card>.button{margin:0 27px 24px}
+.account-controls{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;font-size:12px}.account-controls span{color:#748168;overflow-wrap:anywhere;font-size:11px}.account-controls .button{align-self:flex-start;min-height:34px;padding:7px 12px}
+.access-notice{padding:12px 16px;background:#edf3e5;border:1px solid #dfe8d4;border-radius:6px;font-size:12px;line-height:1.7;margin-bottom:22px;color:#617a4e}
+.invitation-list{padding:0 27px 24px;display:flex;flex-direction:column;gap:12px}.invitation-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid #e6ecdc;font-size:13px}.invitation-list small{display:block;margin-top:6px;color:#748168;font-size:11px;line-height:1.7}
+.loading-panel>p{max-width:420px;line-height:1.8;margin:12px 0 20px}.form-fields input[readonly]{background:#f0f3eb;color:#748168}
+@media(max-width:600px){.topbar-end{gap:8px}.topbar-end .button{padding:8px;font-size:11px}.toolbar-info{flex-wrap:wrap;gap:8px}.invitation-list>div{align-items:flex-start}.auth-page{padding:14px}}
+@media print{.account-controls,.access-notice,.diet-tags{display:none!important}}

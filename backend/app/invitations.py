@@ -1,0 +1,122 @@
+import secrets
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .access import envelope, membership
+from .auth import database, identity, token_hash, utc
+from .db import Invitation, Membership, TripRecord, User
+from .models import Participant, Trip, new_id
+
+router = APIRouter(prefix="/api", tags=["Приглашения"])
+
+
+class InvitationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    participant_id: str | None = Field(default=None, max_length=80)
+
+
+def invitation_status(invite):
+    return {"id": invite.id, "participant_id": invite.participant_id, "created_at": utc(invite.created_at),
+            "status": "revoked" if invite.revoked else "used" if invite.used_by else "active"}
+
+
+@router.get("/trips/{trip_id}/invitations")
+def list_invitations(trip_id: str, user: User = Depends(identity), db: Session = Depends(database)):
+    membership(db, trip_id, user.id, edit=True)
+    invites = db.scalars(select(Invitation).where(Invitation.trip_id == trip_id).order_by(Invitation.created_at.desc())).all()
+    linked = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == trip_id)))
+    return {"invitations": [invitation_status(i) for i in invites], "linked_participant_ids": linked}
+
+
+@router.post("/trips/{trip_id}/invitations", status_code=201)
+def create_invitation(trip_id: str, data: InvitationInput, user: User = Depends(identity), db: Session = Depends(database)):
+    membership(db, trip_id, user.id, edit=True)
+    trip = Trip.model_validate(db.get(TripRecord, trip_id).payload)
+    if data.participant_id:
+        if data.participant_id not in {p.id for p in trip.participants}:
+            raise HTTPException(422, "Участник не найден")
+        if db.scalar(select(Membership).where(Membership.trip_id == trip_id, Membership.participant_id == data.participant_id)):
+            raise HTTPException(409, "Этот участник уже связан с аккаунтом")
+    token = secrets.token_urlsafe(32)
+    invite = Invitation(id=new_id(), trip_id=trip_id, token_hash=token_hash(token), participant_id=data.participant_id, created_at=datetime.now(timezone.utc), revoked=False)
+    db.add(invite)
+    db.commit()
+    # Fragment tokens are not sent as URLs to the web server or in referrers.
+    return {**invitation_status(invite), "token": token}
+
+
+@router.delete("/trips/{trip_id}/invitations/{invitation_id}", status_code=204)
+def revoke_invitation(trip_id: str, invitation_id: str, user: User = Depends(identity), db: Session = Depends(database)):
+    membership(db, trip_id, user.id, edit=True)
+    invite = db.get(Invitation, invitation_id)
+    if invite is None or invite.trip_id != trip_id:
+        raise HTTPException(404, "Приглашение не найдено")
+    db.execute(update(Invitation).where(Invitation.id == invitation_id, Invitation.used_by.is_(None)).values(revoked=True))
+    db.commit()
+
+
+class AcceptInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=30, max_length=200)
+
+
+@router.post("/invitations/preview")
+def preview_invitation(data: AcceptInput, user: User = Depends(identity), db: Session = Depends(database)):
+    invite = db.scalar(select(Invitation).where(Invitation.token_hash == token_hash(data.token)))
+    if invite is None or invite.revoked or (invite.used_by and invite.used_by != user.id):
+        raise HTTPException(404, "Приглашение недействительно или уже использовано")
+    record = db.get(TripRecord, invite.trip_id)
+    if record is None:
+        raise HTTPException(404, "Поход не найден")
+    return {"title": record.payload["title"], "trip_id": invite.trip_id, "already_joined": db.get(Membership, (invite.trip_id, user.id)) is not None}
+
+
+@router.post("/invitations/accept")
+def accept_invitation(data: AcceptInput, user: User = Depends(identity), db: Session = Depends(database)):
+    invite = db.scalar(select(Invitation).where(Invitation.token_hash == token_hash(data.token)))
+    if invite is None or invite.revoked or (invite.used_by and invite.used_by != user.id):
+        raise HTTPException(404, "Приглашение недействительно или уже использовано")
+    existing = db.get(Membership, (invite.trip_id, user.id))
+    record = db.get(TripRecord, invite.trip_id)
+    if record is None:
+        raise HTTPException(404, "Поход не найден")
+    if existing:
+        # Idempotent for existing members; do not consume another person's invitation.
+        return envelope(Trip.model_validate(record.payload), existing, db)
+    trip = Trip.model_validate(record.payload)
+    if invite.participant_id:
+        if invite.participant_id not in {p.id for p in trip.participants}:
+            raise HTTPException(409, "Участник удалён из плана. Попросите новую ссылку.")
+        if db.scalar(select(Membership).where(Membership.trip_id == trip.id, Membership.participant_id == invite.participant_id)):
+            raise HTTPException(409, "Этот участник уже связан с аккаунтом")
+        participant_id = invite.participant_id
+    else:
+        if len(trip.participants) >= 40:
+            raise HTTPException(409, "В походе уже 40 участников")
+        participant = Participant(name=user.name)
+        participant_id = participant.id
+        trip.participants.append(participant)
+        trip.distribution_hash = None
+        for packing in trip.food_packing.values():
+            packing.packed = False
+    expected = trip.version
+    trip.version += 1
+    # CAS on both invitation and trip serializes competing joins and organizer saves.
+    claimed = db.execute(update(Invitation).where(Invitation.id == invite.id, Invitation.used_by.is_(None), Invitation.revoked.is_(False)).values(used_by=user.id))
+    changed = db.execute(update(TripRecord).where(TripRecord.id == trip.id, TripRecord.version == expected).values(version=trip.version, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
+    if claimed.rowcount != 1 or changed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(409, "План или приглашение изменились. Повторите попытку.")
+    member = Membership(trip_id=trip.id, user_id=user.id, participant_id=participant_id, role="member")
+    db.add(member)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Участник уже присоединился. Обновите список походов.")
+    return envelope(trip, member, db)

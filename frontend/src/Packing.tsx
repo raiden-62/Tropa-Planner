@@ -5,26 +5,27 @@ import type { Cargo, Trip } from './types';
 import { daysCount, getCargo, productKey, weight } from './utils';
 
 type Props = {
+  readOnly: boolean;
   trip: Trip;
   edit: (change: (trip: Trip) => void) => void;
   assign: (id: string, person: string) => void;
   toggle: (item: Cargo) => void;
 };
 
-export default function Packing({ trip, edit, assign, toggle }: Props) {
+export default function Packing({ trip, edit, assign, toggle, readOnly }: Props) {
   const [day, setDay] = useState(1);
   const [selected, setSelected] = useState<Cargo | null>(null);
   const items = getCargo(trip).filter(i => i.kind === 'food');
   const shared = items.filter(i => i.scope === 'shared');
   const activeDay = Math.min(day, daysCount(trip));
   const daily = items.filter(i => i.scope === 'meal' && i.uses?.[0].day === activeDay);
-  const recipient = (i: Cargo) => <select className="assignee-select" aria-label={`Кто несёт: ${i.name}`} value={trip.assignments[i.id] || ''} onChange={e => assign(i.id, e.target.value)}><option value="">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>;
+  const recipient = (i: Cargo) => <select disabled={readOnly} className="assignee-select" aria-label={`Кто несёт: ${i.name}`} value={trip.assignments[i.id] || ''} onChange={e => assign(i.id, e.target.value)}><option value="">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>;
   const row = (i: Cargo, common: boolean) => <tr key={i.id}>
     <td className="name-cell"><strong className="product-name">{i.product}</strong>{common ? <details className="stock-uses"><summary>Когда и сколько выдавать · {i.uses?.length} раз</summary><ul>{i.uses?.map((use, index) => <li key={index}><span>День {use.day} · {use.kind.toLowerCase()}<small>{use.meal}</small></span><b>{weight(use.grams)}</b></li>)}</ul></details> : <span className="product-context">{i.uses?.[0].kind} · {i.uses?.[0].meal}</span>}</td>
     <td className="weight-cell">{weight(i.content_g!)}<small className="tare-note">+ {i.packaging_g} г тары</small></td>
     <td>{recipient(i)}</td>
-    <td className="align-center"><input type="checkbox" aria-label={`Упаковано: ${i.name}`} checked={i.packed} onChange={() => toggle(i)} /></td>
-    <td><button className="icon-button" aria-label={`Упаковка: ${i.name}`} onClick={() => setSelected(i)}><Pencil size={15} /></button></td>
+    <td className="align-center"><input disabled={readOnly} type="checkbox" aria-label={`Упаковано: ${i.name}`} checked={i.packed} onChange={() => toggle(i)} /></td>
+    <td>{!readOnly && <button className="icon-button" aria-label={`Упаковка: ${i.name}`} onClick={() => setSelected(i)}><Pencil size={15} /></button>}</td>
   </tr>;
   const table = (list: Cargo[], common: boolean) => <div className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Продукт</th><th className="align-right">Количество</th><th>Кто несёт</th><th className="align-center">Упаковано</th><th><span className="sr-only">Изменить упаковку</span></th></tr></thead><tbody>{list.map(i => row(i, common))}</tbody></table></div>{!list.length && <div className="packing-empty">{common ? 'Нет общих запасов. Выберите этот способ переноски у ингредиента в меню.' : 'Нет отдельных продуктов на этот день.'}</div>}</div>;
   return <>

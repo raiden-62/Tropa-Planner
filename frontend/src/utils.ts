@@ -32,19 +32,35 @@ export const dateRange = (trip: Pick<Trip, 'start_date' | 'end_date'>) => {
   const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
   return `${fmt(trip.start_date)} — ${fmt(trip.end_date)}, ${trip.start_date.slice(0, 4)}`;
 };
+let csrf = '';
+export const setCSRF = (token: string) => { csrf = token; };
+export class APIError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
 export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+    response = await fetch(`/api${path}`, { method, credentials: 'same-origin', headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method !== 'GET' && csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch { throw new Error('Не удалось связаться с сервером. Проверьте подключение и повторите попытку — ваши правки остаются на экране.'); }
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.message || data.detail || 'Не удалось выполнить действие');
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('session-expired'));
+    throw new APIError(data?.message || (typeof data?.detail === 'string' ? data.detail : '') || 'Не удалось выполнить действие', response.status);
+  }
   return data as T;
 }
 export function download(name: string, content: string, type: string) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([content], { type })); link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+export function sharedTrip(trip: Trip) {
+  const result = structuredClone(trip);
+  for (const person of result.participants) {
+    delete person.exclusions;
+    delete person.exclusions_hidden;
+  }
+  return result;
 }
 export function exportCSV(trip: Trip) {
   const rows = [['Поход', trip.title], ['Версия сохранения', String(trip.version)], ['Статус', 'Текущий черновик — проверьте распределение перед выходом'], ['Сформировано', new Date().toLocaleString('ru-RU')], [], ['Участник', 'Категория', 'Что взять', 'Вес, г', 'Упаковано']];
@@ -59,7 +75,7 @@ export function kcalPerDay(trip: Trip): number {
 }
 
 export function menuWarnings(trip: Trip): string[] {
-  const excluded = new Set(trip.participants.flatMap(p => p.exclusions));
-  return trip.meals.filter(m => m.ingredients.some(i => i.tags.some(t => excluded.has(t as typeof trip.participants[number]['exclusions'][number]))))
+  const excluded = new Set<string>(trip.participants.flatMap(p => p.exclusions || []));
+  return trip.meals.filter(m => m.ingredients.some(i => i.tags.some(t => excluded.has(t))))
     .map(m => `День ${m.day}, ${m.title}: есть исключённые группой продукты`);
 }

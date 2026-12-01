@@ -1,0 +1,51 @@
+import { useEffect, useState } from 'react';
+import { Modal } from './Editors';
+import type { Envelope, Trip } from './types';
+import { request } from './utils';
+
+type Invite = { id: string; participant_id: string | null; created_at: string; status: 'active' | 'used' | 'revoked' };
+type InviteList = { invitations: Invite[]; linked_participant_ids: string[] };
+
+export function Invitations({ trip, close }: { trip: Trip; close: () => void }) {
+  const [data, setData] = useState<InviteList>({ invitations: [], linked_participant_ids: [] });
+  const [participantId, setParticipantId] = useState('');
+  const [link, setLink] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const load = async () => setData(await request<InviteList>(`/trips/${trip.id}/invitations`));
+  useEffect(() => { void load().catch(e => setError(e.message)).finally(() => setLoading(false)); }, [trip.id]);
+  async function act(task: () => Promise<void>) {
+    setBusy(true); setError('');
+    try { await task(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие'); } finally { setBusy(false); }
+  }
+  return <Modal title="Пригласить в поход" close={close}><form onSubmit={e => { e.preventDefault(); void act(async () => {
+    const created = await request<Invite & { token: string }>(`/trips/${trip.id}/invitations`, 'POST', { participant_id: participantId || null });
+    setLink(`${window.location.origin}/#invite=${created.token}`); setCopied(false); await load();
+  }); }}><fieldset className="form-fields" disabled={busy || loading}>
+    <label>Кого приглашаем<select value={participantId} onChange={e => setParticipantId(e.target.value)}><option value="">Новый участник — добавить после принятия</option>{trip.participants.filter(p => !data.linked_participant_ids.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name} — связать с аккаунтом</option>)}</select></label>
+    <p className="form-help">Ссылка без срока действия. Её можно использовать один раз или отозвать. Приглашённый сможет просматривать и скачивать план.</p>
+    <button className="button primary" type="submit">Создать ссылку</button>
+    {link && <><label>Ссылка-приглашение<input readOnly value={link} onFocus={e => e.target.select()} /></label><button className="button secondary" type="button" onClick={() => { void navigator.clipboard.writeText(link).then(() => setCopied(true)).catch(() => setError('Выделите и скопируйте ссылку вручную')); }}>{copied ? 'Скопировано' : 'Копировать ссылку'}</button><p className="form-help">Скопируйте ссылку сейчас: после закрытия окна она больше не отображается.</p></>}
+  </fieldset></form>
+    {loading && <p className="modal-intro">Загружаем приглашения…</p>}
+    {error && <p className="inline-error" role="alert">{error}</p>}
+    <div className="invitation-list">{data.invitations.map(i => <div key={i.id}><span>{trip.participants.find(p => p.id === i.participant_id)?.name || 'Новый участник'}<small>{new Date(i.created_at).toLocaleString('ru-RU')} · {{ active: 'Действует', used: 'Использовано', revoked: 'Отозвано' }[i.status]}</small></span>{i.status === 'active' && <button className="button secondary" disabled={busy} onClick={() => { void act(async () => { await request(`/trips/${trip.id}/invitations/${i.id}`, 'DELETE'); setLink(''); await load(); }); }}>Отозвать</button>}</div>)}</div>
+  </Modal>;
+}
+
+export function JoinInvitation({ token, close, joined, beforeAccept }: { token: string; close: () => void; joined: (data: Envelope) => void; beforeAccept: () => boolean }) {
+  const [preview, setPreview] = useState<{ title: string; already_joined: boolean } | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { let active = true; request<{ title: string; already_joined: boolean }>('/invitations/preview', 'POST', { token }).then(data => { if (active) setPreview(data); }).catch(e => { if (active) setError(e.message); }); return () => { active = false; }; }, [token]);
+  return <Modal title="Приглашение в поход" close={() => { if (!busy) close(); }}>
+    <p className="modal-intro">{preview ? `«${preview.title}». ${preview.already_joined ? 'Вы уже участвуете в этом походе.' : 'Вы получите доступ к просмотру и экспорту плана.'}` : error ? 'Не удалось открыть приглашение.' : 'Проверяем приглашение…'}</p>
+    {error && <p className="inline-error" role="alert">{error}</p>}
+    <div className="modal-actions"><button className="button secondary" disabled={busy} onClick={close}>Отмена</button><button className="button primary" disabled={busy || !preview} onClick={async () => {
+      if (!beforeAccept()) return;
+      setBusy(true); setError(''); try { joined(await request<Envelope>('/invitations/accept', 'POST', { token })); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось присоединиться'); } finally { setBusy(false); }
+    }}>{busy ? 'Подождите…' : preview?.already_joined ? 'Открыть поход' : 'Присоединиться'}</button></div>
+  </Modal>;
+}

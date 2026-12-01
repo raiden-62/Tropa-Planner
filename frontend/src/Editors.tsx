@@ -50,7 +50,7 @@ export function ParticipantEditor({ participant, close, submit, remove }: { part
       <p className="form-help">Для женщины автоматически 0,7, для остальных — 1. Порции у всех одинаковые.</p>
       <label>Личные вещи и вода, кг<input type="number" min={0} max={100} step={0.1} required value={p.base_weight_g / 1000} onChange={e => set({ ...p, base_weight_g: Math.round(Number(e.target.value) * 1000) })} /></label>
       <p className="form-help">Личный вес показан для справки и не влияет на распределение общего груза.</p>
-      <div><span className="field-label">Исключить из общего меню</span><div className="choice-chips">{foodTags.map(tag => <label key={tag} className={p.exclusions.includes(tag) ? 'choice selected' : 'choice'}><input type="checkbox" checked={p.exclusions.includes(tag)} onChange={e => set({ ...p, exclusions: e.target.checked ? [...p.exclusions, tag] : p.exclusions.filter(x => x !== tag) })} />{tag}</label>)}</div></div>
+      <div><span className="field-label">Исключить из общего меню</span><div className="choice-chips">{foodTags.map(tag => <label key={tag} className={(p.exclusions || []).includes(tag) ? 'choice selected' : 'choice'}><input type="checkbox" checked={(p.exclusions || []).includes(tag)} onChange={e => set({ ...p, exclusions: e.target.checked ? [...(p.exclusions || []), tag] : (p.exclusions || []).filter(x => x !== tag) })} />{tag}</label>)}</div></div>
       <p className="form-help">В прототипе исключения любого участника применяются ко всему общему меню.</p>
       {participant && <button type="button" className="text-button danger" onClick={remove}><Trash2 size={15} />Удалить из группы</button>}
     </div><Actions close={close} /></form>
