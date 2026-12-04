@@ -78,7 +78,7 @@ export default function Members({ data, disabled = false, onChange, onLeave }: P
           <div className="member-actions">
             {canFill && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'profile', participantId: p.id })}>{own ? 'Моя анкета' : 'Анкета'}</button>}
             {organizer && linked && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'member', participantId: p.id })}>Права</button>}
-            {linked && (organizer || own) && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'remove', participantId: p.id })}>{own ? 'Выйти из похода' : 'Исключить'}</button>}
+            {(organizer || own) && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'remove', participantId: p.id })}>{own ? 'Выйти из похода' : 'Исключить'}</button>}
           </div>
         </li>;
       })}

@@ -24,7 +24,7 @@ class Product(FoodModel):
 
 
 class PurchaseSettings(FoodModel):
-    in_stock_g: float = Field(default=0, ge=0, le=50_000_000)
+    in_stock_g: float | None = Field(default=None, ge=0, le=50_000_000)
     package_g: float | None = Field(default=None, gt=0, le=50_000_000)
     yield_percent: float = Field(default=100, ge=1, le=100)
     reserve_percent: float = Field(default=0, ge=0, le=100)

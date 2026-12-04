@@ -21,7 +21,7 @@ function exportRows(trip: Trip, kind: ExportKind, personId: string): string[][] 
   if (kind === 'shopping') return [
     ['Продукт', 'Расчётная потребность, г', 'Запас, г', 'Купить, г', 'Упаковок', 'Покупатель', 'Статус'],
     ...shoppingRows(trip).map(row => [row.name, amount(row.required_g), amount(row.in_stock_g), amount(row.purchase_g),
-      row.package_count?.toString() ?? '—', personName(row.buyer_id), row.missing_g === 0 ? 'Есть' : row.purchased ? 'Куплено' : 'Нужно купить']),
+      row.package_count?.toString() ?? '—', personName(row.buyer_id), row.missing_g == null ? 'Уточнить запас' : row.missing_g === 0 ? 'Есть' : row.purchased ? 'Куплено' : 'Нужно купить']),
   ];
   return [
     ['Переносчик', 'Позиция', 'Вес, г', 'Тара, г', 'Фасовщик', 'Выдача по меню', 'Упаковано'],

@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from .access import permissions_for, preserve_redacted_profiles
 
 
-FOOD_FIELDS = {"meals", "products", "recipes", "purchase_settings", "nutrition_targets", "skipped_meals"}
+FOOD_FIELDS = {"meals", "products", "recipes", "purchase_settings", "nutrition_targets", "skipped_meals", "use_builtin_recipes"}
 GEAR_FIELDS = {"fuel_plan", "equipment_rules"}
 GEAR_CATEGORY_PERMISSIONS = {"Ремнабор": "repair", "Аптечка": "first_aid"}
 
@@ -53,6 +53,9 @@ def check_plan_edits(db, member, before, after):
             required.update(section_for_category(row.category) for row in after.gear if row.id in packed_changed)
     if "equipment_sets" in fields:
         required.update(changed_row_permissions(before.equipment_sets, after.equipment_sets, "category"))
+        confirmed = {item.id for item in before.equipment_sets if item.confirmed}
+        if any(item.confirmed and item.id not in confirmed for item in after.equipment_sets):
+            raise HTTPException(403, "Подтвердить состав набора может только организатор.")
     if "equipment_offers" in fields:
         before_others = [row for row in before.equipment_offers if row.owner_id != member.participant_id]
         after_others = [row for row in after.equipment_offers if row.owner_id != member.participant_id]

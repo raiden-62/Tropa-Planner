@@ -214,7 +214,7 @@ def pick_recipe(candidates, profile, usage):
 
 
 def generated_meals(trip: Trip, variant: str) -> list[Meal]:
-    defaults = {entry["id"]: entry for entry in food_catalog()["recipes"]}
+    defaults = {entry["id"]: entry for entry in food_catalog()["recipes"]} if trip.use_builtin_recipes else {}
     defaults.update({entry.id: entry.model_dump() for entry in trip.recipes})
     recipes = list(defaults.values())
     skipped = {(slot.day, slot.kind) for slot in trip.skipped_meals}
@@ -222,7 +222,7 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
     meals = []
     for day in range(1, trip.days + 1):
         for index, kind in enumerate(MEAL_KINDS):
-            if (day, kind) in skipped or (day == trip.days and kind == "Ужин"):
+            if (day, kind) in skipped:
                 continue
             can_heat = trip.hot_meals == "all" or (trip.hot_meals == "breakfast_dinner" and kind in {"Завтрак", "Ужин"})
             available = [entry for entry in recipes if entry["kind"] == kind and (
@@ -330,6 +330,8 @@ def demo_trip() -> Trip:
             ("Анна", "Медик", 5700, "female"), ("Михаил", "Ремонтник", 6100, "male"), ("София", "Участник", 5200, "female"),
         ])],
     )
+    from .food_models import MealSlot
+    trip.skipped_meals = [MealSlot(day=trip.days, kind="Ужин")]
     trip = generate(trip, "balanced")
     trip = distribute(trip)
     for g in trip.gear[:3]:

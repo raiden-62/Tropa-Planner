@@ -52,7 +52,7 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
   </Modal>;
 }
 
-export function ParticipantEditor({ participant, close, submit, remove }: { participant: Participant | null; close: () => void; submit: (p: Participant) => void; remove: () => void }) {
+export function ParticipantEditor({ participant, close, submit }: { participant: Participant | null; close: () => void; submit: (p: Participant) => void }) {
   const [p, set] = useState<Participant>(() => participant ? structuredClone(participant) : { id: uid(), name: '', role: 'Участник', base_weight_g: 6000, gender: 'unspecified', load_factor: 1, exclusions: [] });
   return <Modal title={participant ? 'Участник похода' : 'Добавить участника'} close={close}>
     <form onSubmit={e => { e.preventDefault(); submit(p); }}><div className="form-fields">
@@ -65,7 +65,6 @@ export function ParticipantEditor({ participant, close, submit, remove }: { part
       <p className="form-help">Личный вес показан для справки и не влияет на распределение общего груза.</p>
       <div><span className="field-label">Исключить из общего меню</span><div className="choice-chips">{foodTags.map(tag => <label key={tag} className={(p.exclusions || []).includes(tag) ? 'choice selected' : 'choice'}><input type="checkbox" checked={(p.exclusions || []).includes(tag)} onChange={e => set({ ...p, exclusions: e.target.checked ? [...(p.exclusions || []), tag] : (p.exclusions || []).filter(x => x !== tag) })} />{tag}</label>)}</div></div>
       <p className="form-help">Исключения учитываются для блюд, которые ест этот участник.</p>
-      {participant && <button type="button" className="text-button danger" onClick={remove}><Trash2 size={15} />Удалить из группы</button>}
     </div><Actions close={close} /></form>
   </Modal>;
 }

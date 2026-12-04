@@ -25,26 +25,30 @@ def assert_version(before: Trip, expected: int) -> None:
         raise HTTPException(409, CONFLICT)
 
 
-def reset_changed_cargo(before: Trip, after: Trip) -> None:
+def reset_changed_cargo(before: Trip, after: Trip) -> bool:
     old_items = {item["id"]: item for item in cargo(before)}
     new_items = {item["id"]: item for item in cargo(after)}
     changed = set()
+    replaced = set()
     for key, current in new_items.items():
         old = old_items.get(key)
-        if old is not None and (
+        if old is None:
+            continue
+        if (
             old["weight_g"] != current["weight_g"]
             or old.get("uses") != current.get("uses")
             or old.get("content_g") != current.get("content_g")
-            or before.assignments.get(key) != after.assignments.get(key)
+            or old.get("product") != current.get("product")
         ):
+            replaced.add(key)
+        if key in replaced or before.assignments.get(key) != after.assignments.get(key):
             changed.add(key)
     for gear in after.gear:
         if f"gear_{gear.id}" in changed:
             gear.packed = False
     for key, packing in after.food_packing.items():
         if key in changed:
-            old, current = old_items[key], new_items[key]
-            if old["weight_g"] != current["weight_g"] or old.get("uses") != current.get("uses"):
+            if key in replaced:
                 packing.packed = False
                 if hasattr(packing, "portioned"):
                     packing.portioned = False
@@ -60,6 +64,7 @@ def reset_changed_cargo(before: Trip, after: Trip) -> None:
             old[field] != row[field] for field in ("required_g", "purchase_g", "buyer_id")
         ):
             after.purchase_settings[row["id"]].purchased = False
+    return bool(replaced)
 
 
 def persist_trip(db, before: Trip, after: Trip, user, action: str, summary: str | None = None) -> Trip:
@@ -70,8 +75,15 @@ def persist_trip(db, before: Trip, after: Trip, user, action: str, summary: str 
     if action not in PREPARATION_ACTIONS:
         after.status = before.status
     if action not in PREPARATION_ACTIONS:
-        reset_changed_cargo(before, after)
-        if after.distribution_hash and after.distribution_hash != fingerprint(after):
+        cargo_replaced = reset_changed_cargo(before, after)
+        old_sets = {row.id: row for row in before.equipment_sets}
+        for group in after.equipment_sets:
+            previous = old_sets.get(group.id)
+            if previous and group.category != "Лагерь" and previous.confirmed and (
+                previous.parts != group.parts or previous.required_parts != group.required_parts or previous.repair_for != group.repair_for
+            ):
+                group.confirmed = False
+        if after.distribution_hash and (cargo_replaced or after.distribution_hash != fingerprint(after)):
             after.distribution_hash = None
         if before.status in {"finalized", "ready"} and before.model_dump(exclude=STATUS_FIELDS) != after.model_dump(exclude=STATUS_FIELDS):
             after.status = "preparation"

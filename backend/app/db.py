@@ -71,12 +71,25 @@ class AuthAttempt(Base):
     started_at = Column(DateTime(timezone=True), nullable=False)
 
 
+LATEST_SCHEMA = 2
+
+
 def migrate(engine):
-    """Additive, numbered migrations work on both existing SQLite and PostgreSQL."""
-    # Version 1 only adds tables; never replaces or claims an existing trip.
+    """Apply additive changes on existing SQLite and PostgreSQL databases."""
+    from .access import MemberAccess, TripAccess
+    from .audit import AuditEvent
+    from .proposals import PlanOption
+    from .workflow import ChangeSuggestion
+
+    steps = (
+        (1, (TripRecord, MigrationBackup, User, AuthSession, Membership, Invitation, AuthAttempt)),
+        (2, (MemberAccess, TripAccess, AuditEvent, PlanOption, ChangeSuggestion)),
+    )
     with engine.begin() as connection:
-        Base.metadata.create_all(connection)
+        SchemaMigration.__table__.create(connection, checkfirst=True)
         with Session(bind=connection) as db:
-            if db.get(SchemaMigration, 1) is None:
-                db.add(SchemaMigration(version=1, applied_at=datetime.now(timezone.utc)))
-                db.flush()
+            for version, models in steps:
+                if db.get(SchemaMigration, version) is None:
+                    Base.metadata.create_all(connection, tables=[model.__table__ for model in models])
+                    db.add(SchemaMigration(version=version, applied_at=datetime.now(timezone.utc)))
+                    db.flush()

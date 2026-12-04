@@ -42,7 +42,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     return () => { active = false; };
   }, []);
 
-  const recipes = [...new Map([...catalog.recipes, ...(trip.recipes ?? [])].map(recipe => [recipe.id, recipe])).values()];
+  const recipes = [...new Map([...(trip.use_builtin_recipes === false ? [] : catalog.recipes), ...(trip.recipes ?? [])].map(recipe => [recipe.id, recipe])).values()];
   const products = [...new Map([...catalog.products, ...(trip.products ?? [])].map(product => [foodProductKey(product.name), product])).values()];
   const dailyMeals = trip.meals.filter(meal => meal.day === day);
   const skipped = (kind: Meal['kind']) => trip.skipped_meals?.some(slot => slot.day === day && slot.kind === kind);
@@ -107,7 +107,16 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     </>}
     {view === 'shopping' && <section className="panel workflow-panel">
       <div className="section-heading"><div><h2>Закупка продуктов</h2><p>Вес для покупки учитывает выход после подготовки и отличается от веса в рюкзаках.</p></div>
-        {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'purchase' })}>Добавить резерв</button>}
+        {canEdit && <div className="workflow-actions">
+          <button className="button secondary" onClick={() => setDialog({ kind: 'purchase' })}>Добавить резерв</button>
+          {rows.some(row => row.in_stock_g == null) && <button className="button secondary" onClick={() => {
+            if (!window.confirm('Подтвердить, что по всем позициям с неизвестным запасом продуктов в наличии нет?')) return;
+            edit(draft => {
+              const settings = draft.purchase_settings ??= {};
+              for (const row of rows.filter(item => item.in_stock_g == null)) settings[row.id] = { ...defaultPurchase, ...settings[row.id], in_stock_g: 0 };
+            });
+          }}>Подтвердить отсутствие запасов</button>}
+        </div>}
       </div>
       {rows.length ? <div className="table-scroll"><table>
         <thead><tr><th>Продукт</th><th>Порции и резерв</th><th>Нужно / в наличии</th><th>Купить</th><th>Покупатель</th><th>Статус</th></tr></thead>
@@ -117,7 +126,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
         </td><td>{weight(row.grams)} + {weight(row.reserve_g)}</td><td>{weight(row.required_g)} / {weight(row.in_stock_g)}</td>
           <td>{weight(row.purchase_g)}{row.package_count != null && <small>{row.package_count} уп. по {weight(row.package_g)}</small>}<small>Остаток {weight(row.surplus_g)}</small></td>
           <td>{trip.participants.find(p => p.id === row.buyer_id)?.name ?? 'Не назначен'}</td>
-          <td>{row.missing_g === 0 ? 'Есть в наличии' : row.purchased ? 'Куплено' : 'Нужно купить'}</td></tr>)}</tbody>
+          <td>{row.missing_g == null ? 'Уточнить запас' : row.missing_g === 0 ? 'Есть в наличии' : row.purchased ? 'Куплено' : 'Нужно купить'}</td></tr>)}</tbody>
       </table></div> : <p>Добавьте блюда или укажите отдельный резерв продукта.</p>}
     </section>}
     {view === 'packing' && <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} />}
@@ -131,6 +140,8 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       </section>
       <section className="panel workflow-panel">
         <div className="section-heading"><h2>Рецепты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'recipe', meal: null, slot: 'Завтрак' })}>Добавить рецепт</button>}</div>
+        <label className="packing-row"><input type="checkbox" checked={trip.use_builtin_recipes !== false} disabled={!canEdit}
+          onChange={event => edit(draft => { draft.use_builtin_recipes = event.target.checked; }, false)} />Использовать исходные рецепты</label>
         <ul className="workflow-list">{recipes.map(recipe => <li className="food-row" key={recipe.id}>
           <span>{recipe.title}<small>{recipe.kind} · {recipe.cooking_minutes} мин</small></span>
           {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind })}>Настроить копию</button>}
@@ -201,7 +212,7 @@ function PurchaseEditor({ row, trip, close, submit }: { row?: ShoppingRow; trip:
       <div className="form-fields">
         {!row && <label>Продукт<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>}
         <div className="form-row">
-          <label>Имеется, г<input type="number" min={0} max={50000000} step="any" value={settings.in_stock_g} onChange={e => change({ in_stock_g: Number(e.target.value) })} /></label>
+          <label>Имеется, г<input type="number" min={0} max={50000000} step="any" placeholder="Неизвестно" value={settings.in_stock_g ?? ''} onChange={e => change({ in_stock_g: optionalNumber(e.target.value) })} /></label>
           <label>Масса магазинной упаковки, г<input type="number" min={0.001} max={50000000} step="any" value={settings.package_g ?? ''} onChange={e => change({ package_g: optionalNumber(e.target.value) })} /></label>
         </div>
         <label>Выход после подготовки, %<input type="number" required min={1} max={100} step="any" value={settings.yield_percent} onChange={e => change({ yield_percent: Number(e.target.value) })} /></label>

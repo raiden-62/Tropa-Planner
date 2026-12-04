@@ -23,7 +23,9 @@ def plan_tasks(trip):
     from .food import shopping_rows
 
     for row in shopping_rows(trip):
-        if row.get("missing_g", 0) > 0:
+        if row["missing_g"] is None:
+            add("stock", row["id"], row["name"], row.get("buyer_id"), False, "food")
+        elif row["missing_g"] > 0:
             add("buy", row["id"], row["name"], row.get("buyer_id"), row.get("purchased", False), "food")
 
     gear_by_id = {f"gear_{gear.id}": gear for gear in trip.gear}
@@ -62,8 +64,11 @@ def readiness(trip):
         blockers.append("Рассчитайте и примените актуальное распределение.")
     if any(getattr(trip.food_packing.get(item["id"]), "portioned", False) is False for item in items if item["kind"] == "food"):
         blockers.append("Проверьте фасовку всех продуктов, включая резерв.")
-    if meal_issues(trip):
+    food_issues = meal_issues(trip)
+    if any(issue["code"] != "meal_heat_conflict" for issue in food_issues):
         blockers.append("Проверьте совместимость состава меню с пищевыми ограничениями группы.")
+    if any(issue["code"] == "meal_heat_conflict" for issue in food_issues):
+        blockers.append("Проверьте, что нагрев предусмотрен для всех горячих блюд.")
     for issue in get_equipment_report(trip)["issues"]:
         if issue.get("blocking"):
             blockers.append(issue["message"])

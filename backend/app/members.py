@@ -194,18 +194,22 @@ def remove_member(trip_id: str, participant_id: str, data: RemoveMember, user: U
     require_active(before)
     assert_version(before, data.version)
     participant = find_participant(before, participant_id)
-    target = find_member(db, trip_id, participant_id)
-    check_other_organizer(db, target)
+    target = db.scalar(select(Membership).where(
+        Membership.trip_id == trip_id, Membership.participant_id == participant_id,
+    ))
+    if target is not None:
+        check_other_organizer(db, target)
     after = before.model_copy(deep=True)
     prune_participant(after, participant_id, data.unassign)
-    removed_self = target.user_id == user.id
+    removed_self = target is not None and target.user_id == user.id
     summary = f"Участник вышел: {participant.name}" if removed_self else f"Участник исключён: {participant.name}"
     persist_trip(db, before, after, user, "member_removed", summary)
-    rule = db.get(MemberAccess, (trip_id, target.user_id))
-    if rule:
-        db.delete(rule)
-        db.flush()
-    db.delete(target)
+    if target is not None:
+        rule = db.get(MemberAccess, (trip_id, target.user_id))
+        if rule:
+            db.delete(rule)
+            db.flush()
+        db.delete(target)
     db.execute(update(Invitation).where(
         Invitation.trip_id == trip_id, Invitation.participant_id == participant_id,
         Invitation.used_by.is_(None),

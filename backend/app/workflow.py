@@ -104,7 +104,7 @@ def tasks(trip_id: str, user: User = Depends(identity), db: Session = Depends(da
     rights = permissions_for(db, member)
     result = plan_tasks(trip)
     for task in result:
-        task["can_update"] = trip.status != "archived" and (
+        task["can_update"] = task["kind"] != "stock" and trip.status != "archived" and (
             task["assignee"] == member.participant_id or task["permission"] in rights or member.role == "organizer"
         )
     return {"version": trip.version, "tasks": result, "readiness": readiness(trip)}
@@ -126,6 +126,8 @@ def set_task(trip_id: str, data: TaskInput, user: User = Depends(identity), db: 
     task = next((task for task in plan_tasks(before) if task["id"] == data.task_id), None)
     if task is None:
         raise HTTPException(404, "Задача не найдена")
+    if task["kind"] == "stock":
+        raise HTTPException(422, "Фактический запас указывается в списке закупки.")
     if task["assignee"] != member.participant_id:
         require_permission(db, member, task["permission"])
     after = before.model_copy(deep=True)
@@ -180,6 +182,11 @@ class SuggestionInput(VersionInput):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class PortionChange(Model):
+    ingredient_id: str = Field(max_length=80)
+    grams: float = Field(gt=0, le=5000)
+
+
 def suggestion_target(trip, section, item_id):
     rows = trip.meals if section == "food" else trip.gear
     return next((row for row in rows if row.id == item_id), None)
@@ -191,9 +198,36 @@ def suggestion_permission(target, section):
     return {"Ремнабор": "repair", "Аптечка": "first_aid"}.get(target.category, "equipment")
 
 
+def is_current_target(target, baseline):
+    if target is None:
+        return False
+    snapshot = target.model_dump(mode="json")
+    return all(snapshot.get(key) == value for key, value in baseline.items())
+
+
+def proposed_target(target, section, changes):
+    simple = {"title", "cooking_minutes"} if section == "food" else {"name", "weight_g"}
+    allowed = simple | ({"ingredient_grams"} if section == "food" else set())
+    if not changes or not changes.keys() <= allowed:
+        raise HTTPException(422, "Выберите поддерживаемое поле для правки.")
+    snapshot = target.model_dump(mode="json")
+    snapshot.update({key: value for key, value in changes.items() if key in simple})
+    normalized = {}
+    if "ingredient_grams" in changes:
+        portion = PortionChange.model_validate(changes["ingredient_grams"])
+        ingredient = next((row for row in snapshot["ingredients"] if row["id"] == portion.ingredient_id), None)
+        if ingredient is None:
+            raise HTTPException(404, "Ингредиент не найден")
+        ingredient["grams"] = portion.grams
+        normalized["ingredient_grams"] = portion.model_dump()
+    result = type(target).model_validate(snapshot)
+    normalized.update({key: getattr(result, key) for key in changes if key in simple})
+    return result, normalized
+
+
 def describe_suggestion(suggestion, trip, member, rights):
     target = suggestion_target(trip, suggestion.section, suggestion.item_id)
-    stale = target is None or any(getattr(target, key) != value for key, value in suggestion.baseline.items())
+    stale = not is_current_target(target, suggestion.baseline)
     return {
         "id": suggestion.id, "author": suggestion.author, "section": suggestion.section,
         "item_id": suggestion.item_id, "changes": suggestion.changes, "reason": suggestion.reason,
@@ -225,20 +259,15 @@ def suggest(trip_id: str, data: SuggestionInput, user: User = Depends(identity),
     target = suggestion_target(trip, data.section, data.item_id)
     if target is None:
         raise HTTPException(404, "Позиция не найдена")
-    valid_fields = {"title", "cooking_minutes"} if data.section == "food" else {"name", "weight_g"}
-    if not data.changes or not data.changes.keys() <= valid_fields:
-        raise HTTPException(422, "Выберите поддерживаемое поле для правки.")
     try:
-        changed = type(target).model_validate({**target.model_dump(), **data.changes})
+        changed, normalized = proposed_target(target, data.section, data.changes)
     except ValidationError:
         raise HTTPException(422, "Проверьте предложенные значения.")
-    normalized = {key: getattr(changed, key) for key in data.changes}
-    baseline = {key: getattr(target, key) for key in data.changes}
-    if normalized == baseline:
+    if changed == target:
         raise HTTPException(422, "Предложение не изменяет выбранную позицию.")
     row = ChangeSuggestion(
         id=new_id(), trip_id=trip.id, author=user.name, section=data.section, item_id=data.item_id,
-        baseline=baseline, changes=normalized, reason=data.reason, status="pending", created_at=datetime.now(timezone.utc),
+        baseline=target.model_dump(mode="json"), changes=normalized, reason=data.reason, status="pending", created_at=datetime.now(timezone.utc),
     )
     db.add(row)
     record_event(db, trip.id, user, "suggestion", "Предложена правка плана")
@@ -276,12 +305,14 @@ def decide(trip_id: str, suggestion_id: str, data: DecisionInput, user: User = D
         raise HTTPException(409, "Предложение уже рассмотрено.")
     after = before.model_copy(deep=True)
     if data.accept:
-        if target is None or any(getattr(target, key) != value for key, value in row.baseline.items()):
+        if not is_current_target(target, row.baseline):
             raise HTTPException(409, "Исходная позиция изменилась. Попросите обновить предложение.")
-        changed = suggestion_target(after, row.section, row.item_id)
-        for key, value in row.changes.items():
-            setattr(changed, key, value)
         try:
+            changed, _ = proposed_target(target, row.section, row.changes)
+            if row.section == "food":
+                after.meals = [changed if entry.id == target.id else entry for entry in after.meals]
+            else:
+                after.gear = [changed if entry.id == target.id else entry for entry in after.gear]
             after = Trip.model_validate(after.model_dump())
         except ValidationError:
             raise HTTPException(422, "Предложение несовместимо с текущим планом.")

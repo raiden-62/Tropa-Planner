@@ -29,6 +29,12 @@ def meal_issues(trip):
     issues = []
     for meal in trip.meals:
         eaters = meal_eaters(trip, meal)
+        heated = meal.requires_heat if meal.requires_heat is not None else meal.cooking_minutes > 0
+        if heated and (trip.hot_meals == "none" or trip.hot_meals == "breakfast_dinner" and meal.kind not in {"Завтрак", "Ужин"}):
+            issues.append({
+                "code": "meal_heat_conflict", "meal_id": meal.id,
+                "message": f"День {meal.day}, {meal.title}: нагрев не предусмотрен для этого приёма пищи",
+            })
         if any(diet_conflict(person, meal.title, meal.ingredients) for person in eaters):
             issues.append({
                 "code": "food_conflict", "meal_id": meal.id,
@@ -70,16 +76,17 @@ def shopping_rows(trip):
         settings = trip.purchase_settings.get(key, PurchaseSettings())
         reserve = reserve_amount(settings, row["grams"])
         required = (row["grams"] + reserve) * 100 / metric_value(settings.yield_percent)
-        in_stock = metric_value(settings.in_stock_g)
-        shortage = max(Decimal(0), required - in_stock)
+        in_stock = metric_value(settings.in_stock_g) if settings.in_stock_g is not None else None
+        shortage = max(Decimal(0), required - in_stock) if in_stock is not None else None
         package = metric_value(settings.package_g) if settings.package_g else None
-        packages = int((shortage / package).to_integral_value(rounding=ROUND_CEILING)) if package else None
+        packages = int((shortage / package).to_integral_value(rounding=ROUND_CEILING)) if shortage is not None and package else None
         purchased = shortage if packages is None else packages * package
         result.append({
             "id": key, "name": row["name"], "grams": precise(row["grams"]), "reserve_g": reserve,
-            "required_g": precise(required), "in_stock_g": precise(in_stock), "missing_g": precise(shortage),
-            "package_g": settings.package_g, "package_count": packages, "purchase_g": precise(purchased),
-            "surplus_g": precise(max(Decimal(0), in_stock + purchased - required)),
+            "required_g": precise(required), "in_stock_g": precise(in_stock) if in_stock is not None else None,
+            "missing_g": precise(shortage) if shortage is not None else None,
+            "package_g": settings.package_g, "package_count": packages, "purchase_g": precise(purchased) if purchased is not None else None,
+            "surplus_g": precise(max(Decimal(0), in_stock + purchased - required)) if purchased is not None else None,
             "buyer_id": settings.buyer_id, "purchased": settings.purchased, "uses": row["uses"],
         })
     return sorted(result, key=lambda row: row["name"].casefold())

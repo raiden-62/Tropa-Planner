@@ -9,7 +9,7 @@ const statusNames: Record<TripStatus, string> = {
   preparation: 'Подготовка', finalized: 'Зафиксирован', ready: 'Готов к выходу', archived: 'В архиве',
 };
 const taskNames: Record<string, string> = {
-  buy: 'Купить', portion: 'Расфасовать', handoff: 'Передать', pack: 'Упаковать', find: 'Найти',
+  buy: 'Купить', stock: 'Уточнить запас', portion: 'Расфасовать', handoff: 'Передать', pack: 'Упаковать', find: 'Найти',
 };
 
 function useAction() {
@@ -119,12 +119,13 @@ export function PersonalTasks({ data, onChange, disabled }: Props) {
 }
 
 type HistoryItem = { id: string; actor: string; action: string; summary: string; created_at: string };
+type ChangeValue = string | number | null | { ingredient_id: string; grams: number };
 type Suggestion = {
-  id: string; author: string; section: 'food' | 'equipment'; item_id: string; changes: Record<string, string | number | null>;
+  id: string; author: string; section: 'food' | 'equipment'; item_id: string; changes: Record<string, ChangeValue>;
   reason: string; status: string; can_decide: boolean; decision_comment: string; created_at: string;
 };
 const suggestionStatuses: Record<string, string> = { pending: 'На рассмотрении', accepted: 'Принято', rejected: 'Отклонено', needs_review: 'Исходная позиция изменилась' };
-const changeLabels: Record<string, string> = { title: 'Название', name: 'Название', cooking_minutes: 'Время готовки, мин', weight_g: 'Вес, г' };
+const changeLabels: Record<string, string> = { title: 'Название', name: 'Название', cooking_minutes: 'Время готовки, мин', weight_g: 'Вес, г', ingredient_grams: 'Масса ингредиента на порцию' };
 
 export function TripHistory({ data, disabled, onChange }: Props) {
   const { busy, error, act } = useAction();
@@ -134,6 +135,7 @@ export function TripHistory({ data, disabled, onChange }: Props) {
   const [section, setSection] = useState<'food' | 'equipment'>('food');
   const [item, setItem] = useState('');
   const [field, setField] = useState('title');
+  const [ingredient, setIngredient] = useState('');
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
   const [decision, setDecision] = useState<{ row: Suggestion; accept: boolean } | null>(null);
@@ -151,13 +153,16 @@ export function TripHistory({ data, disabled, onChange }: Props) {
     return () => { active = false; };
   }, [path, trip.version, revision]);
   const rows = section === 'food' ? trip.meals.map(m => ({ id: m.id, label: `День ${m.day} · ${m.title}` })) : trip.gear.map(g => ({ id: g.id, label: g.name }));
-  const numeric = field === 'cooking_minutes' || field === 'weight_g';
+  const portionChange = field === 'ingredient_grams';
+  const numeric = field === 'cooking_minutes' || field === 'weight_g' || portionChange;
+  const selectedMeal = trip.meals.find(meal => meal.id === item);
   return <div className="workflow-stack">
     <InlineError error={error} />
     {trip.status !== 'archived' && <section className="panel workflow-panel">
       <h2>Предложить правку</h2>
       <form onSubmit={e => { e.preventDefault(); void act(async () => {
-        await request(`${path}/suggestions`, 'POST', { version: trip.version, section, item_id: item, changes: { [field]: numeric ? Number(value) : value }, reason });
+        const proposed = portionChange ? { ingredient_id: ingredient, grams: Number(value) } : numeric ? Number(value) : value;
+        await request(`${path}/suggestions`, 'POST', { version: trip.version, section, item_id: item, changes: { [field]: proposed }, reason });
         setReason(''); setValue(''); setRevision(n => n + 1);
       }); }}>
         <fieldset className="form-fields workflow-form" disabled={busy || disabled}>
@@ -166,12 +171,15 @@ export function TripHistory({ data, disabled, onChange }: Props) {
               const next = e.target.value as 'food' | 'equipment';
               setSection(next); setField(next === 'food' ? 'title' : 'name'); setItem(''); setValue('');
             }}><option value="food">Питание</option><option value="equipment">Снаряжение</option></select></label>
-            <label>Позиция<select required value={item} onChange={e => setItem(e.target.value)}><option value="">Выберите позицию</option>{rows.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
+            <label>Позиция<select required value={item} onChange={e => { setItem(e.target.value); setIngredient(''); }}><option value="">Выберите позицию</option>{rows.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
           </div>
           <div className="form-row"><label>Поле<select value={field} onChange={e => { setField(e.target.value); setValue(''); }}>
-            {(section === 'food' ? ['title', 'cooking_minutes'] : ['name', 'weight_g']).map(key => <option key={key} value={key}>{changeLabels[key]}</option>)}
+            {(section === 'food' ? ['title', 'cooking_minutes', 'ingredient_grams'] : ['name', 'weight_g']).map(key => <option key={key} value={key}>{changeLabels[key]}</option>)}
           </select></label>
-          <label>Новое значение<input required type={numeric ? 'number' : 'text'} min={field === 'weight_g' ? 1 : 0} max={field === 'weight_g' ? 100000 : 180} maxLength={120} value={value} onChange={e => setValue(e.target.value)} /></label></div>
+          <label>Новое значение<input required type={numeric ? 'number' : 'text'} min={portionChange ? 0.001 : field === 'weight_g' ? 1 : 0} max={portionChange ? 5000 : field === 'weight_g' ? 100000 : 180} step={portionChange ? 'any' : 1} maxLength={120} value={value} onChange={e => setValue(e.target.value)} /></label></div>
+          {portionChange && <label>Ингредиент<select required value={ingredient} onChange={e => setIngredient(e.target.value)}>
+            <option value="">Выберите ингредиент</option>{selectedMeal?.ingredients.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select></label>}
           <label>Почему нужно изменить?<textarea required rows={2} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
           <button className="button primary">Предложить</button>
         </fieldset>
@@ -181,7 +189,13 @@ export function TripHistory({ data, disabled, onChange }: Props) {
       {suggestions.length ? <ul className="workflow-list">{suggestions.map(row => <li key={row.id}>
         <strong>{row.author} · {suggestionStatuses[row.status]}</strong>
         <p>{row.reason}</p>
-        <p>{Object.entries(row.changes).map(([key, val]) => `${changeLabels[key]}: ${val ?? 'не указано'}`).join(' · ')}</p>
+        <p>{Object.entries(row.changes).map(([key, val]) => {
+          if (val && typeof val === 'object') {
+            const name = trip.meals.find(meal => meal.id === row.item_id)?.ingredients.find(item => item.id === val.ingredient_id)?.name;
+            return `${name ?? changeLabels[key]}: ${weight(val.grams)} на порцию`;
+          }
+          return `${changeLabels[key]}: ${val ?? 'не указано'}`;
+        }).join(' · ')}</p>
         {row.decision_comment && <p>{row.decision_comment}</p>}
         {row.can_decide && ['pending', 'needs_review'].includes(row.status) && <div className="workflow-actions">
           <button className="button secondary" disabled={busy || disabled} onClick={() => { setComment(''); setDecision({ row, accept: false }); }}>Отклонить</button>

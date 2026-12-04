@@ -61,7 +61,8 @@ def test_password_not_trimmed_duplicate_email_and_login(app):
         wrong = client.post("/api/auth/login", json={"email": "owner@example.com", "password": PASSWORD.strip()})
         absent = client.post("/api/auth/login", json={"email": "missing@example.com", "password": PASSWORD})
         assert wrong.status_code == absent.status_code == 401
-        assert wrong.json() == absent.json()
+        assert wrong.json()["message"] == absent.json()["message"]
+        assert wrong.json()["code"] == absent.json()["code"]
         assert client.post("/api/auth/login", json={"email": "OWNER@example.com", "password": PASSWORD}).status_code == 200
         assert client.post("/api/auth/register", json={"name": " ", "email": "new@example.com", "password": PASSWORD}).status_code == 422
 
@@ -224,7 +225,7 @@ def test_old_trips_not_claimed_by_registration_and_migration_is_idempotent(tmp_p
         assert response.status_code == 200
         assert len(client.get("/api/trips").json()) == 1
         with Session(client.app.state.engine) as db:
-            assert len(db.scalars(select(SchemaMigration)).all()) == 1
+            assert db.scalars(select(SchemaMigration.version).order_by(SchemaMigration.version)).all() == [1, 2]
 
 
 def test_auth_attempts_are_limited(app):

@@ -120,7 +120,7 @@ def envelope(trip: Trip, member: Membership, db: Session):
                     person.pop(field, None)
                 person["exclusions_hidden"] = True
         warnings = result["summary"]["warnings"]
-        diet_warnings = {issue["message"] for issue in meal_issues(trip)}
+        diet_warnings = {issue["message"] for issue in meal_issues(trip) if issue["code"] != "meal_heat_conflict"}
         if diet_warnings:
             result["summary"]["warnings"] = [w for w in warnings if w not in diet_warnings]
             result["summary"]["warnings"].append("Проверьте совместимость меню с пищевыми ограничениями группы.")

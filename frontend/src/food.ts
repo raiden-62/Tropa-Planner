@@ -8,7 +8,7 @@ export const decimalAmount = (value: number) => Number(value.toFixed(3));
 export const roundGrams = (value: number) => Math.round(Number(value.toPrecision(14)));
 
 export const defaultPurchase: PurchaseSettings = {
-  in_stock_g: 0, package_g: null, yield_percent: 100,
+  in_stock_g: null, package_g: null, yield_percent: 100,
   reserve_percent: 0, reserve_g: 0, buyer_id: null, purchased: false,
 };
 
@@ -33,14 +33,16 @@ export function shoppingRows(trip: Trip): ShoppingRow[] {
     const settings = trip.purchase_settings?.[row.id] ?? defaultPurchase;
     const reserve_g = roundGrams(settings.reserve_g || row.grams * settings.reserve_percent / 100);
     const required = (row.grams + reserve_g) * 100 / settings.yield_percent;
-    const missing = Math.max(0, required - settings.in_stock_g);
-    const ratio = settings.package_g ? Number((missing / settings.package_g).toPrecision(14)) : null;
+    const stock = settings.in_stock_g;
+    const missing = stock == null ? null : Math.max(0, required - stock);
+    const ratio = settings.package_g && missing != null ? Number((missing / settings.package_g).toPrecision(14)) : null;
     const package_count = ratio === null ? null : Math.ceil(ratio);
     const purchase = package_count === null ? missing : package_count * settings.package_g!;
     return {
       ...row, grams: decimalAmount(row.grams), reserve_g, required_g: decimalAmount(required),
-      in_stock_g: settings.in_stock_g, missing_g: decimalAmount(missing), package_g: settings.package_g,
-      package_count, purchase_g: decimalAmount(purchase), surplus_g: decimalAmount(Math.max(0, settings.in_stock_g + purchase - required)),
+      in_stock_g: stock, missing_g: missing == null ? null : decimalAmount(missing), package_g: settings.package_g,
+      package_count, purchase_g: purchase == null ? null : decimalAmount(purchase),
+      surplus_g: purchase == null || stock == null ? null : decimalAmount(Math.max(0, stock + purchase - required)),
       buyer_id: settings.buyer_id, purchased: settings.purchased,
     };
   }).sort((a, b) => a.name.localeCompare(b.name, 'ru'));

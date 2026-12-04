@@ -5,14 +5,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from .domain import PlanningError, demo_trip, distribute, food_catalog, generate
+from .domain import demo_trip, distribute, food_catalog, generate
 from .models import GenerateRequest, Trip
-from .db import Base, Membership, MigrationBackup, TripRecord, User, migrate
+from .db import LATEST_SCHEMA, Membership, MigrationBackup, SchemaMigration, TripRecord, User, migrate
 from .auth import database, identity, router as auth_router
 from .access import check_linked_participants, envelope, membership, require_permission
 from .invitations import router as invitations_router
@@ -23,6 +21,7 @@ from .plan_permissions import check_plan_edits
 from .plan_state import assert_version, persist_trip, require_active
 from .proposals import router as proposal_router
 from .workflow import router as workflow_router
+from .http_errors import configure_http
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None) -> FastAPI:
@@ -68,28 +67,18 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app.include_router(equipment_router)
     app.include_router(proposal_router)
     app.include_router(workflow_router)
+    configure_http(app)
 
-    @app.middleware("http")
-    async def private_responses(request, call_next):
-        response = await call_next(request)
-        if request.url.path.startswith("/api"):
-            response.headers["Cache-Control"] = "no-store"
-        return response
+    @app.get("/api/health/live", include_in_schema=False)
+    def live():
+        return {"status": "ok"}
 
     @app.get("/api/health/ready", include_in_schema=False)
     def ready():
         with Session(engine) as db:
-            db.execute(select(TripRecord.id).limit(1))
+            if db.get(SchemaMigration, LATEST_SCHEMA) is None:
+                raise HTTPException(503, "База данных ещё обновляется")
         return {"status": "ok"}
-
-    @app.exception_handler(PlanningError)
-    async def planning_error(request, exc):
-        return JSONResponse(status_code=422, content={"message": str(exc)})
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_error(request, exc):
-        errors = [{"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]} for e in exc.errors()]
-        return JSONResponse(status_code=422, content={"message": "Проверьте введённые данные", "errors": errors})
 
     @app.get("/api/trips", tags=["Походы"])
     def list_trips(user: User = Depends(identity), db: Session = Depends(database)):
@@ -139,6 +128,8 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
         assert_version(before, trip.version)
         check_plan_edits(db, member, before, trip)
         check_linked_participants(db, trip)
+        if {person.id for person in before.participants} - {person.id for person in trip.participants}:
+            raise HTTPException(409, "Удаляйте участников через управление доступом, чтобы проверить связанные назначения.")
         persist_trip(db, before, trip, user, "plan_saved")
         db.commit()
         return envelope(trip, member, db)

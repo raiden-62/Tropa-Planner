@@ -301,7 +301,6 @@ def get_equipment_report(trip: Trip):
     seats = sum(item.equipment.seats or 0 for item in found if item.equipment.kind == "tent" and not item.equipment.set_id)
     nights = getattr(trip, "overnights", None)
     required_seats = len(trip.participants) if (trip.days - 1 if nights is None else nights) > 0 else 0
-    has_tents = any(item.equipment.kind == "tent" for item in trip.gear) or any(group.category == "Лагерь" for group in trip.equipment_sets)
     for group in trip.equipment_sets:
         required = Counter(_key(name) for name in group.required_parts)
         actual = Counter()
@@ -324,7 +323,7 @@ def get_equipment_report(trip: Trip):
             if unused_types:
                 _add_issue(issues, "repair_targets_missing", f"«{group.name}»: нет снаряжения указанных типов — {', '.join(unused_types)}.", False)
     if required_seats and seats < required_seats:
-        _add_issue(issues, "tent_capacity", f"Подтверждено спальных мест: {seats} из {required_seats}.", has_tents)
+        _add_issue(issues, "tent_capacity", f"Подтверждено спальных мест: {seats} из {required_seats}.")
     for item in trip.gear:
         if item.weight_g is None:
             _add_issue(issues, "gear_weight_unknown", f"Неизвестен вес позиции «{item.name}».")
@@ -332,16 +331,18 @@ def get_equipment_report(trip: Trip):
             _add_issue(issues, "gear_to_find", f"Нужно найти или приобрести: {item.name}.")
     if _hot_meals(trip):
         if not any(item.equipment.kind == "stove" for item in found):
-            _add_issue(issues, "stove_missing", "Для горячего меню нужна подтверждённая горелка.", bool(trip.equipment_offers or trip.fuel_plan.mode != "disabled"))
+            _add_issue(issues, "stove_missing", "Для горячего меню нужна подтверждённая горелка.")
         capacity = sum(_decimal(item.equipment.volume_l or 0) for item in found if item.equipment.kind == "pot")
         needed = _decimal(trip.equipment_rules.pot_l_per_person) * len(trip.participants)
         if capacity < needed:
-            _add_issue(issues, "pot_capacity", f"Доступный объём посуды {capacity:g} л, по настройкам нужно {needed:g} л.", bool(trip.equipment_offers))
+            _add_issue(issues, "pot_capacity", f"Доступный объём посуды {capacity:g} л, по настройкам нужно {needed:g} л.")
     if trip.equipment_rules.require_repair and not any(item.category == "Ремнабор" for item in found):
-        _add_issue(issues, "repair_missing", "Добавьте ремонтный набор.", False)
+        _add_issue(issues, "repair_missing", "Добавьте ремонтный набор.")
     if trip.equipment_rules.require_first_aid and not any(item.category == "Аптечка" for item in found):
-        _add_issue(issues, "first_aid_missing", "Добавьте групповую аптечку.", False)
+        _add_issue(issues, "first_aid_missing", "Добавьте групповую аптечку.")
     fuel = estimate_fuel(trip)
+    if _hot_meals(trip) and trip.fuel_plan.mode == "disabled":
+        _add_issue(issues, "fuel_plan_missing", "Рассчитайте топливо или подтвердите число баллонов вручную.")
     return {"seats": seats, "required_seats": required_seats, "fuel": fuel, "issues": issues + fuel["issues"]}
 
 

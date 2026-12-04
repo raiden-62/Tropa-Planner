@@ -119,6 +119,7 @@ class Trip(Model):
     meals: list[Meal] = Field(default_factory=list, max_length=480)
     products: list[Product] = Field(default_factory=list, max_length=200)
     recipes: list[Meal] = Field(default_factory=list, max_length=100)
+    use_builtin_recipes: bool = True
     purchase_settings: dict[str, PurchaseSettings] = Field(default_factory=dict, max_length=1000)
     nutrition_targets: NutritionTargets = Field(default_factory=NutritionTargets)
     skipped_meals: list[MealSlot] = Field(default_factory=list, max_length=120)

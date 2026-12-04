@@ -20,7 +20,7 @@ export type Product = IngredientFoodFields & {
   kcal_per_100: number | null;
 };
 export type PurchaseSettings = {
-  in_stock_g: number;
+  in_stock_g: number | null;
   package_g: number | null;
   yield_percent: number;
   reserve_percent: number;
@@ -38,6 +38,7 @@ export type FoodPacking = {
 export type TripFoodFields = {
   products?: Product[];
   recipes?: Meal[];
+  use_builtin_recipes?: boolean;
   purchase_settings?: Record<string, PurchaseSettings>;
   nutrition_targets?: NutritionTargets;
   skipped_meals?: { day: number; kind: Meal['kind'] }[];
@@ -49,12 +50,12 @@ export type ShoppingRow = {
   grams: number;
   reserve_g: number;
   required_g: number;
-  in_stock_g: number;
-  missing_g: number;
+  in_stock_g: number | null;
+  missing_g: number | null;
   package_g: number | null;
   package_count: number | null;
-  purchase_g: number;
-  surplus_g: number;
+  purchase_g: number | null;
+  surplus_g: number | null;
   buyer_id: string | null;
   purchased: boolean;
   uses: FoodUse[];
