@@ -8,6 +8,7 @@ __pycache__/
 *.db-journal
 tmp/
 releases/
+*.dump
 .DS_Store
 *.tsbuildinfo
 .coverage
