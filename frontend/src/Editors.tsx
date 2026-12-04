@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
-import { categories, foodTags, roles, uid } from './types';
-import { defaultShared } from './utils';
-import type { Gear, Meal, Participant, Trip } from './types';
+import { Trash2, X } from 'lucide-react';
+import { foodTags, roles, uid } from './types';
+import type { Gear, HotMeals, Participant, Season, Trip } from './types';
 
 export function Modal({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -26,11 +25,25 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
   });
   const [validation, setValidation] = useState('');
   return <Modal title={trip ? 'Настройки похода' : 'Новый поход'} close={close}>
-    <form onSubmit={e => { e.preventDefault(); const days = (Date.parse(draft.end_date) - Date.parse(draft.start_date)) / 86400000 + 1; if (days < 1 || days > 30) { setValidation('Выберите даты в пределах 1–30 дней'); return; } submit({ ...draft, meals: draft.meals.filter(m => m.day <= days) }); }}>
+    <form onSubmit={e => {
+      e.preventDefault();
+      const days = (Date.parse(draft.end_date) - Date.parse(draft.start_date)) / 86400000 + 1;
+      if (days < 1 || days > 30) { setValidation('Выберите даты в пределах 1–30 дней'); return; }
+      if (draft.overnights != null && draft.overnights >= days) { setValidation('Число ночёвок должно быть меньше длительности похода'); return; }
+      if (draft.route_url && !/^https?:\/\//i.test(draft.route_url)) { setValidation('Укажите ссылку, начинающуюся с http:// или https://'); return; }
+      submit({ ...draft, meals: draft.meals.filter(m => m.day <= days), skipped_meals: draft.skipped_meals?.filter(m => m.day <= days) });
+    }}>
       <fieldset disabled={busy} className="form-fields">
         <label>Название<input autoFocus required maxLength={120} value={draft.title} onChange={e => set({ ...draft, title: e.target.value })} placeholder="Например, выходные на Ладоге" /></label>
         <label>Район похода<input maxLength={160} value={draft.region} onChange={e => set({ ...draft, region: e.target.value })} placeholder="Где будем идти" /></label>
         <div className="form-row"><label>Начало<input required type="date" value={draft.start_date} onChange={e => set({ ...draft, start_date: e.target.value })} /></label><label>Окончание<input required type="date" value={draft.end_date} onChange={e => set({ ...draft, end_date: e.target.value })} /></label></div>
+        <div className="form-row">
+          <label>Ночёвки<input type="number" min={0} max={29} step={1} placeholder="По длительности похода" value={draft.overnights ?? ''} onChange={e => set({ ...draft, overnights: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+          <label>Сезон<select value={draft.season ?? 'unspecified'} onChange={e => set({ ...draft, season: e.target.value as Season })}><option value="unspecified">Не указан</option><option value="spring">Весна</option><option value="summer">Лето</option><option value="autumn">Осень</option><option value="winter">Зима</option></select></label>
+        </div>
+        <label>Горячее питание<select value={draft.hot_meals ?? 'all'} onChange={e => set({ ...draft, hot_meals: e.target.value as HotMeals })}><option value="all">Любые приёмы пищи</option><option value="breakfast_dinner">Завтрак и ужин</option><option value="none">Без приготовления</option></select></label>
+        <label>Ожидаемые условия<textarea rows={2} maxLength={1000} value={draft.conditions ?? ''} onChange={e => set({ ...draft, conditions: e.target.value })} /></label>
+        <label>Ссылка на маршрут<input type="url" maxLength={2083} value={draft.route_url ?? ''} onChange={e => set({ ...draft, route_url: e.target.value || null })} /></label>
         <label>Заметка<textarea rows={3} maxLength={2000} value={draft.notes} onChange={e => set({ ...draft, notes: e.target.value })} placeholder="Особенности маршрута и подготовки" /></label>
         {trip && <p className="form-help">При сокращении похода блюда за пределами новых дат будут удалены. При увеличении добавьте питание для новых дней или составьте меню заново.</p>}
         {(validation || error) && <p className="inline-error" role="alert">{validation || error}</p>}
@@ -51,36 +64,21 @@ export function ParticipantEditor({ participant, close, submit, remove }: { part
       <label>Личные вещи и вода, кг<input type="number" min={0} max={100} step={0.1} required value={p.base_weight_g / 1000} onChange={e => set({ ...p, base_weight_g: Math.round(Number(e.target.value) * 1000) })} /></label>
       <p className="form-help">Личный вес показан для справки и не влияет на распределение общего груза.</p>
       <div><span className="field-label">Исключить из общего меню</span><div className="choice-chips">{foodTags.map(tag => <label key={tag} className={(p.exclusions || []).includes(tag) ? 'choice selected' : 'choice'}><input type="checkbox" checked={(p.exclusions || []).includes(tag)} onChange={e => set({ ...p, exclusions: e.target.checked ? [...(p.exclusions || []), tag] : (p.exclusions || []).filter(x => x !== tag) })} />{tag}</label>)}</div></div>
-      <p className="form-help">В прототипе исключения любого участника применяются ко всему общему меню.</p>
+      <p className="form-help">Исключения учитываются для блюд, которые ест этот участник.</p>
       {participant && <button type="button" className="text-button danger" onClick={remove}><Trash2 size={15} />Удалить из группы</button>}
     </div><Actions close={close} /></form>
   </Modal>;
 }
 
-export function GearEditor({ gear, close, submit, remove }: { gear: Gear | null; close: () => void; submit: (g: Gear) => void; remove: () => void }) {
-  const [g, set] = useState<Gear>(() => gear ? { ...gear } : { id: uid(), name: '', category: 'Лагерь', weight_g: 500, owner: 'Общее', packed: false });
+export function GearEditor({ gear, allowedCategories, close, submit, remove }: {
+  gear: Gear | null; allowedCategories: readonly Gear['category'][]; close: () => void; submit: (g: Gear) => void; remove: () => void;
+}) {
+  const [g, set] = useState<Gear>(() => gear ? { ...gear } : { id: uid(), name: '', category: allowedCategories[0] ?? 'Другое', weight_g: null, owner: 'Общее', packed: false });
   return <Modal title={gear ? 'Изменить снаряжение' : 'Добавить вещь'} close={close}><form onSubmit={e => { e.preventDefault(); submit(g); }}><div className="form-fields">
     <label>Название<input autoFocus required maxLength={120} value={g.name} onChange={e => set({ ...g, name: e.target.value })} placeholder="Например, тент палатки" /></label>
-    <div className="form-row"><label>Категория<select value={g.category} onChange={e => set({ ...g, category: e.target.value as Gear['category'] })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label><label>Вес с тарой, г<input type="number" min={1} max={100000} step={1} required value={g.weight_g} onChange={e => set({ ...g, weight_g: Number(e.target.value) })} /></label></div>
+    <div className="form-row"><label>Категория<select value={g.category} onChange={e => set({ ...g, category: e.target.value as Gear['category'] })}>{allowedCategories.map(c => <option key={c}>{c}</option>)}</select></label><label>Вес с тарой, г<input type="number" min={1} max={100000} step={1} placeholder="Неизвестно" value={g.weight_g ?? ''} onChange={e => set({ ...g, weight_g: e.target.value === '' ? null : Number(e.target.value) })} /></label></div>
     <label>Владелец<input maxLength={80} value={g.owner} onChange={e => set({ ...g, owner: e.target.value })} placeholder="Участник, клуб или общее" /></label>
     <p className="form-help">Добавляйте каждую переносимую часть отдельно. Для баллона укажите полный вес вместе с тарой.</p>
     {gear && <button type="button" className="text-button danger" onClick={remove}><Trash2 size={15} />Удалить вещь</button>}
-  </div><Actions close={close} /></form></Modal>;
-}
-
-export function MealEditor({ meal, day, close, submit, remove }: { meal: Meal | null; day: number; close: () => void; submit: (m: Meal) => void; remove: () => void }) {
-  const [m, set] = useState<Meal>(() => meal ? structuredClone(meal) : { id: uid(), day, kind: 'Завтрак', title: '', cooking_minutes: 10, ingredients: [{ id: uid(), name: '', grams: 80, kcal_per_100: 350, tags: [], carry_mode: 'meal' }] });
-  return <Modal title={meal ? 'Изменить блюдо' : 'Добавить приём пищи'} close={close} wide><form onSubmit={e => { e.preventDefault(); submit(m); }}><div className="form-fields">
-    <div className="form-row"><label>Название блюда<input autoFocus required maxLength={120} value={m.title} onChange={e => set({ ...m, title: e.target.value })} placeholder="Что будем готовить" /></label><label>Приём пищи<select value={m.kind} onChange={e => set({ ...m, kind: e.target.value as Meal['kind'] })}>{['Завтрак', 'Обед', 'Ужин', 'Перекус'].map(k => <option key={k}>{k}</option>)}</select></label></div>
-    <div className="ingredient-heading"><h3>Ингредиенты на одну порцию</h3><span>День {m.day}</span></div>
-    {m.ingredients.map((i, index) => <div className="ingredient-editor" key={i.id}>
-      <div className="ingredient-fields"><label>Продукт<input required maxLength={80} value={i.name} onChange={e => set({ ...m, ingredients: m.ingredients.map((x, j) => j === index ? { ...x, name: e.target.value, carry_mode: defaultShared(e.target.value) ? 'shared' : 'meal' } : x) })} /></label><label>Граммы<input type="number" required min={1} max={5000} step={1} value={i.grams} onChange={e => set({ ...m, ingredients: m.ingredients.map((x, j) => j === index ? { ...x, grams: Number(e.target.value) } : x) })} /></label><label>Ккал / 100 г<input type="number" required min={0} max={1000} step={1} value={i.kcal_per_100} onChange={e => set({ ...m, ingredients: m.ingredients.map((x, j) => j === index ? { ...x, kcal_per_100: Number(e.target.value) } : x) })} /></label><button type="button" className="icon-button" disabled={m.ingredients.length === 1} aria-label={`Удалить ${i.name || 'ингредиент'}`} onClick={() => set({ ...m, ingredients: m.ingredients.filter((_, j) => j !== index) })}><X size={16} /></button></div>
-      <label className="carry-mode-label">Как нести<select value={i.carry_mode} onChange={e => set({ ...m, ingredients: m.ingredients.map((x, j) => j === index ? { ...x, carry_mode: e.target.value as 'meal' | 'shared' } : x) })}><option value="meal">Отдельно на этот приём пищи</option><option value="shared">Общий запас на весь поход</option></select></label>
-      <div className="small-chips"><span>Содержит:</span>{foodTags.map(tag => <label className="mini-choice" key={tag}><input type="checkbox" checked={i.tags.includes(tag)} onChange={e => set({ ...m, ingredients: m.ingredients.map((x, j) => j === index ? { ...x, tags: e.target.checked ? [...x.tags, tag] : x.tags.filter(t => t !== tag) } : x) })} />{tag}</label>)}</div>
-    </div>)}
-    <button type="button" className="text-button" onClick={() => set({ ...m, ingredients: [...m.ingredients, { id: uid(), name: '', grams: 50, kcal_per_100: 300, tags: [], carry_mode: 'meal' }] })}><Plus size={15} />Ещё ингредиент</button>
-    <label>Приготовление, минут<input type="number" required min={0} max={180} value={m.cooking_minutes} onChange={e => set({ ...m, cooking_minutes: Number(e.target.value) })} /></label>
-    <p className="form-help">В меню указаны одинаковые нормы на человека. Ингредиенты распределяются по отдельности; вес их тары задаётся во вкладке «Раскладка».</p>
-    {meal && <button type="button" className="text-button danger" onClick={remove}><Trash2 size={15} />Удалить приём пищи</button>}
   </div><Actions close={close} /></form></Modal>;
 }

@@ -1,0 +1,21 @@
+.equipment-planning{margin-top:24px}
+.equipment-tabs{flex-wrap:wrap;margin-bottom:12px}
+.equipment-panel{padding:18px 22px;display:grid;gap:12px;min-width:0}
+.equipment-panel h3{margin:0;font-size:15px}
+.equipment-panel p,.equipment-panel li{font-size:13px;line-height:1.55}
+.equipment-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.equipment-actions .button{min-height:32px;white-space:normal}
+.equipment-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.equipment-results div{padding:10px;border:1px solid var(--line);border-radius:8px;font-size:12px}
+.equipment-results strong{display:block;font-size:16px}
+.equipment-rows{padding:0;margin:0;display:grid;gap:0;list-style:none}
+.equipment-rows li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
+.equipment-rows li div:first-child{min-width:0;overflow-wrap:anywhere}
+.equipment-rows li span{display:block;color:#546957}
+.equipment-issues{margin:0;padding:0 0 0 17px}
+.equipment-issues li{margin:3px 0}
+.equipment-parts{display:grid;gap:8px}
+.equipment-part{display:grid;gap:8px}
+.form-fields .equipment-check{display:flex;flex-direction:row;align-items:center;gap:6px}
+@media(max-width:540px){.equipment-panel{padding:14px}.equipment-actions .button{font-size:12px}.equipment-tabs button{font-size:11px}}
+@media print{.equipment-planning button,.equipment-tabs{display:none!important}.equipment-panel{padding:8px}}

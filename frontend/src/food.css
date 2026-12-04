@@ -1,0 +1,9 @@
+.food-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+.food-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-block: 12px; border-top: 1px solid #e6ecdc; }
+.food-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.food-planning small { display: block; font-size: 12px; color: #647452; }
+.food-form .food-check, .form-fields .food-check { flex-direction: row; align-items: center; }
+.food-nutrition { display: grid; gap: 4px; padding-block: 8px; }
+.food-planning details summary { cursor: pointer; color: #506d40; }
+.food-planning .section-heading { align-items: flex-start; flex-wrap: wrap; }
+.food-planning .table-scroll ul { min-width: 200px; white-space: normal; }

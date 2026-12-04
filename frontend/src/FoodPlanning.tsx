@@ -1,0 +1,248 @@
+import { useEffect, useState } from 'react';
+import { FoodMealEditor, nutritionInputs } from './FoodMealEditor';
+import { Modal } from './Editors';
+import Packing from './Packing';
+import { defaultPurchase, eaterCount, emptyTargets, foodProductKey, nutritionFields, nutritionTotals, shoppingRows } from './food';
+import { mealKinds, nutrientKeys } from './foodTypes';
+import type { FoodCatalogData, NutritionTargets, Product, PurchaseSettings, ShoppingRow } from './foodTypes';
+import type { Cargo, Meal, Trip } from './types';
+import { daysCount, mealWeight, request, weight } from './utils';
+import './food.css';
+
+type Props = {
+  trip: Trip;
+  edit: (change: (draft: Trip) => void, affectsBalance?: boolean) => void;
+  canEdit: boolean;
+  canBalance: boolean;
+  generate?: () => void;
+  assign: (id: string, person: string) => void;
+  toggle: (item: Cargo) => void;
+};
+
+const EMPTY_CATALOG: FoodCatalogData = { products: [], recipes: [] };
+type FoodView = 'menu' | 'shopping' | 'packing' | 'catalog';
+type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind'] }
+  | { kind: 'product'; product?: Product }
+  | { kind: 'purchase'; row?: ShoppingRow }
+  | { kind: 'targets' };
+
+export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle }: Props) {
+  const [view, setView] = useState<FoodView>('menu');
+  const [selectedDay, setDay] = useState(1);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [catalog, setCatalog] = useState(EMPTY_CATALOG);
+  const [error, setError] = useState('');
+  const days = daysCount(trip);
+  const day = Math.min(days, selectedDay);
+
+  useEffect(() => {
+    let active = true;
+    request<FoodCatalogData>('/food/catalog').then(result => { if (active) setCatalog(result); })
+      .catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, []);
+
+  const recipes = [...new Map([...catalog.recipes, ...(trip.recipes ?? [])].map(recipe => [recipe.id, recipe])).values()];
+  const products = [...new Map([...catalog.products, ...(trip.products ?? [])].map(product => [foodProductKey(product.name), product])).values()];
+  const dailyMeals = trip.meals.filter(meal => meal.day === day);
+  const skipped = (kind: Meal['kind']) => trip.skipped_meals?.some(slot => slot.day === day && slot.kind === kind);
+  const close = () => setDialog(null);
+  const rows = shoppingRows(trip);
+
+  function toggleSkipped(kind: Meal['kind']) {
+    if (!skipped(kind) && dailyMeals.some(meal => meal.kind === kind) && !window.confirm('Пропустить приём пищи? Его блюда, фасовка и назначения будут удалены.')) return;
+    edit(draft => {
+      const slots = draft.skipped_meals ?? [];
+      if (skipped(kind)) draft.skipped_meals = slots.filter(slot => slot.day !== day || slot.kind !== kind);
+      else {
+        draft.skipped_meals = [...slots, { day, kind }];
+        draft.meals = draft.meals.filter(meal => meal.day !== day || meal.kind !== kind);
+      }
+    });
+  }
+
+  const editMeal = dialog?.kind === 'meal' || dialog?.kind === 'recipe' ? dialog : null;
+  return <section className="food-planning">
+    <div className="toolbar">
+      <div className="segmented" aria-label="Разделы питания">
+        {([['menu', 'Меню'], ['shopping', 'Закупка'], ['packing', 'Раскладка'], ['catalog', 'Каталог']] as const).map(([id, label]) =>
+          <button key={id} className={view === id ? 'selected' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
+      </div>
+      {generate && <button className="button primary" onClick={generate}>Сравнить варианты</button>}
+    </div>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    {view === 'menu' && <>
+      <div className="day-tabs" aria-label="Дни похода">{Array.from({ length: days }, (_, i) =>
+        <button key={i} className={day === i + 1 ? 'active' : ''} onClick={() => setDay(i + 1)}>День {i + 1}</button>)}</div>
+      <div className="food-grid">
+        {mealKinds.map(kind => {
+          const meals = dailyMeals.filter(meal => meal.kind === kind);
+          return <section className="panel workflow-panel" key={kind}>
+            <div className="section-heading"><h2>{kind}</h2><span className="count-badge">{skipped(kind) ? 'Пропуск' : `${meals.length} блюд`}</span></div>
+            {meals.map(meal => <article className="food-row" key={meal.id}>
+              <div><h3>{meal.title}</h3>
+                <p>{eaterCount(trip, meal)} чел. · {weight(mealWeight(meal, trip))} · {meal.requires_heat ?? meal.cooking_minutes > 0 ? `Нагрев, ${meal.cooking_minutes} мин` : 'Без нагрева'}</p>
+                <details><summary>Ингредиенты и едоки</summary>
+                  <p>{meal.eater_ids ? trip.participants.filter(person => meal.eater_ids?.includes(person.id)).map(person => person.name).join(', ') : 'Вся группа'}</p>
+                  <ul>{meal.ingredients.map(item => <li key={item.id}>{item.name} · {weight(item.grams)} на порцию</li>)}</ul>
+                  <NutritionValues trip={trip} meals={[meal]} />
+                </details>
+              </div>
+              {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'meal', meal, slot: kind })}>Изменить</button>}
+            </article>)}
+            {!meals.length && !skipped(kind) && <p>Меню ещё не составлено.</p>}
+            {canEdit && <div className="workflow-actions">
+              {!skipped(kind) && <button className="button secondary" onClick={() => setDialog({ kind: 'meal', meal: null, slot: kind })}>{meals.length ? 'Добавить вариант блюда' : 'Добавить блюдо'}</button>}
+              <button className="button secondary" onClick={() => toggleSkipped(kind)}>{skipped(kind) ? 'Вернуть приём пищи' : 'Пропустить'}</button>
+            </div>}
+          </section>;
+        })}
+      </div>
+      <section className="panel workflow-panel"><h2>Пищевая ценность</h2>
+        <h3>День {day} · на всю группу</h3><NutritionValues trip={trip} meals={dailyMeals} />
+        <h3>Весь поход · на всю группу</h3><NutritionValues trip={trip} meals={trip.meals} />
+        <h3>В среднем на человека в день</h3><NutritionValues trip={trip} meals={trip.meals} divisor={trip.participants.length * days} targets={trip.nutrition_targets} />
+        {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'targets' })}>Задать целевые диапазоны</button>}
+      </section>
+    </>}
+    {view === 'shopping' && <section className="panel workflow-panel">
+      <div className="section-heading"><div><h2>Закупка продуктов</h2><p>Вес для покупки учитывает выход после подготовки и отличается от веса в рюкзаках.</p></div>
+        {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'purchase' })}>Добавить резерв</button>}
+      </div>
+      {rows.length ? <div className="table-scroll"><table>
+        <thead><tr><th>Продукт</th><th>Порции и резерв</th><th>Нужно / в наличии</th><th>Купить</th><th>Покупатель</th><th>Статус</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={row.id}><td><strong>{row.name}</strong>
+          {!!row.uses.length && <details><summary>В меню</summary><ul>{row.uses.map((use, i) => <li key={i}>День {use.day}, {use.meal} · {weight(use.grams)}</li>)}</ul></details>}
+          {canEdit && <button className="text-button" onClick={() => setDialog({ kind: 'purchase', row })}>Настроить</button>}
+        </td><td>{weight(row.grams)} + {weight(row.reserve_g)}</td><td>{weight(row.required_g)} / {weight(row.in_stock_g)}</td>
+          <td>{weight(row.purchase_g)}{row.package_count != null && <small>{row.package_count} уп. по {weight(row.package_g)}</small>}<small>Остаток {weight(row.surplus_g)}</small></td>
+          <td>{trip.participants.find(p => p.id === row.buyer_id)?.name ?? 'Не назначен'}</td>
+          <td>{row.missing_g === 0 ? 'Есть в наличии' : row.purchased ? 'Куплено' : 'Нужно купить'}</td></tr>)}</tbody>
+      </table></div> : <p>Добавьте блюда или укажите отдельный резерв продукта.</p>}
+    </section>}
+    {view === 'packing' && <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} />}
+    {view === 'catalog' && <div className="food-grid">
+      <section className="panel workflow-panel">
+        <div className="section-heading"><h2>Продукты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'product' })}>Добавить продукт</button>}</div>
+        <ul className="workflow-list">{products.map(product => <li className="food-row" key={foodProductKey(product.name)}>
+          <span>{product.name} · {product.unit}<small>{trip.products?.some(item => foodProductKey(item.name) === foodProductKey(product.name)) ? 'Копия похода' : 'Исходный каталог'}</small></span>
+          {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'product', product })}>Настроить копию</button>}
+        </li>)}</ul>
+      </section>
+      <section className="panel workflow-panel">
+        <div className="section-heading"><h2>Рецепты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'recipe', meal: null, slot: 'Завтрак' })}>Добавить рецепт</button>}</div>
+        <ul className="workflow-list">{recipes.map(recipe => <li className="food-row" key={recipe.id}>
+          <span>{recipe.title}<small>{recipe.kind} · {recipe.cooking_minutes} мин</small></span>
+          {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind })}>Настроить копию</button>}
+        </li>)}</ul>
+      </section>
+    </div>}
+    {canEdit && editMeal && <FoodMealEditor
+      meal={editMeal.meal} kind={editMeal.slot} day={editMeal.kind === 'meal' ? day : 1}
+      participants={trip.participants} otherMeals={trip.meals} products={products} recipes={recipes} catalogMode={editMeal.kind === 'recipe'} close={close}
+      submit={meal => {
+        edit(draft => {
+          const key = editMeal.kind === 'recipe' ? 'recipes' : 'meals';
+          const entries = draft[key] ?? [];
+          draft[key] = entries.some(entry => entry.id === meal.id) ? entries.map(entry => entry.id === meal.id ? meal : entry) : [...entries, meal];
+        });
+        close();
+      }}
+      remove={editMeal.meal && (editMeal.kind === 'meal' || trip.recipes?.some(recipe => recipe.id === editMeal.meal?.id)) ? () => {
+        if (!window.confirm(editMeal.kind === 'meal' ? 'Удалить блюдо и его зависимые упаковки и назначения?' : 'Удалить копию рецепта из каталога похода?')) return;
+        edit(draft => {
+          const key = editMeal.kind === 'recipe' ? 'recipes' : 'meals';
+          draft[key] = (draft[key] ?? []).filter(entry => entry.id !== editMeal.meal?.id);
+        });
+        close();
+      } : undefined}
+    />}
+    {canEdit && dialog?.kind === 'purchase' && <PurchaseEditor row={dialog.row} trip={trip} close={close} submit={(key, settings) => {
+      edit(draft => { (draft.purchase_settings ??= {})[key] = settings; }); close();
+    }} />}
+    {canEdit && dialog?.kind === 'product' && <ProductEditor product={dialog.product} close={close} submit={product => {
+      edit(draft => {
+        const key = foodProductKey(product.name);
+        draft.products = [...(draft.products ?? []).filter(entry => foodProductKey(entry.name) !== key), product];
+      }, false);
+      close();
+    }} />}
+    {canEdit && dialog?.kind === 'targets' && <TargetsEditor targets={trip.nutrition_targets} close={close} submit={targets => {
+      edit(draft => { draft.nutrition_targets = targets; }, false); close();
+    }} />}
+  </section>;
+}
+
+function NutritionValues({ trip, meals, divisor = 1, targets }: { trip: Trip; meals: Meal[]; divisor?: number; targets?: NutritionTargets }) {
+  const values = nutritionTotals(trip, meals);
+  return meals.length ? <ul className="food-nutrition">{nutrientKeys.map(key => {
+    const meta = nutritionFields[key];
+    const { known, unknown } = values[key];
+    const value = known / divisor;
+    const range = targets?.[key];
+    const outside = range && !unknown.size && (range.minimum != null && value < range.minimum || range.maximum != null && value > range.maximum);
+    return <li key={key}>{meta.label} <strong>{value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} {meta.unit}</strong>
+      {unknown.size > 0 && <small>Неполные данные: {[...unknown].join(', ')}</small>}{outside && <small>За пределами заданного диапазона</small>}</li>;
+  })}</ul> : <p>Нет приёмов пищи.</p>;
+}
+
+type EditorActions = { close: () => void };
+function Actions({ close }: EditorActions) {
+  return <div className="modal-actions"><button type="button" className="button secondary" onClick={close}>Отмена</button><button className="button primary">Применить</button></div>;
+}
+const optionalNumber = (value: string) => value === '' ? null : Number(value);
+
+function PurchaseEditor({ row, trip, close, submit }: { row?: ShoppingRow; trip: Trip; submit: (key: string, settings: PurchaseSettings) => void } & EditorActions) {
+  const [name, setName] = useState(row?.name ?? '');
+  const [settings, setSettings] = useState<PurchaseSettings>(() => ({ ...defaultPurchase, ...(row ? trip.purchase_settings?.[row.id] : undefined) }));
+  const change = (patch: Partial<PurchaseSettings>) => setSettings(previous => ({ ...previous, ...patch }));
+  return <Modal title={row ? `Закупка · ${row.name}` : 'Отдельный резерв'} close={close}>
+    <form onSubmit={e => { e.preventDefault(); const key = foodProductKey(name); if (key) submit(key, settings); }}>
+      <div className="form-fields">
+        {!row && <label>Продукт<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>}
+        <div className="form-row">
+          <label>Имеется, г<input type="number" min={0} max={50000000} step="any" value={settings.in_stock_g} onChange={e => change({ in_stock_g: Number(e.target.value) })} /></label>
+          <label>Масса магазинной упаковки, г<input type="number" min={0.001} max={50000000} step="any" value={settings.package_g ?? ''} onChange={e => change({ package_g: optionalNumber(e.target.value) })} /></label>
+        </div>
+        <label>Выход после подготовки, %<input type="number" required min={1} max={100} step="any" value={settings.yield_percent} onChange={e => change({ yield_percent: Number(e.target.value) })} /></label>
+        <div className="form-row">
+          <label>Резерв, г<input type="number" required={!row} min={row ? 0 : 1} max={10000000} step="any" value={settings.reserve_g || ''} onChange={e => change({ reserve_g: Number(e.target.value), reserve_percent: 0 })} /></label>
+          {row && <label>Резерв, %<input type="number" min={0} max={100} step="any" value={settings.reserve_percent || ''} onChange={e => change({ reserve_percent: Number(e.target.value), reserve_g: 0 })} /></label>}
+        </div>
+        <label>Покупатель<select value={settings.buyer_id ?? ''} onChange={e => change({ buyer_id: e.target.value || null })}><option value="">Не назначен</option>{trip.participants.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
+        <label className="food-check"><input type="checkbox" checked={settings.purchased} onChange={e => change({ purchased: e.target.checked })} />Куплено</label>
+      </div><Actions close={close} />
+    </form>
+  </Modal>;
+}
+
+function ProductEditor({ product, close, submit }: { product?: Product; submit: (product: Product) => void } & EditorActions) {
+  const [draft, setDraft] = useState<Product>(() => product ?? { name: '', unit: 'г', grams_per_unit: null, kcal_per_100: null, tags: [], composition_known: false });
+  const change = (patch: Partial<Product>) => setDraft(previous => ({ ...previous, ...patch }));
+  return <Modal title="Продукт для каталога похода" close={close}><form onSubmit={e => { e.preventDefault(); if (draft.name.trim()) submit({ ...draft, name: draft.name.trim() }); }}>
+    <div className="form-fields">
+      <label>Название<input required maxLength={80} value={draft.name} onChange={e => change({ name: e.target.value })} /></label>
+      <div className="form-row"><label>Единица<select value={draft.unit} onChange={e => change({ unit: e.target.value as Product['unit'] })}><option>г</option><option>мл</option><option>шт</option></select></label>
+        {draft.unit !== 'г' && <label>Масса единицы, г<input type="number" min={0.001} max={5000} step="any" placeholder="Неизвестно" value={draft.grams_per_unit ?? ''} onChange={e => change({ grams_per_unit: optionalNumber(e.target.value) })} /></label>}
+      </div>
+      <h3>На 100 г продукта</h3>
+      <div className="food-grid">{nutritionInputs.map(([key, label, max]) => <label key={key}>{label}<input type="number" min={0} max={max} step="any" placeholder="Неизвестно" value={draft[key] ?? ''} onChange={e => change({ [key]: optionalNumber(e.target.value) })} /></label>)}</div>
+      <label>Признаки ограничений через запятую<input value={draft.tags.join(',')} onChange={e => change({ tags: e.target.value.split(',').slice(0, 10) })} /></label>
+      <label className="food-check"><input type="checkbox" checked={draft.composition_known ?? true} onChange={e => change({ composition_known: e.target.checked })} />Состав известен</label>
+    </div><Actions close={close} />
+  </form></Modal>;
+}
+
+function TargetsEditor({ targets, close, submit }: { targets?: NutritionTargets; submit: (targets: NutritionTargets) => void } & EditorActions) {
+  const [draft, setDraft] = useState(() => targets ?? emptyTargets());
+  const [error, setError] = useState('');
+  return <Modal title="Цели на человека в день" close={close}><form onSubmit={e => {
+    e.preventDefault();
+    if (Object.values(draft).some(range => range.minimum != null && range.maximum != null && range.minimum > range.maximum)) setError('Минимум должен быть меньше максимума или равен ему.');
+    else submit(draft);
+  }}><div className="form-fields">
+    {nutrientKeys.map(key => <div className="form-row" key={key}>{(['minimum', 'maximum'] as const).map(bound =>
+      <label key={bound}>{nutritionFields[key].label} · {bound === 'minimum' ? 'минимум' : 'максимум'}<input type="number" min={0} max={50000} step="any" value={draft[key][bound] ?? ''} onChange={e => setDraft({ ...draft, [key]: { ...draft[key], [bound]: optionalNumber(e.target.value) } })} /></label>)}</div>)}
+    {error && <p className="inline-error" role="alert">{error}</p>}
+  </div><Actions close={close} /></form></Modal>;
+}

@@ -1,0 +1,16 @@
+.member-access-panel { margin-top: 20px; }
+.member-access-list { list-style: none; margin: 0; padding: 0 24px 12px; }
+.member-access-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #e6ecdc; padding: 12px 0; }
+.member-description { display: grid; gap: 3px; }
+.member-description span { color: #60704f; font-size: 13px; }
+.member-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.member-check-group { display: grid; gap: 8px; }
+.form-fields .member-check { flex-direction: row; align-items: center; gap: 8px; }
+.member-preferences { display: grid; align-items: start; gap: 10px; }
+.member-preferences > button { justify-self: start; }
+.member-preference-row { display: grid; grid-template-columns: minmax(80px, .7fr) minmax(130px, 1fr) minmax(115px, 1fr) auto; gap: 8px; align-items: end; }
+@media (max-width: 580px) {
+  .member-access-list { padding-inline: 16px; }
+  .member-preference-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media print { .member-access-panel { display: none; } }

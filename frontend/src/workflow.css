@@ -1,0 +1,32 @@
+.workflow-stack { display: grid; gap: 20px; }
+.sidebar { overflow-y: auto; }
+.workflow-panel { padding: clamp(16px, 3vw, 26px); margin-bottom: 20px; min-width: 0; }
+.workflow-panel h2 { font-size: 19px; margin-bottom: 12px; }
+.workflow-panel p, .workflow-panel li, .plan-option { line-height: 1.65; }
+.workflow-panel ul, .plan-option ul { padding-inline-start: 20px; }
+.workflow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.workflow-details { margin: 16px 0; }
+.workflow-details summary, .plan-option summary { cursor: pointer; }
+.workflow-list { list-style: none; padding: 0 !important; }
+.workflow-list > li { padding: 12px 0; border-top: 1px solid #e6ecdc; overflow-wrap: anywhere; }
+.workflow-list label { display: flex; align-items: flex-start; gap: 10px; }
+.workflow-list input { margin-top: 5px; }
+.workflow-list small { display: block; color: #647452; font-size: 12px; }
+.workflow-form { padding-inline: 0; }
+.workflow-form .button { align-self: flex-start; }
+.plan-option { border: 1px solid #e0e8d5; border-radius: 8px; padding: 12px 16px; }
+.form-fields .option-choice { flex-direction: row; align-items: center; font-weight: 600; }
+.form-fields .option-choice input[type=radio] { inline-size: 16px; block-size: 16px; min-height: 0; }
+.export-sheet { padding: 24px; color: #172019; }
+.export-sheet table { width: 100%; border-collapse: collapse; }
+.export-sheet td, .export-sheet th { border-bottom: 1px solid #b1b8aa; text-align: left; padding: 7px; }
+@media (max-width: 480px) { .workflow-form .form-row { grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 850px) { .sidebar-note { display: none; } }
+@media print {
+  body:has(.export-sheet) .app-shell { display: block !important; }
+  body:has(.export-sheet) .app-shell > :not(:has(.export-sheet)) { display: none !important; }
+  dialog:has(.export-sheet) { position: static; display: block !important; max-height: none; width: auto; max-width: none; border: 0; box-shadow: none; overflow: visible; }
+  .modal:has(.export-sheet) > :not(.export-sheet) { display: none; }
+  .export-sheet { display: block; padding: 0; }
+  .export-sheet .table-scroll { overflow: visible; }
+}

@@ -1,0 +1,101 @@
+import type { Meal, Participant, Trip } from './types';
+import { nutrientKeys } from './foodTypes';
+import type { NutrientKey, NutritionTargets, PurchaseSettings, ShoppingRow } from './foodTypes';
+
+export const foodProductKey = (name: string) => name.toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ');
+export const eaterCount = (trip: Trip, meal: Meal) => meal.eater_ids?.length ?? trip.participants.length;
+export const decimalAmount = (value: number) => Number(value.toFixed(3));
+export const roundGrams = (value: number) => Math.round(Number(value.toPrecision(14)));
+
+export const defaultPurchase: PurchaseSettings = {
+  in_stock_g: 0, package_g: null, yield_percent: 100,
+  reserve_percent: 0, reserve_g: 0, buyer_id: null, purchased: false,
+};
+
+export function shoppingRows(trip: Trip): ShoppingRow[] {
+  const rows = new Map<string, Pick<ShoppingRow, 'id' | 'name' | 'grams' | 'uses'>>();
+  for (const meal of trip.meals) {
+    for (const ingredient of meal.ingredients) {
+      const id = foodProductKey(ingredient.name);
+      const row = rows.get(id) ?? { id, name: ingredient.name, grams: 0, uses: [] };
+      const grams = ingredient.grams * eaterCount(trip, meal);
+      row.grams += grams;
+      row.uses.push({ day: meal.day, kind: meal.kind, meal: meal.title, grams: decimalAmount(grams) });
+      rows.set(id, row);
+    }
+  }
+  for (const [id, settings] of Object.entries(trip.purchase_settings ?? {})) {
+    if (!settings.reserve_g || rows.has(id)) continue;
+    const name = trip.products?.find(product => foodProductKey(product.name) === id)?.name ?? id;
+    rows.set(id, { id, name, grams: 0, uses: [] });
+  }
+  return [...rows.values()].map(row => {
+    const settings = trip.purchase_settings?.[row.id] ?? defaultPurchase;
+    const reserve_g = roundGrams(settings.reserve_g || row.grams * settings.reserve_percent / 100);
+    const required = (row.grams + reserve_g) * 100 / settings.yield_percent;
+    const missing = Math.max(0, required - settings.in_stock_g);
+    const ratio = settings.package_g ? Number((missing / settings.package_g).toPrecision(14)) : null;
+    const package_count = ratio === null ? null : Math.ceil(ratio);
+    const purchase = package_count === null ? missing : package_count * settings.package_g!;
+    return {
+      ...row, grams: decimalAmount(row.grams), reserve_g, required_g: decimalAmount(required),
+      in_stock_g: settings.in_stock_g, missing_g: decimalAmount(missing), package_g: settings.package_g,
+      package_count, purchase_g: decimalAmount(purchase), surplus_g: decimalAmount(Math.max(0, settings.in_stock_g + purchase - required)),
+      buyer_id: settings.buyer_id, purchased: settings.purchased,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+}
+
+const nutritionFields = {
+  kcal: { field: 'kcal_per_100', label: 'Калорийность', unit: 'ккал' },
+  protein: { field: 'protein_per_100', label: 'Белки', unit: 'г' },
+  fat: { field: 'fat_per_100', label: 'Жиры', unit: 'г' },
+  carbs: { field: 'carbs_per_100', label: 'Углеводы', unit: 'г' },
+} as const;
+export { nutritionFields };
+
+type NutritionValue = { known: number; unknown: Set<string> };
+type Nutrition = Record<NutrientKey, NutritionValue>;
+
+export function nutritionTotals(trip: Trip, meals = trip.meals): Nutrition {
+  const value = (): NutritionValue => ({ known: 0, unknown: new Set<string>() });
+  const result = { kcal: value(), protein: value(), fat: value(), carbs: value() };
+  for (const meal of meals) {
+    const eaters = eaterCount(trip, meal);
+    for (const ingredient of meal.ingredients) {
+      for (const key of nutrientKeys) {
+        const measure = ingredient[nutritionFields[key].field];
+        if (measure == null) result[key].unknown.add(ingredient.name);
+        else result[key].known += ingredient.grams * eaters * measure / 100;
+      }
+    }
+  }
+  return result;
+}
+
+export const emptyTargets = (): NutritionTargets => ({
+  kcal: { minimum: null, maximum: null }, protein: { minimum: null, maximum: null },
+  fat: { minimum: null, maximum: null }, carbs: { minimum: null, maximum: null },
+});
+
+type PreferenceProfile = Participant & { preferences?: { kind: 'product' | 'meal'; name: string; rating: string }[] };
+
+export function dietWarnings(trip: Trip): string[] {
+  const warnings = [];
+  for (const meal of trip.meals) {
+    const diners = trip.participants.filter(person => !meal.eater_ids || meal.eater_ids.includes(person.id)) as PreferenceProfile[];
+    const hard = (person: PreferenceProfile) => (person.preferences ?? []).filter(item => item.rating === 'avoid' || item.rating === 'allergy');
+    const conflict = diners.some(person => {
+      const restrictions = hard(person);
+      return restrictions.some(rule => rule.kind === 'meal' && foodProductKey(rule.name) === foodProductKey(meal.title)) || meal.ingredients.some(ingredient =>
+        ingredient.tags.some(tag => (person.exclusions as string[] | undefined)?.includes(tag)) ||
+        restrictions.some(rule => rule.kind === 'product' && foodProductKey(rule.name) === foodProductKey(ingredient.name)),
+      );
+    });
+    if (conflict) warnings.push(`День ${meal.day}, ${meal.title}: есть исключённые группой продукты`);
+    if (meal.ingredients.some(item => item.composition_known === false) && diners.some(person => !!person.exclusions?.length || !!hard(person).length)) {
+      warnings.push(`День ${meal.day}, ${meal.title}: состав не позволяет подтвердить совместимость с пищевыми ограничениями`);
+    }
+  }
+  return warnings;
+}
