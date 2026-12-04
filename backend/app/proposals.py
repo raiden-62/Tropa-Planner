@@ -1,0 +1,147 @@
+from datetime import datetime, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import Field
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, delete, select
+from sqlalchemy.orm import Session
+
+from .access import envelope, membership, require_permission
+from .auth import database, identity
+from .db import Base, TripRecord, User
+from .domain import PlanningError, cargo, distribute, generate, present
+from .models import Model, Trip, new_id
+from .plan_state import assert_version, persist_trip, require_active
+
+
+class PlanOption(Base):
+    __tablename__ = "plan_options"
+    id = Column(String(80), primary_key=True)
+    trip_id = Column(String(80), ForeignKey("trips.id"), nullable=False, index=True)
+    author_id = Column(String(80), ForeignKey("users.id"), nullable=False)
+    source_version = Column(Integer, nullable=False)
+    kind = Column(String(20), nullable=False)
+    payload = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+PROFILES = (
+    ("balanced", "Сбалансированный", "Учитывает предпочтения группы и разнообразие блюд."),
+    ("light", "Меньше веса", "Предпочитает более лёгкие рецепты."),
+    ("simple", "Проще готовить", "Предпочитает меньшую трудоёмкость."),
+)
+
+router = APIRouter(prefix="/api/trips/{trip_id}/proposals", tags=["Предложения плана"])
+
+
+class RequestOption(Model):
+    version: int = Field(ge=1)
+    kind: Literal["generation", "distribution"]
+
+
+def option_signature(trip):
+    return (
+        tuple((m.day, m.kind, m.title, tuple((i.name, i.grams) for i in m.ingredients), tuple(m.eater_ids or ())) for m in trip.meals),
+        tuple((g.name, g.category, g.weight_g) for g in trip.gear),
+    )
+
+
+def describe_option(trip, option_id, profile, label, explanation):
+    from .equipment import get_equipment_report
+    from .food import meal_issues
+
+    report = present(trip)
+    equipment = get_equipment_report(trip)
+    warnings = [i["message"] for i in (*equipment["issues"], *meal_issues(trip))]
+    return {
+        "id": option_id, "profile": profile, "label": label, "explanation": explanation,
+        "food_g": report["summary"]["food_g"],
+        "gear_g": report["summary"]["gear_g"],
+        "fuel_g": sum(g.weight_g or 0 for g in trip.gear if g.category == "Топливо"),
+        "cooking_minutes": sum(meal.cooking_minutes for meal in trip.meals),
+        "kcal_per_person_day": report["summary"]["kcal_per_person_day"],
+        "nutrition": report.get("nutrition"),
+        "meals": [{"title": m.title, "day": m.day, "kind": m.kind} for m in trip.meals],
+        "gear": [{"name": g.name, "weight_g": g.weight_g} for g in trip.gear],
+        "warnings": list(dict.fromkeys(warnings)),
+    }
+
+
+@router.post("")
+def create_options(trip_id: str, data: RequestOption, user: User = Depends(identity), db: Session = Depends(database)):
+    member = membership(db, trip_id, user.id, edit=data.kind == "generation")
+    if data.kind == "distribution":
+        require_permission(db, member, "distribution")
+    trip = Trip.model_validate(db.get(TripRecord, trip_id).payload)
+    require_active(trip)
+    assert_version(trip, data.version)
+    options = []
+    messages = []
+    # Keep only the latest set per author and kind, and discard obsolete snapshots.
+    db.execute(delete(PlanOption).where(
+        PlanOption.trip_id == trip_id, (PlanOption.source_version != trip.version) |
+        ((PlanOption.author_id == user.id) & (PlanOption.kind == data.kind)),
+    ))
+
+    def store(candidate):
+        row = PlanOption(
+            id=new_id(), trip_id=trip.id, author_id=user.id, source_version=trip.version,
+            kind=data.kind, payload=candidate.model_dump(mode="json"), created_at=datetime.now(timezone.utc),
+        )
+        db.add(row)
+        return row.id
+
+    if data.kind == "generation":
+        seen = set()
+        for profile, label, explanation in PROFILES:
+            try:
+                candidate = generate(trip, profile)
+            except PlanningError as exc:
+                messages.append(str(exc))
+                continue
+            signature = option_signature(candidate)
+            if signature in seen:
+                continue
+            seen.add(signature)
+            options.append(describe_option(candidate, store(candidate), profile, label, explanation))
+        if len(options) < len(PROFILES):
+            messages.append(f"Для текущих условий и каталога доступно различающихся вариантов: {len(options)}.")
+        if any(not p.questionnaire_complete for p in trip.participants):
+            messages.append("Часть анкет не подтверждена. Варианты считаются черновиками.")
+    else:
+        candidate = distribute(trip)
+        summary = present(candidate)["summary"]
+        options.append({
+            "id": store(candidate), "profile": "distribution", "label": "Предложение распределения",
+            "loads": [{
+                "name": person.name, "actual": summary["loads"][person.id], "target": summary["targets"][person.id],
+            } for person in trip.participants],
+            "assignments": [{"name": row["name"], "person": next(p.name for p in trip.participants if p.id == candidate.assignments[row["id"]])} for row in cargo(candidate)],
+        })
+    db.commit()
+    return {"source_plan_version": trip.version, "options": options, "messages": list(dict.fromkeys(messages))}
+
+
+class ApplyOption(Model):
+    version: int = Field(ge=1)
+
+
+@router.post("/{option_id}/apply")
+def apply_option(trip_id: str, option_id: str, data: ApplyOption, user: User = Depends(identity), db: Session = Depends(database)):
+    member = membership(db, trip_id, user.id)
+    before = Trip.model_validate(db.get(TripRecord, trip_id).payload)
+    require_active(before)
+    assert_version(before, data.version)
+    row = db.scalar(select(PlanOption).where(PlanOption.id == option_id, PlanOption.trip_id == trip_id, PlanOption.author_id == user.id))
+    if row is None:
+        raise HTTPException(404, "Предложение не найдено. Выполните расчёт снова.")
+    if row.kind == "generation":
+        membership(db, trip_id, user.id, edit=True)
+    else:
+        require_permission(db, member, "distribution")
+    assert_version(before, row.source_version)
+    after = Trip.model_validate(row.payload)
+    summary = "Применён вариант подготовки" if row.kind == "generation" else "Применено распределение груза"
+    persist_trip(db, before, after, user, "plan_option_applied", summary)
+    db.commit()
+    return envelope(after, member, db)

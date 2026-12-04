@@ -148,7 +148,9 @@ def test_api_conflicts_persistence_migration_and_backup(tmp_path):
         assert c.put(f'/api/trips/{saved["id"]}',json=saved).json()["trip"]["version"]==2
         assert c.put(f'/api/trips/{saved["id"]}',json=saved).status_code==409
         assert c.get("/api/trips/missing").status_code==404
-        assert c.post("/api/plan/generate",json={"trip":saved,"variant":"balanced"}).status_code==200
+        assert c.post("/api/plan/generate",json={"trip":saved,"variant":"balanced"}).status_code==409
+        current = c.get(f'/api/trips/{saved["id"]}').json()["trip"]
+        assert c.post("/api/plan/generate",json={"trip":current,"variant":"balanced"}).status_code==200
     engine=create_engine(url);legacy=legacy_document();legacy["id"]="legacy"
     with Session(engine) as db:db.add(TripRecord(id="legacy",version=4,payload=legacy,updated_at=datetime.now(timezone.utc)));db.commit()
     with TestClient(create_app(url,seed=False)) as c:

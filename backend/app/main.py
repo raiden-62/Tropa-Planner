@@ -7,15 +7,22 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from .domain import PlanningError, demo_trip, distribute, generate
+from .domain import PlanningError, demo_trip, distribute, food_catalog, generate
 from .models import GenerateRequest, Trip
 from .db import Base, Membership, MigrationBackup, TripRecord, User, migrate
 from .auth import database, identity, router as auth_router
-from .access import check_linked_participants, envelope, membership
+from .access import check_linked_participants, envelope, membership, require_permission
 from .invitations import router as invitations_router
+from .members import router as members_router
+from .equipment_routes import router as equipment_router
+from .audit import record_event
+from .plan_permissions import check_plan_edits
+from .plan_state import assert_version, persist_trip, require_active
+from .proposals import router as proposal_router
+from .workflow import router as workflow_router
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None) -> FastAPI:
@@ -57,6 +64,10 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app.state.engine = engine
     app.include_router(auth_router)
     app.include_router(invitations_router)
+    app.include_router(members_router)
+    app.include_router(equipment_router)
+    app.include_router(proposal_router)
+    app.include_router(workflow_router)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -83,19 +94,29 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     @app.get("/api/trips", tags=["Походы"])
     def list_trips(user: User = Depends(identity), db: Session = Depends(database)):
         records = db.scalars(select(TripRecord).join(Membership, Membership.trip_id == TripRecord.id).where(Membership.user_id == user.id).order_by(TripRecord.updated_at.desc())).all()
-        return [{"id": r.id, "title": r.payload["title"], "region": r.payload["region"], "start_date": r.payload["start_date"]} for r in records]
+        return [{"id": r.id, "title": r.payload["title"], "region": r.payload["region"], "start_date": r.payload["start_date"], "status": r.payload.get("status", "preparation")} for r in records]
+
+    @app.get("/api/food/catalog", tags=["Питание"])
+    def get_food_catalog(user: User = Depends(identity)):
+        return food_catalog()
 
     @app.post("/api/trips", status_code=201, tags=["Походы"])
     def create_trip(trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
-        if db.get(TripRecord, trip.id):
+        existing = db.get(TripRecord, trip.id)
+        if existing:
+            owner = db.get(Membership, (trip.id, user.id))
+            if owner is not None and owner.role == "organizer":
+                return envelope(Trip.model_validate(existing.payload), owner, db)
             raise HTTPException(409, "Поход с таким ID уже существует")
         trip.version = 1
+        trip.status = "preparation"
         trip.participants[0].name = user.name
         trip.participants[0].role = "Организатор"
         db.add(TripRecord(id=trip.id, version=1, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
         db.flush()
         member = Membership(trip_id=trip.id, user_id=user.id, participant_id=trip.participants[0].id, role="organizer")
         db.add(member)
+        record_event(db, trip.id, user, "trip_created", "Создан поход")
         db.commit()
         return envelope(trip, member, db)
 
@@ -107,29 +128,37 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
 
     @app.put("/api/trips/{trip_id}", tags=["Походы"])
     def save_trip(trip_id: str, trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
-        member = membership(db, trip_id, user.id, edit=True)
+        member = membership(db, trip_id, user.id)
         if trip.id != trip_id:
             raise HTTPException(422, "ID похода в запросе не совпадает с адресом")
-        expected = trip.version
-        trip.version += 1
+        before = Trip.model_validate(db.get(TripRecord, trip_id).payload)
+        require_active(before)
+        # An authorized trip version is required even if a stale client lost a linked row.
+        if member.role != "organizer":
+            check_plan_edits(db, member, before, trip)
+        assert_version(before, trip.version)
+        check_plan_edits(db, member, before, trip)
         check_linked_participants(db, trip)
-        result = db.execute(update(TripRecord).where(TripRecord.id == trip_id, TripRecord.version == expected).values(version=trip.version, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
-        if result.rowcount != 1:
-            db.rollback()
-            if db.get(TripRecord, trip_id) is None:
-                raise HTTPException(404, "Поход не найден")
-            raise HTTPException(409, "Поход изменён в другой вкладке. Скачайте свой план, затем обновите страницу и повторите правки.")
+        persist_trip(db, before, trip, user, "plan_saved")
         db.commit()
         return envelope(trip, member, db)
 
     @app.post("/api/plan/generate", tags=["Расчёты"])
     def generate_plan(request: GenerateRequest, user: User = Depends(identity), db: Session = Depends(database)):
         member = membership(db, request.trip.id, user.id, edit=True)
+        before = Trip.model_validate(db.get(TripRecord, request.trip.id).payload)
+        require_active(before)
+        assert_version(before, request.trip.version)
         return envelope(generate(request.trip, request.variant), member, db)
 
     @app.post("/api/plan/distribute", tags=["Расчёты"])
     def distribute_plan(trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
-        member = membership(db, trip.id, user.id, edit=True)
+        member = membership(db, trip.id, user.id)
+        require_permission(db, member, "distribution")
+        before = Trip.model_validate(db.get(TripRecord, trip.id).payload)
+        require_active(before)
+        assert_version(before, trip.version)
+        check_plan_edits(db, member, before, trip)
         return envelope(distribute(trip), member, db)
 
     return app

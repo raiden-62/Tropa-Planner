@@ -2,7 +2,10 @@ from datetime import date
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from .food_models import MealSlot, NutritionTargets, Product, PurchaseSettings, reserve_cargo_ids, validate_food_plan
+from .equipment import EquipmentOffer, EquipmentRules, EquipmentSet, FuelPlan, GearDetails, validate_equipment
+from .questionnaire import FoodPreference
 
 
 def new_id() -> str:
@@ -21,6 +24,9 @@ class Participant(Model):
     gender: Literal["male", "female", "unspecified"] = "unspecified"
     load_factor: float = Field(default=1, gt=0, le=3)
     exclusions: list[Literal["мясо", "рыба", "молоко", "глютен", "орехи"]] = Field(default_factory=list, max_length=5)
+    preferences: list[FoodPreference] = Field(default_factory=list, max_length=100)
+    preference_comment: str = Field(default="", max_length=1000)
+    questionnaire_complete: bool = False
 
     @model_validator(mode="after")
     def automatic_load_factor(self):
@@ -47,7 +53,11 @@ class Ingredient(Model):
     id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=80)
     grams: float = Field(gt=0, le=5000)
-    kcal_per_100: float = Field(ge=0, le=1000)
+    kcal_per_100: float | None = Field(default=None, ge=0, le=1000)
+    protein_per_100: float | None = Field(default=None, ge=0, le=100)
+    fat_per_100: float | None = Field(default=None, ge=0, le=100)
+    carbs_per_100: float | None = Field(default=None, ge=0, le=100)
+    composition_known: bool = True
     tags: list[str] = Field(default_factory=list, max_length=10)
     carry_mode: Literal["meal", "shared"] = "meal"
 
@@ -66,20 +76,27 @@ class Meal(Model):
     title: str = Field(min_length=1, max_length=120)
     ingredients: list[Ingredient] = Field(min_length=1, max_length=30)
     cooking_minutes: int = Field(default=0, ge=0, le=180)
+    eater_ids: list[str] | None = Field(default=None, min_length=1, max_length=40)
+    requires_heat: bool | None = None
+    water_ml: float | None = Field(default=None, ge=0, le=5000)
 
 
 class FoodPacking(Model):
     packaging_g: int = Field(ge=0, le=2000)
     packed: bool = False
+    packer_id: str | None = None
+    portioned: bool = False
+    handed_over: bool = False
 
 
 class Gear(Model):
     id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=120)
     category: Literal["Лагерь", "Кухня", "Топливо", "Ремнабор", "Аптечка", "Другое"] = "Другое"
-    weight_g: int = Field(gt=0, le=100000)
+    weight_g: int | None = Field(default=None, gt=0, le=100000)
     owner: str = Field(default="Общее", max_length=80)
     packed: bool = False
+    equipment: GearDetails = Field(default_factory=GearDetails)
 
 
 class Trip(Model):
@@ -91,9 +108,25 @@ class Trip(Model):
     start_date: date
     end_date: date
     notes: str = Field(default="", max_length=2000)
+    overnights: int | None = Field(default=None, ge=0, le=29)
+    season: Literal["spring", "summer", "autumn", "winter", "unspecified"] = "unspecified"
+    conditions: str = Field(default="", max_length=1000)
+    hot_meals: Literal["all", "breakfast_dinner", "none"] = "all"
+    route_url: HttpUrl | None = None
+    status: Literal["preparation", "finalized", "ready", "archived"] = "preparation"
+    handoffs: list[str] = Field(default_factory=list, max_length=5000)
     participants: list[Participant] = Field(min_length=1, max_length=40)
-    meals: list[Meal] = Field(default_factory=list, max_length=120)
+    meals: list[Meal] = Field(default_factory=list, max_length=480)
+    products: list[Product] = Field(default_factory=list, max_length=200)
+    recipes: list[Meal] = Field(default_factory=list, max_length=100)
+    purchase_settings: dict[str, PurchaseSettings] = Field(default_factory=dict, max_length=1000)
+    nutrition_targets: NutritionTargets = Field(default_factory=NutritionTargets)
+    skipped_meals: list[MealSlot] = Field(default_factory=list, max_length=120)
     gear: list[Gear] = Field(default_factory=list, max_length=500)
+    equipment_offers: list[EquipmentOffer] = Field(default_factory=list, max_length=500)
+    equipment_sets: list[EquipmentSet] = Field(default_factory=list, max_length=80)
+    fuel_plan: FuelPlan = Field(default_factory=FuelPlan)
+    equipment_rules: EquipmentRules = Field(default_factory=EquipmentRules)
     food_packing: dict[str, FoodPacking] = Field(default_factory=dict, max_length=5000)
     assignments: dict[str, str] = Field(default_factory=dict, max_length=5000)
     locked_ids: list[str] = Field(default_factory=list, max_length=5000)
@@ -134,6 +167,8 @@ class Trip(Model):
     def check_consistency(self):
         if not 1 <= self.days <= 30:
             raise ValueError("Продолжительность похода должна быть от 1 до 30 дней")
+        if self.overnights is not None and self.overnights >= self.days:
+            raise ValueError("Число ночёвок должно быть меньше длительности похода")
         for items in [self.participants, self.meals, self.gear]:
             ids = [item.id for item in items]
             if len(ids) != len(set(ids)):
@@ -146,7 +181,9 @@ class Trip(Model):
             ids = [i.id for i in meal.ingredients]
             if len(ids) != len(set(ids)):
                 raise ValueError("Идентификаторы ингредиентов одного блюда не должны повторяться")
-        cargo_ids = {f"gear_{g.id}" for g in self.gear} | {food_id(m.id, i.id, i.name, i.carry_mode) for m in self.meals for i in m.ingredients}
+        validate_food_plan(self)
+        validate_equipment(self)
+        cargo_ids = {f"gear_{g.id}" for g in self.gear} | {food_id(m.id, i.id, i.name, i.carry_mode) for m in self.meals for i in m.ingredients} | reserve_cargo_ids(self)
         participant_ids = {p.id for p in self.participants}
         if any(key not in cargo_ids or person not in participant_ids for key, person in self.assignments.items()):
             raise ValueError("Назначение ссылается на отсутствующую вещь или участника")
@@ -154,6 +191,8 @@ class Trip(Model):
             raise ValueError("Для закреплённой вещи нужно выбрать переносчика")
         if any(key not in cargo_ids or key.startswith("gear_") for key in self.food_packing):
             raise ValueError("Упаковка ссылается на отсутствующий продукт")
+        if len(set(self.handoffs)) != len(self.handoffs) or any(key not in cargo_ids for key in self.handoffs):
+            raise ValueError("Передача ссылается на отсутствующую или повторную единицу груза")
         return self
 
 

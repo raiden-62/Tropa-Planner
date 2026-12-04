@@ -2,7 +2,11 @@ import hashlib
 import json
 from decimal import Decimal, ROUND_HALF_UP
 
+from .equipment import GearDetails, plan_equipment
+from .food import built_in_products, has_food_restrictions, meal_issues, nutrition_summary, shopping_rows
+from .food_models import eater_count
 from .models import Gear, Ingredient, Meal, Participant, Trip, food_id, product_key
+from .questionnaire import diet_conflict, preference_rating
 
 
 class PlanningError(ValueError):
@@ -13,16 +17,16 @@ def rounded(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-def portions(trip: Trip) -> Decimal:
-    return Decimal(len(trip.participants))
+def portions(trip: Trip, meal: Meal | None = None) -> Decimal:
+    return Decimal(eater_count(trip, meal))
 
 
-def ingredient_weight(ingredient: Ingredient, trip: Trip) -> int:
-    return rounded(Decimal(str(ingredient.grams)) * portions(trip))
+def ingredient_weight(ingredient: Ingredient, trip: Trip, meal: Meal | None = None) -> int:
+    return rounded(Decimal(str(ingredient.grams)) * portions(trip, meal))
 
 
 def meal_weight(meal: Meal, trip: Trip) -> int:
-    return sum(ingredient_weight(i, trip) for i in meal.ingredients)
+    return sum(ingredient_weight(i, trip, meal) for i in meal.ingredients)
 
 
 def food_cargo(trip: Trip) -> list[dict]:
@@ -37,13 +41,25 @@ def food_cargo(trip: Trip) -> list[dict]:
                 "category": "Продукты", "kind": "food", "scope": ingredient.carry_mode,
                 "content_g": 0, "uses": [],
             })
-            grams = ingredient_weight(ingredient, trip)
+            grams = ingredient_weight(ingredient, trip, meal)
             unit["content_g"] += grams
             unit["uses"].append({"day": meal.day, "kind": meal.kind, "meal": meal.title, "grams": grams})
+    if trip.purchase_settings:
+        for line in shopping_rows(trip):
+            if line["reserve_g"]:
+                key = f'reserve_{line["id"]}'
+                units[key] = {
+                    "id": key, "product": line["name"], "name": f'{line["name"]} · резерв',
+                    "category": "Продукты", "kind": "food", "scope": "reserve",
+                    "content_g": line["reserve_g"], "uses": [],
+                }
     for key, unit in units.items():
         packing = trip.food_packing.get(key)
-        unit["packaging_g"] = packing.packaging_g if packing else (15 if unit["scope"] == "shared" else 5)
+        unit["packaging_g"] = packing.packaging_g if packing else (5 if unit["scope"] == "meal" else 15)
         unit["packed"] = packing.packed if packing else False
+        unit["packer_id"] = packing.packer_id if packing else None
+        unit["portioned"] = packing.portioned if packing else False
+        unit["handed_over"] = packing.handed_over if packing else False
         unit["weight_g"] = unit["content_g"] + unit["packaging_g"]
     return list(units.values())
 
@@ -83,6 +99,8 @@ def distribute(trip: Trip) -> Trip:
     items = cargo(trip)
     if not items:
         raise PlanningError("Сначала добавьте снаряжение или составьте меню")
+    if any(item["weight_g"] is None for item in items):
+        raise PlanningError("Укажите неизвестный вес снаряжения перед распределением")
     people = {p.id: p for p in trip.participants}
     by_id = {item["id"]: item for item in items}
     assignments = {}
@@ -126,13 +144,17 @@ def distribute(trip: Trip) -> Trip:
     return trip
 
 
-def recipe(title: str, kind: str, ingredients: list[tuple], minutes: int = 10) -> dict:
+def recipe(title: str, kind: str, ingredients: list[tuple], minutes: int = 10, water: int | None = None) -> dict:
     ingredients = list(ingredients)
     if kind in {"Обед", "Ужин"}:
         ingredients += [("Соль", 1, 0), ("Приправы", 0.5, 250)]
     if minutes and kind != "Перекус":
         ingredients += [("Чай", 2, 0)]
-    return {"title": title, "kind": kind, "cooking_minutes": minutes, "ingredients": [Ingredient(id=f"i{index}", name=i[0], grams=i[1], kcal_per_100=i[2], tags=list(i[3:])).model_dump() for index, i in enumerate(ingredients)]}
+    return {
+        "title": title, "kind": kind, "cooking_minutes": minutes, "requires_heat": bool(minutes),
+        "water_ml": water if water is not None else (None if minutes else 0),
+        "ingredients": [Ingredient(id=f"i{index}", name=i[0], grams=i[1], kcal_per_100=i[2], tags=list(i[3:])).model_dump() for index, i in enumerate(ingredients)],
+    }
 
 
 RECIPES = [
@@ -148,45 +170,110 @@ RECIPES = [
     recipe("Картофель с сушёными грибами", "Ужин", [("Картофельные хлопья", 130, 340), ("Грибы сушёные", 25, 280), ("Овощи сушёные", 20, 280), ("Масло растительное", 30, 899)], 7),
     recipe("Орехи, сухофрукты и шоколад", "Перекус", [("Орехи", 65, 600, "орехи"), ("Курага", 50, 240), ("Шоколад тёмный", 40, 550)], 0),
     recipe("Финики и фруктовые пастилки", "Перекус", [("Финики", 80, 280), ("Пастила фруктовая", 60, 320), ("Семечки очищенные", 40, 580)], 0),
+    recipe("Мюсли с фруктами без варки", "Завтрак", [("Рисовые хлопья", 100, 350), ("Изюм", 35, 299), ("Яблоки сушёные", 20, 250)], 0, 200),
+    recipe("Галеты с овощной намазкой", "Обед", [("Галеты", 90, 390, "глютен"), ("Овощная намазка", 80, 130), ("Финики", 45, 280)], 0),
+    recipe("Рисовые хлебцы с хумусом", "Обед", [("Рисовые хлебцы", 90, 380), ("Хумус", 100, 220), ("Курага", 30, 240)], 0),
+    recipe("Фасоль с овощами и хлебцами", "Ужин", [("Фасоль консервированная", 190, 110), ("Рисовые хлебцы", 90, 380), ("Масло растительное", 15, 899)], 0),
 ]
+
+
+MEAL_KINDS = ("Завтрак", "Обед", "Ужин", "Перекус")
+PREFERENCE_WEIGHTS = {"love": 3, "eat": 1, "dislike": -2, "untried": 0}
+
+
+def food_catalog() -> dict:
+    return {"products": built_in_products(RECIPES), "recipes": [{"id": f"recipe_{index + 1}", "day": 1, **entry} for index, entry in enumerate(RECIPES)]}
+
+
+def recipe_preference(person, recipe) -> int:
+    score = 2 * PREFERENCE_WEIGHTS.get(preference_rating(person, "meal", recipe["title"]), 0)
+    return score + sum(PREFERENCE_WEIGHTS.get(preference_rating(person, "product", i["name"]), 0) for i in recipe["ingredients"])
+
+
+def compatible_recipe(recipe, person) -> bool:
+    ingredients = recipe["ingredients"]
+    return not diet_conflict(person, recipe["title"], ingredients) and not (
+        has_food_restrictions(person) and any(not item["composition_known"] for item in ingredients)
+    )
+
+
+def pick_recipe(candidates, profile, usage):
+    def rank(candidate):
+        recipe, eaters = candidate
+        common = (-len(eaters),)
+        preference = -sum(recipe_preference(person, recipe) for person in eaters)
+        mass = sum(item["grams"] for item in recipe["ingredients"])
+        repeats = usage.get(recipe["id"], 0)
+        if profile == "light":
+            return (*common, mass, repeats, preference)
+        if profile == "simple":
+            return (*common, recipe["cooking_minutes"], len(recipe["ingredients"]), repeats, preference)
+        return (*common, preference, repeats)
+
+    return min(candidates, key=rank)
+
+
+def generated_meals(trip: Trip, variant: str) -> list[Meal]:
+    defaults = {entry["id"]: entry for entry in food_catalog()["recipes"]}
+    defaults.update({entry.id: entry.model_dump() for entry in trip.recipes})
+    recipes = list(defaults.values())
+    skipped = {(slot.day, slot.kind) for slot in trip.skipped_meals}
+    usage: dict[str, int] = {}
+    meals = []
+    for day in range(1, trip.days + 1):
+        for index, kind in enumerate(MEAL_KINDS):
+            if (day, kind) in skipped or (day == trip.days and kind == "Ужин"):
+                continue
+            can_heat = trip.hot_meals == "all" or (trip.hot_meals == "breakfast_dinner" and kind in {"Завтрак", "Ужин"})
+            available = [entry for entry in recipes if entry["kind"] == kind and (
+                can_heat or not (entry["requires_heat"] if entry["requires_heat"] is not None else entry["cooking_minutes"] > 0)
+            )]
+            remaining = list(trip.participants)
+            alternate = 0
+            while remaining:
+                matches = [(entry, [person for person in remaining if compatible_recipe(entry, person)]) for entry in available]
+                matches = [match for match in matches if match[1]]
+                if not matches:
+                    raise PlanningError(f"День {day}, {kind.lower()}: нет подходящих блюд. Уточните ограничения, режим нагрева или добавьте рецепт.")
+                chosen, eaters = pick_recipe(matches, variant, usage)
+                ids = {person.id for person in eaters}
+                meal_id = f"d{day}_{index}" if alternate == 0 else f"d{day}_{index}_{alternate}"
+                meals.append(Meal(**{
+                    **chosen, "id": meal_id, "day": day,
+                    "eater_ids": None if len(eaters) == len(trip.participants) else [person.id for person in eaters],
+                }))
+                usage[chosen["id"]] = usage.get(chosen["id"], 0) + 1
+                remaining = [person for person in remaining if person.id not in ids]
+                alternate += 1
+    return meals
 
 
 def generate(trip: Trip, variant: str) -> Trip:
     trip = trip.model_copy(deep=True)
-    excluded = {tag for p in trip.participants for tag in p.exclusions}
-    meals = []
-    for day in range(1, trip.days + 1):
-        for ki, kind in enumerate(["Завтрак", "Обед", "Ужин", "Перекус"]):
-            if day == trip.days and kind == "Ужин":
-                continue
-            candidates = [r for r in RECIPES if r["kind"] == kind and not any(excluded.intersection(i["tags"]) for i in r["ingredients"])]
-            if not candidates:
-                raise PlanningError(f"Не найден подходящий {kind.lower()} с заданными исключениями. Измените меню вручную или уточните ограничения.")
-            if variant == "light":
-                candidates.sort(key=lambda r: sum(i["grams"] for i in r["ingredients"]))
-            elif variant == "simple":
-                candidates.sort(key=lambda r: (r["cooking_minutes"], len(r["ingredients"])))
-            chosen = candidates[(day - 1 + ki) % len(candidates)] if variant == "balanced" else candidates[(day - 1) % min(2, len(candidates))]
-            meals.append(Meal(id=f"d{day}_{ki}", day=day, **chosen))
+    meals = generated_meals(trip, variant)
     n = len(trip.participants)
     gear: list[Gear] = []
-    for index in range((n + 2) // 3):
-        for part, weight in [("Тент", 1250), ("Внутренняя палатка", 1050), ("Дуги и колышки", 650)]:
-            gear.append(Gear(id=f"tent{index}_{weight}", name=f"Палатка {index + 1} · {part.lower()}", category="Лагерь", weight_g=weight))
-    gear.extend([
-        Gear(id="stove", name="Горелка и ветрозащита", category="Кухня", weight_g=420),
-        Gear(id="pot", name=f"Котелок {max(2, (n + 1) // 2)} л", category="Кухня", weight_g=650),
-        Gear(id="repair", name="Ремнабор", category="Ремнабор", weight_g=550),
-        Gear(id="firstaid", name="Групповая аптечка", category="Аптечка", weight_g=900),
-        Gear(id="kitchen", name="Хознабор и мусорные пакеты", category="Кухня", weight_g=250),
-    ])
-    # Prototype estimate: editable 25 g per person per day, 20% reserve, full canisters.
-    gas_need = Decimal(n * trip.days * 25) * Decimal("1.2")
-    cylinders = int((gas_need / Decimal(450)).to_integral_value(rounding="ROUND_CEILING"))
-    for index in range(cylinders):
-        gear.append(Gear(id=f"gas{index}", name=f"Газовый баллон 450 г · № {index + 1}", category="Топливо", weight_g=660))
-    trip.meals, trip.gear = meals, gear
+    nights = trip.days - 1 if trip.overnights is None else trip.overnights
+    if nights:
+        for index in range((n + 2) // 3):
+            gear.append(Gear(id=f"tent{index}", name=f"Трёхместная палатка · {index + 1}", category="Лагерь",
+                             weight_g=2950, equipment=GearDetails(kind="tent", seats=3, found=False)))
+    if any(meal.requires_heat if meal.requires_heat is not None else meal.cooking_minutes > 0 for meal in meals):
+        pot_l = max(2, (n + 1) // 2)
+        gear.extend([
+            Gear(id="stove", name="Горелка и ветрозащита", category="Кухня", weight_g=420,
+                 equipment=GearDetails(kind="stove", found=False)),
+            Gear(id="pot", name=f"Котелок {pot_l} л", category="Кухня", weight_g=650,
+                 equipment=GearDetails(kind="pot", volume_l=pot_l, found=False)),
+        ])
+    if trip.equipment_rules.require_repair:
+        gear.append(Gear(id="repair", name="Ремнабор", category="Ремнабор", weight_g=550, equipment=GearDetails(found=False)))
+    if trip.equipment_rules.require_first_aid:
+        gear.append(Gear(id="firstaid", name="Групповая аптечка", category="Аптечка", weight_g=900, equipment=GearDetails(found=False)))
+    trip.meals = meals
+    trip.gear = plan_equipment(trip, fallback=gear)
     trip.food_packing = {}
+    trip.handoffs = []
     trip.assignments, trip.locked_ids, trip.distribution_hash = {}, [], None
     return trip
 
@@ -195,31 +282,22 @@ def present(trip: Trip) -> dict:
     items = cargo(trip)
     people = {p.id: p for p in trip.participants}
     ids = {i["id"] for i in items}
-    warnings = []
-    exclusions = {tag for p in trip.participants for tag in p.exclusions}
-    for meal in trip.meals:
-        if any(exclusions.intersection(i.tags) for i in meal.ingredients):
-            warnings.append(f"День {meal.day}, {meal.title}: есть исключённые группой продукты")
-    totals: dict[str, dict] = {}
-    kcal = Decimal(0)
-    for meal in trip.meals:
-        for i in meal.ingredients:
-            grams = Decimal(ingredient_weight(i, trip))
-            line = totals.setdefault(product_key(i.name), {"name": i.name, "grams": Decimal(0)})
-            line["grams"] += grams
-            kcal += grams * Decimal(str(i.kcal_per_100)) / 100
+    warnings = [issue["message"] for issue in meal_issues(trip)]
+    procurement = shopping_rows(trip)
+    nutrition = nutrition_summary(trip)
+    kcal = nutrition["per_person_day"]["kcal"]
+    unknown_weights = [item["id"] for item in items if item["weight_g"] is None]
+    weighed = [item for item in items if item["weight_g"] is not None]
     loads = {p.id: 0 for p in trip.participants}
-    for item in items:
+    for item in weighed:
         person = trip.assignments.get(item["id"])
         if person in people:
             loads[person] += item["weight_g"]
-    valid = bool(items) and trip.distribution_hash == fingerprint(trip) and set(trip.assignments) == ids and all(v in people for v in trip.assignments.values())
-    locked = {p.id: sum(i["weight_g"] for i in items if i["id"] in trip.locked_ids and trip.assignments.get(i["id"]) == p.id) for p in trip.participants}
-    try:
-        goals = targets(trip, sum(i["weight_g"] for i in items), locked)
-    except PlanningError as error:
-        goals = {p.id: 0 for p in trip.participants}
-        warnings.append(str(error))
+    valid = bool(items) and not unknown_weights and trip.distribution_hash == fingerprint(trip) and set(trip.assignments) == ids and all(v in people for v in trip.assignments.values())
+    locked = {p.id: sum(i["weight_g"] for i in weighed if i["id"] in trip.locked_ids and trip.assignments.get(i["id"]) == p.id) for p in trip.participants}
+    goals = {} if unknown_weights else targets(trip, sum(i["weight_g"] for i in weighed), locked)
+    if unknown_weights:
+        warnings.append("Часть снаряжения без известного веса. Итоги неполные.")
     if not trip.meals:
         warnings.append("Меню пока не составлено")
     if items and not valid:
@@ -227,12 +305,15 @@ def present(trip: Trip) -> dict:
     return {
         "trip": trip.model_dump(mode="json"),
         "cargo": items,
-        "shopping": [{"name": x["name"], "grams": rounded(x["grams"])} for x in sorted(totals.values(), key=lambda x: x["name"])],
+        "shopping": [{"name": row["name"], "grams": row["grams"]} for row in procurement],
+        "procurement": procurement,
+        "nutrition": nutrition,
         "summary": {
-            "days": trip.days, "food_g": sum(i["weight_g"] for i in items if i["kind"] == "food"),
-            "gear_g": sum(g.weight_g for g in trip.gear), "total_g": sum(i["weight_g"] for i in items),
+            "days": trip.days, "food_g": sum(i["weight_g"] for i in weighed if i["kind"] == "food"),
+            "gear_g": sum(i["weight_g"] for i in weighed if i["kind"] == "gear"), "total_g": sum(i["weight_g"] for i in weighed),
+            "unknown_weight_ids": unknown_weights,
             "packed": sum(i["packed"] for i in items), "item_count": len(items),
-            "kcal_per_person_day": rounded(kcal / portions(trip) / trip.days) if trip.meals else 0,
+            "kcal_per_person_day": rounded(Decimal(str(kcal["known"]))) if trip.meals and kcal["complete"] else None,
             "distribution_valid": valid, "loads": loads, "targets": {k: round(v) for k, v in goals.items()},
             "warnings": list(dict.fromkeys(warnings)),
         },

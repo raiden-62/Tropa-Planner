@@ -1,10 +1,95 @@
+from typing import Literal
+
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import JSON, Column, ForeignKey, ForeignKeyConstraint, String, delete, select
 from sqlalchemy.orm import Session
 
-from .db import Membership, TripRecord
+from .db import Base, Membership, TripRecord
 from .domain import present
+from .equipment import get_equipment_report
+from .food import meal_issues
 from .models import Trip
+from .workflow_state import readiness
+
+Section = Literal["food", "equipment", "repair", "first_aid", "distribution"]
+Duty = Literal["food_lead", "equipment_lead", "repair_lead", "medic"]
+SECTION_NAMES = {
+    "food": "питание",
+    "equipment": "снаряжение и топливо",
+    "repair": "ремнабор",
+    "first_aid": "аптечка",
+    "distribution": "распределение груза",
+}
+DUTY_SECTIONS = {
+    "food_lead": "food",
+    "equipment_lead": "equipment",
+    "repair_lead": "repair",
+    "medic": "first_aid",
+}
+SHARED_SECTIONS = set(SECTION_NAMES) - {"distribution"}
+PRIVATE_PROFILE_FIELDS = {"exclusions", "preferences", "preference_comment"}
+
+
+class MemberAccess(Base):
+    __tablename__ = "member_access"
+    __table_args__ = (ForeignKeyConstraint(["trip_id", "user_id"], ["memberships.trip_id", "memberships.user_id"]),)
+
+    trip_id = Column(String(80), primary_key=True)
+    user_id = Column(String(80), primary_key=True)
+    duties = Column(JSON, nullable=False, default=list)
+    grants = Column(JSON, nullable=False, default=list)
+
+
+class TripAccess(Base):
+    __tablename__ = "trip_access"
+
+    trip_id = Column(String(80), ForeignKey("trips.id"), primary_key=True)
+    shared_sections = Column(JSON, nullable=False, default=list)
+
+
+def permissions_for(db: Session, member: Membership) -> set[str]:
+    if member.role == "organizer":
+        return set(SECTION_NAMES)
+    settings = db.get(MemberAccess, (member.trip_id, member.user_id))
+    policy = db.get(TripAccess, member.trip_id)
+    sections = set(policy.shared_sections) if policy else set()
+    if settings:
+        sections.update(settings.grants)
+        sections.update(DUTY_SECTIONS[duty] for duty in settings.duties if duty in DUTY_SECTIONS)
+    return sections
+
+
+permissions = permissions_for
+
+
+def require_permission(db: Session, member: Membership, section: Section):
+    if section not in permissions_for(db, member):
+        raise HTTPException(403, f"Нет права изменять раздел «{SECTION_NAMES[section]}»")
+
+
+def can_view_other_questionnaires(db: Session, member: Membership) -> bool:
+    if member.role == "organizer":
+        return True
+    settings = db.get(MemberAccess, (member.trip_id, member.user_id))
+    return settings is not None and bool({"food_lead", "medic"}.intersection(settings.duties))
+
+
+def preserve_redacted_profiles(db: Session, member: Membership, before: Trip, submitted: Trip):
+    """Restore values that a shared-plan response purposely omitted."""
+    if can_view_other_questionnaires(db, member):
+        return
+    participants = {person.id: person for person in before.participants}
+    for person in submitted.participants:
+        original = participants.get(person.id)
+        if original is None or person.id == member.participant_id:
+            continue
+        for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
+            setattr(person, field, getattr(original, field))
+
+
+def delete_access_data(db: Session, trip_id: str):
+    db.execute(delete(MemberAccess).where(MemberAccess.trip_id == trip_id))
+    db.execute(delete(TripAccess).where(TripAccess.trip_id == trip_id))
 
 
 def membership(db: Session, trip_id: str, user_id: str, edit: bool = False):
@@ -18,22 +103,31 @@ def membership(db: Session, trip_id: str, user_id: str, edit: bool = False):
 
 def envelope(trip: Trip, member: Membership, db: Session):
     result = present(trip)
+    result["equipment"] = get_equipment_report(trip)
+    result["readiness"] = readiness(trip)
     result["access"] = {"role": member.role, "participant_id": member.participant_id, "can_edit": member.role == "organizer"}
+    sections = permissions_for(db, member)
+    if sections:
+        result["access"]["permissions"] = sorted(sections)
     if member.role == "organizer":
         result["access"]["linked_participant_ids"] = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == trip.id)))
-    if member.role != "organizer":
+        result["access"]["questionnaires_pending"] = [p.id for p in trip.participants if not getattr(p, "questionnaire_complete", False)]
+    if not can_view_other_questionnaires(db, member):
         for person in result["trip"]["participants"]:
             # The own profile is readable; other people's restrictions never leave the server.
             if person["id"] != member.participant_id:
-                person.pop("exclusions", None)
+                for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
+                    person.pop(field, None)
                 person["exclusions_hidden"] = True
-        if any("исключённые" in warning for warning in result["summary"]["warnings"]):
-            result["summary"]["warnings"] = [w for w in result["summary"]["warnings"] if "исключённые" not in w]
-            result["summary"]["warnings"].append("В меню есть несовместимости с пищевыми ограничениями группы. Организатору нужно проверить план.")
+        warnings = result["summary"]["warnings"]
+        diet_warnings = {issue["message"] for issue in meal_issues(trip)}
+        if diet_warnings:
+            result["summary"]["warnings"] = [w for w in warnings if w not in diet_warnings]
+            result["summary"]["warnings"].append("Проверьте совместимость меню с пищевыми ограничениями группы.")
     return result
 
 
 def check_linked_participants(db: Session, trip: Trip):
     linked = set(db.scalars(select(Membership.participant_id).where(Membership.trip_id == trip.id)))
     if not linked.issubset({p.id for p in trip.participants}):
-        raise HTTPException(409, "Нельзя удалить участника с доступом к походу. Управление исключением из группы будет добавлено отдельно.")
+        raise HTTPException(409, "Исключите участника через управление доступом, чтобы отозвать его доступ к походу.")
