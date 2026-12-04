@@ -53,11 +53,18 @@ def describe_option(trip, option_id, profile, label, explanation):
     report = present(trip)
     equipment = get_equipment_report(trip)
     warnings = [i["message"] for i in (*equipment["issues"], *meal_issues(trip))]
+    nutritional_labels = {"protein": "белки", "fat": "жиры", "carbs": "углеводы", "kcal": "калорийность"}
+    for metric, state in report["nutrition"]["comparisons"].items():
+        if state == "unknown":
+            warnings.append(f"Нельзя проверить целевой диапазон: {nutritional_labels[metric]}.")
+        elif state in {"below", "above"}:
+            warnings.append(f"За пределами заданного диапазона: {nutritional_labels[metric]}.")
     return {
         "id": option_id, "profile": profile, "label": label, "explanation": explanation,
         "food_g": report["summary"]["food_g"],
         "gear_g": report["summary"]["gear_g"],
-        "fuel_g": sum(g.weight_g or 0 for g in trip.gear if g.category == "Топливо"),
+        "fuel_g": None if any(i["code"] in {"fuel_plan_missing", "fuel_input_unknown", "cylinder_weight_unknown"} for i in equipment["issues"]) else sum(g.weight_g or 0 for g in trip.gear if g.category == "Топливо"),
+        "weight_incomplete": bool(report["summary"]["unknown_weight_ids"]),
         "cooking_minutes": sum(meal.cooking_minutes for meal in trip.meals),
         "kcal_per_person_day": report["summary"]["kcal_per_person_day"],
         "nutrition": report.get("nutrition"),

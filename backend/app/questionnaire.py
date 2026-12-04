@@ -20,9 +20,12 @@ def preference_key(name: str) -> str:
 
 
 def preference_rating(participant, kind: str, name: str):
+    preferences = getattr(participant, "preferences", [])
+    if not preferences:
+        return None
     key = preference_key(name)
     return next(
-        (item.rating for item in getattr(participant, "preferences", [])
+        (item.rating for item in preferences
          if item.kind == kind and preference_key(item.name) == key),
         None,
     )

@@ -101,10 +101,19 @@ def membership(db: Session, trip_id: str, user_id: str, edit: bool = False):
     return member
 
 
-def envelope(trip: Trip, member: Membership, db: Session):
-    result = present(trip)
+def plan_projection(trip: Trip):
+    issues = meal_issues(trip)
+    result = present(trip, issues)
     result["equipment"] = get_equipment_report(trip)
-    result["readiness"] = readiness(trip)
+    result["readiness"] = readiness(
+        trip, items=result["cargo"], procurement=result["procurement"], equipment=result["equipment"], food_issues=issues,
+    )
+    return result, issues
+
+
+def envelope(trip: Trip, member: Membership, db: Session, projection=None):
+    base, issues = plan_projection(trip) if projection is None else projection
+    result = base.copy()
     result["access"] = {"role": member.role, "participant_id": member.participant_id, "can_edit": member.role == "organizer"}
     sections = permissions_for(db, member)
     if sections:
@@ -113,17 +122,21 @@ def envelope(trip: Trip, member: Membership, db: Session):
         result["access"]["linked_participant_ids"] = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == trip.id)))
         result["access"]["questionnaires_pending"] = [p.id for p in trip.participants if not getattr(p, "questionnaire_complete", False)]
     if not can_view_other_questionnaires(db, member):
-        for person in result["trip"]["participants"]:
+        # A saved-version projection may be shared between requests. Redact fresh containers.
+        participants = [person.copy() for person in base["trip"]["participants"]]
+        result["trip"] = {**base["trip"], "participants": participants}
+        for person in participants:
             # The own profile is readable; other people's restrictions never leave the server.
             if person["id"] != member.participant_id:
                 for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
                     person.pop(field, None)
                 person["exclusions_hidden"] = True
         warnings = result["summary"]["warnings"]
-        diet_warnings = {issue["message"] for issue in meal_issues(trip) if issue["code"] != "meal_heat_conflict"}
+        diet_warnings = {issue["message"] for issue in issues if issue["code"] != "meal_heat_conflict"}
         if diet_warnings:
-            result["summary"]["warnings"] = [w for w in warnings if w not in diet_warnings]
-            result["summary"]["warnings"].append("Проверьте совместимость меню с пищевыми ограничениями группы.")
+            filtered = [w for w in warnings if w not in diet_warnings]
+            filtered.append("Проверьте совместимость меню с пищевыми ограничениями группы.")
+            result["summary"] = {**base["summary"], "warnings": filtered}
     return result
 
 

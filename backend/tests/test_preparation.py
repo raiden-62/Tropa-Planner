@@ -93,6 +93,28 @@ def test_versioned_proposals_are_distinct_and_apply_explicitly(tmp_path):
         assert distributed.json()["summary"]["distribution_valid"]
 
 
+def test_small_catalog_explains_why_only_one_plan_is_available(tmp_path):
+    with client_for(tmp_path) as client:
+        register(client)
+        trip = new_trip(
+            recipes=[breakfast(requires_heat=False)], use_builtin_recipes=False,
+            skipped_meals=[MealSlot(day=day, kind=kind) for day in (1, 2)
+                           for kind in ("Завтрак", "Обед", "Ужин", "Перекус") if (day, kind) != (1, "Завтрак")],
+        )
+        response = client.post("/api/trips", json=trip.model_dump(mode="json"))
+        assert response.status_code == 201
+        path = f"/api/trips/{trip.id}"
+        options = client.post(path + "/proposals", json={"version": 1, "kind": "generation"}).json()
+        assert len(options["options"]) == 1
+        assert any("вариантов: 1" in message for message in options["messages"])
+        revision = response.json()["trip"]
+        revision["participants"][0]["preferences"] = [{"kind": "meal", "name": "Каша", "rating": "allergy"}]
+        assert client.put(path, json=revision).status_code == 200
+        impossible = client.post(path + "/proposals", json={"version": 2, "kind": "generation"}).json()
+        assert impossible["options"] == []
+        assert any("нет подходящих блюд" in message for message in impossible["messages"])
+
+
 def test_readiness_tasks_archive_restore_and_delete(tmp_path):
     with client_for(tmp_path) as owner:
         register(owner)

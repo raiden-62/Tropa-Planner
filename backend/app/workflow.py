@@ -107,7 +107,7 @@ def tasks(trip_id: str, user: User = Depends(identity), db: Session = Depends(da
         task["can_update"] = task["kind"] != "stock" and trip.status != "archived" and (
             task["assignee"] == member.participant_id or task["permission"] in rights or member.role == "organizer"
         )
-    return {"version": trip.version, "tasks": result, "readiness": readiness(trip)}
+    return {"version": trip.version, "tasks": result, "readiness": readiness(trip, tasks=result)}
 
 
 class TaskInput(VersionInput):

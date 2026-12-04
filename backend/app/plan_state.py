@@ -13,6 +13,14 @@ CONFLICT = "Поход изменился. Ваши правки осталис�
 
 STATUS_FIELDS = {"version", "status"}
 PREPARATION_ACTIONS = {"task_completed", "trip_status"}
+PLAN_SECTIONS = {
+    "Условия похода": {"title", "region", "start_date", "end_date", "overnights", "season", "conditions", "notes", "hot_meals", "route_url"},
+    "Участники": {"participants"},
+    "Меню и каталог": {"meals", "skipped_meals", "recipes", "products", "nutrition_targets", "use_builtin_recipes"},
+    "Закупка и фасовка": {"purchase_settings", "food_packing"},
+    "Снаряжение и топливо": {"gear", "equipment_rules", "equipment_sets", "equipment_offers", "fuel_plan"},
+    "Распределение": {"assignments", "locked_ids", "distribution_hash", "handoffs"},
+}
 
 
 def require_active(trip: Trip) -> None:
@@ -76,16 +84,15 @@ def persist_trip(db, before: Trip, after: Trip, user, action: str, summary: str 
         after.status = before.status
     if action not in PREPARATION_ACTIONS:
         cargo_replaced = reset_changed_cargo(before, after)
-        old_sets = {row.id: row for row in before.equipment_sets}
-        for group in after.equipment_sets:
-            previous = old_sets.get(group.id)
-            if previous and group.category != "Лагерь" and previous.confirmed and (
-                previous.parts != group.parts or previous.required_parts != group.required_parts or previous.repair_for != group.repair_for
-            ):
-                group.confirmed = False
         if after.distribution_hash and (cargo_replaced or after.distribution_hash != fingerprint(after)):
             after.distribution_hash = None
-        if before.status in {"finalized", "ready"} and before.model_dump(exclude=STATUS_FIELDS) != after.model_dump(exclude=STATUS_FIELDS):
+        baseline = before.model_dump(exclude=STATUS_FIELDS)
+        updated = after.model_dump(exclude=STATUS_FIELDS)
+        changed = {key for key, value in baseline.items() if value != updated[key]}
+        if action == "plan_saved" and summary is None:
+            sections = [label for label, fields in PLAN_SECTIONS.items() if changed & fields]
+            summary = "Изменены разделы: " + ", ".join(sections) if sections else "План сохранён"
+        if before.status in {"finalized", "ready"} and changed:
             after.status = "preparation"
             summary = (summary or "План изменён") + ". Поход возвращён в подготовку"
     after.version = before.version + 1

@@ -53,9 +53,13 @@ def check_plan_edits(db, member, before, after):
             required.update(section_for_category(row.category) for row in after.gear if row.id in packed_changed)
     if "equipment_sets" in fields:
         required.update(changed_row_permissions(before.equipment_sets, after.equipment_sets, "category"))
-        confirmed = {item.id for item in before.equipment_sets if item.confirmed}
-        if any(item.confirmed and item.id not in confirmed for item in after.equipment_sets):
-            raise HTTPException(403, "Подтвердить состав набора может только организатор.")
+        old_sets = {item.id: item for item in before.equipment_sets}
+        for item in after.equipment_sets:
+            old = old_sets.get(item.id)
+            if item.confirmed and (old is None or not old.confirmed):
+                raise HTTPException(403, "Подтвердить состав набора может только организатор.")
+            if old and item.confirmed and item.model_dump(exclude={"confirmed"}) != old.model_dump(exclude={"confirmed"}):
+                item.confirmed = False
     if "equipment_offers" in fields:
         before_others = [row for row in before.equipment_offers if row.owner_id != member.participant_id]
         after_others = [row for row in after.equipment_offers if row.owner_id != member.participant_id]

@@ -5,7 +5,8 @@ import { request, weight } from './utils';
 
 type GenerationOption = {
   id: string; label: string; profile: 'balanced' | 'light' | 'simple'; explanation: string;
-  food_g: number; gear_g: number; fuel_g: number; cooking_minutes: number; kcal_per_person_day: number | null;
+  food_g: number; gear_g: number; fuel_g: number | null; weight_incomplete: boolean; cooking_minutes: number; kcal_per_person_day: number | null;
+  nutrition?: { per_person_day: Record<string, { known: number; complete: boolean }> };
   meals: { title: string; day: number; kind: string }[]; gear: { name: string; weight_g: number | null }[]; warnings: string[];
 };
 type DistributionOption = {
@@ -45,8 +46,12 @@ export default function PlanOptions({ trip, kind, close, applied }: {
           <details><summary>Назначения груза</summary><ul>{option.assignments.map((row, i) => <li key={i}>{row.name} · {row.person}</li>)}</ul></details>
         </> : <>
           <p>{option.explanation}</p>
-          <p>Еда {weight(option.food_g)} · снаряжение {weight(option.gear_g)}, в том числе топливо {weight(option.fuel_g)} · готовка {option.cooking_minutes} мин</p>
+          <p>Еда {weight(option.food_g)} · снаряжение {weight(option.gear_g)}{option.weight_incomplete && ' + неизвестный вес'} · топливо {option.fuel_g == null ? 'не рассчитано' : weight(option.fuel_g)} · готовка {option.cooking_minutes} мин</p>
           <p>Калорийность {option.kcal_per_person_day == null ? 'неполная' : `${option.kcal_per_person_day} ккал / человек / день`}</p>
+          {option.nutrition && <p>{[['protein', 'Белки'], ['fat', 'Жиры'], ['carbs', 'Углеводы']].map(([key, label]) => {
+            const value = option.nutrition?.per_person_day[key];
+            return `${label}: ${value?.complete ? `${value.known.toLocaleString('ru-RU')} г` : 'неполные данные'}`;
+          }).join(' · ')}</p>}
           <details><summary>Меню и снаряжение</summary><ul>{option.meals.map((meal, i) => <li key={i}>День {meal.day}, {meal.kind.toLowerCase()} · {meal.title}</li>)}</ul><ul>{option.gear.map((row, i) => <li key={i}>{row.name} · {weight(row.weight_g)}</li>)}</ul></details>
           {!!option.warnings.length && <details><summary>Предупреждения · {option.warnings.length}</summary><ul>{option.warnings.map(value => <li key={value}>{value}</li>)}</ul></details>}
         </>}

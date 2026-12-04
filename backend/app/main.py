@@ -1,18 +1,20 @@
-import json
 import os
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from pathlib import Path
+from threading import Lock
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .domain import demo_trip, distribute, food_catalog, generate
+from .domain import distribute, food_catalog, generate
 from .models import GenerateRequest, Trip
 from .db import LATEST_SCHEMA, Membership, MigrationBackup, SchemaMigration, TripRecord, User, migrate
 from .auth import database, identity, router as auth_router
-from .access import check_linked_participants, envelope, membership, require_permission
+from .access import check_linked_participants, envelope, membership, permissions_for, plan_projection, require_permission
 from .invitations import router as invitations_router
 from .members import router as members_router
 from .equipment_routes import router as equipment_router
@@ -22,11 +24,28 @@ from .plan_state import assert_version, persist_trip, require_active
 from .proposals import router as proposal_router
 from .workflow import router as workflow_router
 from .http_errors import configure_http
+from .seed import load_seed
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None) -> FastAPI:
     url = database_url or os.getenv("DATABASE_URL", "sqlite:///./tourist.db")
     engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {}, pool_pre_ping=True)
+    projections = OrderedDict()
+    projection_lock = Lock()
+
+    def saved_projection(record):
+        key = (record.id, record.version, record.updated_at)
+        with projection_lock:
+            if key in projections:
+                projections.move_to_end(key)
+                return projections[key]
+        trip = Trip.model_validate(record.payload)
+        snapshot = (trip, plan_projection(trip))
+        with projection_lock:
+            projections[key] = snapshot
+            while len(projections) > 16:
+                projections.popitem(last=False)
+        return snapshot
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -43,19 +62,8 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             db.commit()
         if seed:
             with Session(engine) as db:
-                if db.scalar(select(TripRecord.id).limit(1)) is None:
-                    source = initial_trips_file or os.getenv("INITIAL_TRIPS_FILE")
-                    if source:
-                        payloads = json.loads(Path(source).read_text(encoding="utf-8"))
-                        if not isinstance(payloads, list) or not payloads:
-                            raise ValueError("Файл начальных походов должен содержать непустой список")
-                        trips = [Trip.model_validate(payload) for payload in payloads]
-                    else:
-                        trips = [demo_trip()]
-                    for trip in trips:
-                        trip.version = 1
-                        db.add(TripRecord(id=trip.id, version=1, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
-                    db.commit()
+                load_seed(db, initial_trips_file or os.getenv("INITIAL_TRIPS_FILE"), only_empty=True)
+                db.commit()
         yield
         engine.dispose()
 
@@ -91,29 +99,37 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
 
     @app.post("/api/trips", status_code=201, tags=["Походы"])
     def create_trip(trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
-        existing = db.get(TripRecord, trip.id)
-        if existing:
+        def existing_response():
+            saved = db.get(TripRecord, trip.id)
             owner = db.get(Membership, (trip.id, user.id))
-            if owner is not None and owner.role == "organizer":
-                return envelope(Trip.model_validate(existing.payload), owner, db)
+            if saved is not None and owner is not None and owner.role == "organizer":
+                return envelope(Trip.model_validate(saved.payload), owner, db)
             raise HTTPException(409, "Поход с таким ID уже существует")
+
+        if db.get(TripRecord, trip.id):
+            return existing_response()
         trip.version = 1
         trip.status = "preparation"
         trip.participants[0].name = user.name
         trip.participants[0].role = "Организатор"
         db.add(TripRecord(id=trip.id, version=1, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
-        db.flush()
-        member = Membership(trip_id=trip.id, user_id=user.id, participant_id=trip.participants[0].id, role="organizer")
-        db.add(member)
-        record_event(db, trip.id, user, "trip_created", "Создан поход")
-        db.commit()
+        try:
+            db.flush()
+            member = Membership(trip_id=trip.id, user_id=user.id, participant_id=trip.participants[0].id, role="organizer")
+            db.add(member)
+            record_event(db, trip.id, user, "trip_created", "Создан поход")
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            return existing_response()
         return envelope(trip, member, db)
 
     @app.get("/api/trips/{trip_id}", tags=["Походы"])
     def get_trip(trip_id: str, user: User = Depends(identity), db: Session = Depends(database)):
         member = membership(db, trip_id, user.id)
         record = db.get(TripRecord, trip_id)
-        return envelope(Trip.model_validate(record.payload), member, db)
+        trip, projection = saved_projection(record)
+        return JSONResponse(envelope(trip, member, db, projection))
 
     @app.put("/api/trips/{trip_id}", tags=["Походы"])
     def save_trip(trip_id: str, trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
@@ -122,9 +138,8 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             raise HTTPException(422, "ID похода в запросе не совпадает с адресом")
         before = Trip.model_validate(db.get(TripRecord, trip_id).payload)
         require_active(before)
-        # An authorized trip version is required even if a stale client lost a linked row.
-        if member.role != "organizer":
-            check_plan_edits(db, member, before, trip)
+        if not permissions_for(db, member) and before.equipment_offers == trip.equipment_offers:
+            raise HTTPException(403, "Ваша роль не позволяет изменить этот раздел плана.")
         assert_version(before, trip.version)
         check_plan_edits(db, member, before, trip)
         check_linked_participants(db, trip)
@@ -132,7 +147,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             raise HTTPException(409, "Удаляйте участников через управление доступом, чтобы проверить связанные назначения.")
         persist_trip(db, before, trip, user, "plan_saved")
         db.commit()
-        return envelope(trip, member, db)
+        return JSONResponse(envelope(trip, member, db))
 
     @app.post("/api/plan/generate", tags=["Расчёты"])
     def generate_plan(request: GenerateRequest, user: User = Depends(identity), db: Session = Depends(database)):

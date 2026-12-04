@@ -9,7 +9,7 @@ STATUS_LABELS = {
 }
 
 
-def plan_tasks(trip):
+def plan_tasks(trip, *, items=None, procurement=None):
     tasks = []
     people = {person.id: person.name for person in trip.participants}
 
@@ -22,14 +22,14 @@ def plan_tasks(trip):
 
     from .food import shopping_rows
 
-    for row in shopping_rows(trip):
+    for row in (shopping_rows(trip) if procurement is None else procurement):
         if row["missing_g"] is None:
             add("stock", row["id"], row["name"], row.get("buyer_id"), False, "food")
         elif row["missing_g"] > 0:
             add("buy", row["id"], row["name"], row.get("buyer_id"), row.get("purchased", False), "food")
 
     gear_by_id = {f"gear_{gear.id}": gear for gear in trip.gear}
-    for item in cargo(trip):
+    for item in (cargo(trip) if items is None else items):
         key = item["id"]
         assignee = trip.assignments.get(key)
         if item["kind"] == "food":
@@ -46,12 +46,12 @@ def plan_tasks(trip):
     return tasks
 
 
-def readiness(trip):
+def readiness(trip, *, items=None, procurement=None, equipment=None, food_issues=None, tasks=None):
     from .equipment import get_equipment_report
     from .food import meal_issues
 
     blockers = []
-    items = cargo(trip)
+    items = cargo(trip) if items is None else items
     if not trip.meals:
         blockers.append("Составьте меню перед фиксацией плана.")
     if any(not p.questionnaire_complete for p in trip.participants):
@@ -60,19 +60,20 @@ def readiness(trip):
         blockers.append("Укажите вес всех переносимых единиц.")
     if any(item["id"] not in trip.assignments for item in items):
         blockers.append("У части груза ещё нет переносчика.")
-    if not items or trip.distribution_hash != fingerprint(trip):
+    if not items or not trip.distribution_hash or trip.distribution_hash != fingerprint(trip, items):
         blockers.append("Рассчитайте и примените актуальное распределение.")
     if any(getattr(trip.food_packing.get(item["id"]), "portioned", False) is False for item in items if item["kind"] == "food"):
         blockers.append("Проверьте фасовку всех продуктов, включая резерв.")
-    food_issues = meal_issues(trip)
+    food_issues = meal_issues(trip) if food_issues is None else food_issues
     if any(issue["code"] != "meal_heat_conflict" for issue in food_issues):
         blockers.append("Проверьте совместимость состава меню с пищевыми ограничениями группы.")
     if any(issue["code"] == "meal_heat_conflict" for issue in food_issues):
         blockers.append("Проверьте, что нагрев предусмотрен для всех горячих блюд.")
-    for issue in get_equipment_report(trip)["issues"]:
+    equipment = get_equipment_report(trip) if equipment is None else equipment
+    for issue in equipment["issues"]:
         if issue.get("blocking"):
             blockers.append(issue["message"])
-    tasks = plan_tasks(trip)
+    tasks = plan_tasks(trip, items=items, procurement=procurement) if tasks is None else tasks
     incomplete = sum(not task["done"] for task in tasks)
     return {
         "status": trip.status, "label": STATUS_LABELS[trip.status],

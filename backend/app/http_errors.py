@@ -39,6 +39,12 @@ def configure_http(app):
             response = await call_next(request)
         except OperationalError:
             response = api_error(request, 503, "База данных временно недоступна. Повторите попытку.")
+        except Exception as exc:
+            log.error(json.dumps({
+                "time": datetime.now(timezone.utc).isoformat(), "level": "error",
+                "request_id": request.state.request_id, "error_type": type(exc).__name__,
+            }))
+            response = api_error(request, 500, "Ошибка сервера. Повторите попытку.")
         if request.url.path.startswith("/api"):
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Request-ID"] = request.state.request_id

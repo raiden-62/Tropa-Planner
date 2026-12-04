@@ -12,13 +12,6 @@ NUTRIENTS = {
 }
 
 
-def meal_eaters(trip, meal):
-    if meal.eater_ids is None:
-        return trip.participants
-    ids = set(meal.eater_ids)
-    return [person for person in trip.participants if person.id in ids]
-
-
 def has_food_restrictions(person):
     return bool(person.exclusions or any(p.rating in {"avoid", "allergy"} for p in getattr(person, "preferences", [])))
 
@@ -27,8 +20,12 @@ def meal_issues(trip):
     from .questionnaire import diet_conflict
 
     issues = []
+    restricted = {person.id: person for person in trip.participants if has_food_restrictions(person)}
     for meal in trip.meals:
-        eaters = meal_eaters(trip, meal)
+        eaters = restricted.values() if meal.eater_ids is None else (
+            restricted[person_id] for person_id in meal.eater_ids if person_id in restricted
+        )
+        eaters = tuple(eaters)
         heated = meal.requires_heat if meal.requires_heat is not None else meal.cooking_minutes > 0
         if heated and (trip.hot_meals == "none" or trip.hot_meals == "breakfast_dinner" and meal.kind not in {"Завтрак", "Ужин"}):
             issues.append({
@@ -40,7 +37,7 @@ def meal_issues(trip):
                 "code": "food_conflict", "meal_id": meal.id,
                 "message": f"День {meal.day}, {meal.title}: есть исключённые продукты или блюда для одного из едоков",
             })
-        if any(has_food_restrictions(person) for person in eaters) and any(not item.composition_known for item in meal.ingredients):
+        if eaters and any(not item.composition_known for item in meal.ingredients):
             issues.append({
                 "code": "food_composition_unknown", "meal_id": meal.id,
                 "message": f"День {meal.day}, {meal.title}: состав не позволяет подтвердить совместимость с пищевыми ограничениями",

@@ -140,6 +140,9 @@ def test_duty_label_cannot_elevate_access_and_private_fields_are_filtered(app):
             assert joined["trip"]["participants"][0]["exclusions_hidden"] is True
             assert joined["trip"]["participants"][1]["exclusions"] == []
             assert member.get(f'/api/trips/{trip["id"]}').json() == joined
+            owner_view = owner.get(f'/api/trips/{trip["id"]}').json()
+            assert owner_view["trip"]["participants"][0]["exclusions"] == ["молоко"]
+            assert "exclusions" not in member.get(f'/api/trips/{trip["id"]}').json()["trip"]["participants"][0]
 
 
 def test_single_use_no_expiry_and_idempotent_acceptance(app):

@@ -5,7 +5,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 from .food_models import MealSlot, NutritionTargets, Product, PurchaseSettings, reserve_cargo_ids, validate_food_plan
 from .equipment import EquipmentOffer, EquipmentRules, EquipmentSet, FuelPlan, GearDetails, validate_equipment
-from .questionnaire import FoodPreference
+from .questionnaire import FoodPreference, preference_key
 
 
 def new_id() -> str:
@@ -31,6 +31,8 @@ class Participant(Model):
     @model_validator(mode="after")
     def automatic_load_factor(self):
         self.load_factor = 0.7 if self.gender == "female" else 1.0
+        if len({(rule.kind, preference_key(rule.name)) for rule in self.preferences}) != len(self.preferences):
+            raise ValueError("У продукта или блюда должна быть одна оценка")
         return self
 
 

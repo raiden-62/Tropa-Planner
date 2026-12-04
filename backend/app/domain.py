@@ -44,7 +44,7 @@ def food_cargo(trip: Trip) -> list[dict]:
             grams = ingredient_weight(ingredient, trip, meal)
             unit["content_g"] += grams
             unit["uses"].append({"day": meal.day, "kind": meal.kind, "meal": meal.title, "grams": grams})
-    if trip.purchase_settings:
+    if any(row.reserve_g or row.reserve_percent for row in trip.purchase_settings.values()):
         for line in shopping_rows(trip):
             if line["reserve_g"]:
                 key = f'reserve_{line["id"]}'
@@ -71,10 +71,10 @@ def cargo(trip: Trip) -> list[dict]:
     ] + food_cargo(trip)
 
 
-def fingerprint(trip: Trip) -> str:
+def fingerprint(trip: Trip, items: list[dict] | None = None) -> str:
     data = {
         "participants": [{"id": p.id, "factor": float(p.load_factor)} for p in trip.participants],
-        "cargo": [{k: item[k] for k in ("id", "weight_g")} for item in cargo(trip)],
+        "cargo": [{k: item[k] for k in ("id", "weight_g")} for item in (cargo(trip) if items is None else items)],
         "locks": {key: trip.assignments.get(key) for key in sorted(trip.locked_ids)},
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -197,11 +197,12 @@ def compatible_recipe(recipe, person) -> bool:
     )
 
 
-def pick_recipe(candidates, profile, usage):
+def pick_recipe(candidates, profile, usage, preferences=None):
     def rank(candidate):
         recipe, eaters = candidate
         common = (-len(eaters),)
-        preference = -sum(recipe_preference(person, recipe) for person in eaters)
+        score = preferences[recipe["id"]] if preferences is not None else None
+        preference = -sum(score[person.id] if score is not None else recipe_preference(person, recipe) for person in eaters)
         mass = sum(item["grams"] for item in recipe["ingredients"])
         repeats = usage.get(recipe["id"], 0)
         if profile == "light":
@@ -217,6 +218,14 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
     defaults = {entry["id"]: entry for entry in food_catalog()["recipes"]} if trip.use_builtin_recipes else {}
     defaults.update({entry.id: entry.model_dump() for entry in trip.recipes})
     recipes = list(defaults.values())
+    allowed = {
+        entry["id"]: {person.id for person in trip.participants if not has_food_restrictions(person) or compatible_recipe(entry, person)}
+        for entry in recipes
+    }
+    preferences = {
+        entry["id"]: {person.id: recipe_preference(person, entry) if person.preferences else 0 for person in trip.participants}
+        for entry in recipes
+    }
     skipped = {(slot.day, slot.kind) for slot in trip.skipped_meals}
     usage: dict[str, int] = {}
     meals = []
@@ -231,11 +240,11 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
             remaining = list(trip.participants)
             alternate = 0
             while remaining:
-                matches = [(entry, [person for person in remaining if compatible_recipe(entry, person)]) for entry in available]
+                matches = [(entry, [person for person in remaining if person.id in allowed[entry["id"]]]) for entry in available]
                 matches = [match for match in matches if match[1]]
                 if not matches:
                     raise PlanningError(f"День {day}, {kind.lower()}: нет подходящих блюд. Уточните ограничения, режим нагрева или добавьте рецепт.")
-                chosen, eaters = pick_recipe(matches, variant, usage)
+                chosen, eaters = pick_recipe(matches, variant, usage, preferences)
                 ids = {person.id for person in eaters}
                 meal_id = f"d{day}_{index}" if alternate == 0 else f"d{day}_{index}_{alternate}"
                 meals.append(Meal(**{
@@ -278,23 +287,26 @@ def generate(trip: Trip, variant: str) -> Trip:
     return trip
 
 
-def present(trip: Trip) -> dict:
+def present(trip: Trip, issues: list[dict] | None = None) -> dict:
     items = cargo(trip)
     people = {p.id: p for p in trip.participants}
     ids = {i["id"] for i in items}
-    warnings = [issue["message"] for issue in meal_issues(trip)]
+    warnings = [issue["message"] for issue in (meal_issues(trip) if issues is None else issues)]
     procurement = shopping_rows(trip)
     nutrition = nutrition_summary(trip)
     kcal = nutrition["per_person_day"]["kcal"]
     unknown_weights = [item["id"] for item in items if item["weight_g"] is None]
     weighed = [item for item in items if item["weight_g"] is not None]
     loads = {p.id: 0 for p in trip.participants}
+    locked = loads.copy()
+    locked_ids = set(trip.locked_ids)
     for item in weighed:
         person = trip.assignments.get(item["id"])
         if person in people:
             loads[person] += item["weight_g"]
-    valid = bool(items) and not unknown_weights and trip.distribution_hash == fingerprint(trip) and set(trip.assignments) == ids and all(v in people for v in trip.assignments.values())
-    locked = {p.id: sum(i["weight_g"] for i in weighed if i["id"] in trip.locked_ids and trip.assignments.get(i["id"]) == p.id) for p in trip.participants}
+            if item["id"] in locked_ids:
+                locked[person] += item["weight_g"]
+    valid = bool(trip.distribution_hash and items) and not unknown_weights and set(trip.assignments) == ids and trip.distribution_hash == fingerprint(trip, items)
     goals = {} if unknown_weights else targets(trip, sum(i["weight_g"] for i in weighed), locked)
     if unknown_weights:
         warnings.append("Часть снаряжения без известного веса. Итоги неполные.")
