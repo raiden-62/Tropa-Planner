@@ -13,4 +13,4 @@ demo-data/
 .DS_Store
 *.tsbuildinfo
 .coverage
-
+*.log
