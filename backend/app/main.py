@@ -25,10 +25,19 @@ from .proposals import router as proposal_router
 from .workflow import router as workflow_router
 from .http_errors import configure_http
 from .seed import load_seed
+from .demo import router as demo_router, seed_demo
 
 
-def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None) -> FastAPI:
-    url = database_url or os.getenv("DATABASE_URL", "sqlite:///./tourist.db")
+def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
+    if demo_mode is None:
+        demo_mode = os.getenv("TROPA_DEMO_MODE") == "1"
+    if demo_mode:
+        url = database_url or "sqlite:///./demo-data/sandbox.db"
+        if database_url is None:
+            from pathlib import Path
+            Path("demo-data").mkdir(exist_ok=True)
+    else:
+        url = database_url or os.getenv("DATABASE_URL", "sqlite:///./tourist.db")
     engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {}, pool_pre_ping=True)
     projections = OrderedDict()
     projection_lock = Lock()
@@ -60,7 +69,11 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
                     record.payload = upgraded.model_dump(mode="json")
                     record.updated_at = datetime.now(timezone.utc)
             db.commit()
-        if seed:
+        if demo_mode:
+            with Session(engine) as db:
+                seed_demo(db)
+                db.commit()
+        elif seed:
             with Session(engine) as db:
                 load_seed(db, initial_trips_file or os.getenv("INITIAL_TRIPS_FILE"), only_empty=True)
                 db.commit()
@@ -69,7 +82,9 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
 
     app = FastAPI(title="Тропа · API прототипа", version="0.2.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None, swagger_ui_oauth2_redirect_url=None)
     app.state.engine = engine
+    app.state.demo_mode = demo_mode
     app.include_router(auth_router)
+    app.include_router(demo_router)
     app.include_router(invitations_router)
     app.include_router(members_router)
     app.include_router(equipment_router)
