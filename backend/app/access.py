@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .db import Base, Membership, Outing, TripRecord
 from .domain import present
 from .equipment import get_equipment_report
-from .food import meal_issues
+from .food import derived_mixtures, meal_issues
 from .models import Trip
 from .itinerary import itinerary_report
 from .workflow_state import readiness
@@ -106,10 +106,12 @@ def membership(db: Session, trip_id: str, user_id: str, edit: bool = False, *, g
 
 
 def plan_projection(trip: Trip):
-    issues = meal_issues(trip)
-    result = present(trip, issues)
+    mixtures = derived_mixtures(trip)
+    issues = meal_issues(trip, mixtures)
+    result = present(trip, issues, mixtures)
     result["equipment"] = get_equipment_report(trip)
     result["itinerary"] = itinerary_report(trip.itinerary)
+    result["mixtures"] = mixtures
     result["readiness"] = readiness(
         trip, items=result["cargo"], procurement=result["procurement"], equipment=result["equipment"], food_issues=issues,
     )

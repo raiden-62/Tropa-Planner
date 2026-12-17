@@ -305,6 +305,9 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               : <Medical key={trip.id} data={data} />)}
             {view === 'food' && <FoodPlanning key={trip.id} trip={trip} edit={edit} canEdit={may('food')} canBalance={canBalance}
               generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked}
+              mixtures={data?.mixtures} preparationTask={canEdit && !dirty && !busy ? async title => {
+                applySaved(await request<Envelope>(`/trips/${trip.id}/todos`, 'POST', { version: trip.version, title }));
+              } : undefined}
               splitPackage={!dirty && !busy ? async (item, grams, carrier) => {
                 applySaved(await request<Envelope>(`/trips/${trip.id}/food/split`, 'POST', {
                   version: trip.version, package_id: item.id, grams, carrier_id: carrier,

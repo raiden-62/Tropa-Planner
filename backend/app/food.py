@@ -2,6 +2,7 @@ from collections import defaultdict
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from .food_models import PurchaseSettings, eater_count, ingredient_mass, key_for_product, metric_value, reserve_amount
+from .mixtures import mixture_report
 
 
 NUTRIENTS = {
@@ -17,10 +18,19 @@ def has_food_restrictions(person):
                 or any(answer.rating in {"avoid", "allergy"} for answer in getattr(person, "food_answers", {}).values()))
 
 
-def meal_issues(trip):
+def derived_mixtures(trip):
+    if not trip.food_mixtures:
+        return {}
+    from .domain import food_catalog
+
+    return mixture_report(trip, food_catalog()["products"])
+
+
+def meal_issues(trip, mixtures=None):
     from .questionnaire import BLOCKING_RATINGS, diet_conflict, preference_key, ratings_by_product
 
     issues = []
+    mixtures = derived_mixtures(trip) if mixtures is None else mixtures
     restricted = {person.id: person for person in trip.participants if has_food_restrictions(person)}
     for meal in trip.meals:
         eaters = restricted.values() if meal.eater_ids is None else (
@@ -33,7 +43,8 @@ def meal_issues(trip):
                 "code": "meal_heat_conflict", "meal_id": meal.id,
                 "message": f"День {meal.day}, {meal.title}: нагрев не предусмотрен для этого приёма пищи",
             })
-        if any(diet_conflict(person, meal.title, meal.ingredients) for person in eaters):
+        blend_parts = [component for item in meal.ingredients for component in mixtures.get(key_for_product(item.name), {}).get("components", [])]
+        if any(diet_conflict(person, meal.title, [*meal.ingredients, *blend_parts]) for person in eaters):
             issues.append({
                 "code": "food_conflict", "meal_id": meal.id,
                 "message": f"День {meal.day}, {meal.title}: есть исключённые продукты или блюда для одного из едоков",
@@ -42,7 +53,8 @@ def meal_issues(trip):
             answer.rating in BLOCKING_RATINGS for person in eaters for answer in getattr(person, "food_answers", {}).values()
         )
         if eaters and any(
-            not item.composition_known or survey_restrictions and preference_key(item.name) not in ratings_by_product()
+            not mixtures.get(key_for_product(item.name), {"composition_known": item.composition_known})["composition_known"]
+            or survey_restrictions and preference_key(item.name) not in ratings_by_product()
             for item in meal.ingredients
         ):
             issues.append({
@@ -113,7 +125,8 @@ def nutrition_values(totals, divisor=1):
     }
 
 
-def nutrition_summary(trip):
+def nutrition_summary(trip, mixtures=None):
+    mixtures = derived_mixtures(trip) if mixtures is None else mixtures
     totals = empty_nutrition()
     days = defaultdict(empty_nutrition)
     meals = {}
@@ -123,8 +136,9 @@ def nutrition_summary(trip):
         for item in meal.ingredients:
             grams = portion_measure(meal, item, trip)
             mass += grams
+            mixture = mixtures.get(key_for_product(item.name))
             for key, (field, _) in NUTRIENTS.items():
-                value = getattr(item, field)
+                value = mixture["nutrition"][field] if mixture else getattr(item, field)
                 if value is None:
                     values[key][1].add(item.name)
                 else:

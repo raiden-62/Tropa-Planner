@@ -3,7 +3,7 @@ import json
 from decimal import Decimal, ROUND_HALF_UP
 
 from .equipment import GearDetails, plan_equipment
-from .food import built_in_products, has_food_restrictions, meal_issues, nutrition_summary, shopping_rows
+from .food import built_in_products, derived_mixtures, has_food_restrictions, meal_issues, nutrition_summary, shopping_rows
 from .food_models import ingredient_mass
 from .models import Gear, Ingredient, Meal, Participant, Trip, food_id, product_key
 from .questionnaire import diet_conflict, preference_rating
@@ -186,10 +186,14 @@ def recipe_preference(person, recipe) -> int:
     return score + sum(PREFERENCE_WEIGHTS.get(preference_rating(person, "product", i["name"]), 0) for i in recipe["ingredients"])
 
 
-def compatible_recipe(recipe, person) -> bool:
+def compatible_recipe(recipe, person, mixtures=None) -> bool:
     ingredients = recipe["ingredients"]
-    return not diet_conflict(person, recipe["title"], ingredients) and not (
-        has_food_restrictions(person) and any(not item["composition_known"] for item in ingredients)
+    mixes = mixtures or {}
+    parts = [part for item in ingredients for part in mixes.get(product_key(item["name"]), {}).get("components", [])]
+    return not diet_conflict(person, recipe["title"], [*ingredients, *parts]) and not (
+        has_food_restrictions(person) and any(
+            not mixes.get(product_key(item["name"]), item)["composition_known"] for item in ingredients
+        )
     )
 
 
@@ -214,8 +218,9 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
     defaults = {entry["id"]: entry for entry in food_catalog()["recipes"]} if trip.use_builtin_recipes else {}
     defaults.update({entry.id: entry.model_dump() for entry in trip.recipes})
     recipes = list(defaults.values())
+    mixtures = derived_mixtures(trip)
     allowed = {
-        entry["id"]: {person.id for person in trip.participants if not has_food_restrictions(person) or compatible_recipe(entry, person)}
+        entry["id"]: {person.id for person in trip.participants if not has_food_restrictions(person) or compatible_recipe(entry, person, mixtures)}
         for entry in recipes
     }
     preferences = {
@@ -283,13 +288,13 @@ def generate(trip: Trip, variant: str) -> Trip:
     return trip
 
 
-def present(trip: Trip, issues: list[dict] | None = None) -> dict:
+def present(trip: Trip, issues: list[dict] | None = None, mixtures=None) -> dict:
     items = cargo(trip)
     people = {p.id: p for p in trip.participants}
     ids = {i["id"] for i in items}
-    warnings = [issue["message"] for issue in (meal_issues(trip) if issues is None else issues)]
+    warnings = [issue["message"] for issue in (meal_issues(trip, mixtures) if issues is None else issues)]
     procurement = shopping_rows(trip)
-    nutrition = nutrition_summary(trip)
+    nutrition = nutrition_summary(trip, mixtures)
     kcal = nutrition["per_person_day"]["kcal"]
     unknown_weights = [item["id"] for item in items if item["weight_g"] is None]
     weighed = [item for item in items if item["weight_g"] is not None]

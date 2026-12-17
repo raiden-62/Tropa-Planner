@@ -5,6 +5,7 @@ import type { CalendarEvent } from './TripCalendar';
 import type { Profile } from './ParticipantProfile';
 import type { SurveyAnswer } from './FoodSurvey';
 import type { TicketPair } from './Tickets';
+import type { Mixture, MixtureReport } from './Mixtures';
 
 export const roles = ['Организатор', 'Завпит', 'Завснар', 'Ремонтник', 'Медик', 'Участник'] as const;
 export const categories = ['Лагерь', 'Кухня', 'Топливо', 'Ремнабор', 'Аптечка', 'Другое'] as const;
@@ -53,12 +54,13 @@ export type Trip = {
   meal_reserve?: MealReserve;
   food_norms?: Record<string, PortionNorm>;
   food_second_period_day?: number | null;
+  food_mixtures?: Mixture[];
   carry_categories?: CarryCategory[];
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;
 } & TripFoodFields;
 export type Cargo = { id: string; name: string; category: string; weight_g: number | null; packed: boolean; kind: 'food' | 'gear'; product?: string; scope?: 'meal' | 'shared' | 'reserve'; content_g?: number; packaging_g?: number; uses?: { day: number; kind: string; meal: string; grams: number }[]; packer_id?: string | null; portioned?: boolean; handed_over?: boolean };
 export type OutingContext = { trip_id: string; archived: boolean; entries: { id: string; title: string; start_date: string; end_date: string; status: TripStatus }[] };
-export type Envelope = { access: { role: 'organizer' | 'member'; participant_id: string; can_edit: boolean; linked_participant_ids?: string[]; permissions?: Permission[]; questionnaires_pending?: string[]; profiles_pending?: string[]; can_read_food_answers?: boolean }; trip: Trip; outings?: OutingContext; cargo: Cargo[]; shopping: { name: string; grams: number }[]; procurement?: ShoppingRow[]; readiness?: Readiness; equipment?: EquipmentReport; summary: {
+export type Envelope = { access: { role: 'organizer' | 'member'; participant_id: string; can_edit: boolean; linked_participant_ids?: string[]; permissions?: Permission[]; questionnaires_pending?: string[]; profiles_pending?: string[]; can_read_food_answers?: boolean }; trip: Trip; outings?: OutingContext; cargo: Cargo[]; shopping: { name: string; grams: number }[]; procurement?: ShoppingRow[]; readiness?: Readiness; equipment?: EquipmentReport; mixtures?: Record<string, MixtureReport>; summary: {
   days: number; food_g: number; gear_g: number; total_g: number; packed: number; item_count: number;
   kcal_per_person_day: number | null; distribution_valid: boolean; loads: Record<string, number>; targets: Record<string, number>; warnings: string[]; unknown_weight_ids?: string[];
 } };

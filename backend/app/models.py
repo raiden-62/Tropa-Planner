@@ -10,6 +10,7 @@ from .itinerary import Itinerary
 from .todo_models import Todo
 from .calendar_models import CalendarEvent
 from .profile_models import ParticipantProfile, Tickets
+from .mixtures import Mixture, validate_mixtures
 
 
 def new_id() -> str:
@@ -183,6 +184,7 @@ class Trip(Model):
     meals: list[Meal] = Field(default_factory=list, max_length=480)
     food_norms: dict[str, PortionNorm] = Field(default_factory=dict, max_length=1000)
     food_second_period_day: int | None = Field(default=None, ge=2, le=30)
+    food_mixtures: list[Mixture] = Field(default_factory=list, max_length=50)
     meal_reserve: MealReserve = Field(default_factory=MealReserve)
     products: list[Product] = Field(default_factory=list, max_length=200)
     recipes: list[Meal] = Field(default_factory=list, max_length=100)
@@ -267,6 +269,7 @@ class Trip(Model):
             if len(ids) != len(set(ids)):
                 raise ValueError("Идентификаторы ингредиентов одного блюда не должны повторяться")
         validate_food_plan(self)
+        validate_mixtures(self.food_mixtures)
         validate_equipment(self)
         cargo_ids = {f"gear_{g.id}" for g in self.gear if not g.in_reserve} | {food_id(m.id, i.id, i.name, i.carry_mode) for m in self.meals for i in m.ingredients} | reserve_cargo_ids(self)
         participant_ids = {p.id for p in self.participants}

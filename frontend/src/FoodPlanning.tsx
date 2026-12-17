@@ -3,6 +3,7 @@ import { FoodMealEditor, nutritionInputs } from './FoodMealEditor';
 import { Modal } from './Editors';
 import Packing from './Packing';
 import { FoodMatrix } from './FoodMatrix';
+import { Mixtures, type MixtureReport } from './Mixtures';
 import { defaultPurchase, eaterCount, emptyTargets, foodProductKey, nutritionFields, nutritionTotals, portionNorm, shoppingRows } from './food';
 import { mealKinds, nutrientKeys } from './foodTypes';
 import type { FoodCatalogData, NutritionTargets, Product, PurchaseSettings, ShoppingRow } from './foodTypes';
@@ -19,6 +20,8 @@ type Props = {
   assign: (id: string, person: string) => void;
   toggle: (item: Cargo) => void;
   splitPackage?: (item: Cargo, grams: number, carrier: string | null) => Promise<void>;
+  mixtures?: Record<string, MixtureReport>;
+  preparationTask?: (title: string) => Promise<void>;
 };
 
 const EMPTY_CATALOG: FoodCatalogData = { products: [], recipes: [] };
@@ -28,7 +31,7 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
   | { kind: 'purchase'; row?: ShoppingRow }
   | { kind: 'targets' };
 
-export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle, splitPackage }: Props) {
+export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
   const [view, setView] = useState<FoodView>('menu');
   const [selectedDay, setDay] = useState(1);
   const [matrix, setMatrix] = useState(true);
@@ -46,7 +49,12 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
   }, []);
 
   const recipes = [...new Map([...(trip.use_builtin_recipes === false ? [] : catalog.recipes), ...(trip.recipes ?? [])].map(recipe => [recipe.id, recipe])).values()];
-  const products = [...new Map([...catalog.products, ...(trip.products ?? [])].map(product => [foodProductKey(product.name), product])).values()];
+  const blendProducts = (trip.food_mixtures ?? []).flatMap(recipe => {
+    const data = mixtures[foodProductKey(recipe.name)];
+    return data ? [{ name: recipe.name, unit: 'г' as const, grams_per_unit: null, tags: data.tags,
+      composition_known: data.composition_known, ...data.nutrition }] : [];
+  });
+  const products = [...new Map([...catalog.products, ...(trip.products ?? []), ...blendProducts].map(product => [foodProductKey(product.name), product])).values()];
   const dailyMeals = trip.meals.filter(meal => meal.day === day);
   const skipped = (day: number, kind: Meal['kind']) => trip.skipped_meals?.some(slot => slot.day === day && slot.kind === kind);
   const close = () => setDialog(null);
@@ -110,7 +118,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
                     {item.weight_override_g != null && ` · вручную ${weight(item.weight_override_g)} · расчёт ${weight(portionNorm(trip, meal, item) * (item.eater_count_override ?? eaterCount(trip, meal)))}`}
                     {item.packing_note && ` · ${item.packing_note}`}
                   </li>)}</ul>
-                  <NutritionValues trip={trip} meals={[meal]} />
+                  <NutritionValues trip={trip} meals={[meal]} mixtures={mixtures} />
                 </details>
               </div>
               {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'meal', meal, slot: kind, day: menuDay })}>Изменить</button>}
@@ -125,9 +133,9 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       </div>
       </section>)}
       <section className="panel workflow-panel"><h2>Пищевая ценность</h2>
-        <h3>День {day} · на всю группу</h3><NutritionValues trip={trip} meals={dailyMeals} />
-        <h3>Весь поход · на всю группу</h3><NutritionValues trip={trip} meals={trip.meals} />
-        <h3>В среднем на человека в день</h3><NutritionValues trip={trip} meals={trip.meals} divisor={trip.participants.length * days} targets={trip.nutrition_targets} />
+        <h3>День {day} · на всю группу</h3><NutritionValues trip={trip} meals={dailyMeals} mixtures={mixtures} />
+        <h3>Весь поход · на всю группу</h3><NutritionValues trip={trip} meals={trip.meals} mixtures={mixtures} />
+        <h3>В среднем на человека в день</h3><NutritionValues trip={trip} meals={trip.meals} mixtures={mixtures} divisor={trip.participants.length * days} targets={trip.nutrition_targets} />
         {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'targets' })}>Задать целевые диапазоны</button>}
       </section>
     </>}
@@ -148,6 +156,8 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
         <thead><tr><th>Продукт</th><th>Порции и резерв</th><th>Нужно / в наличии</th><th>Купить</th><th>Покупатель</th><th>Статус</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.id}><td><strong>{row.name}</strong>
           {!!row.uses.length && <details><summary>В меню</summary><ul>{row.uses.map((use, i) => <li key={i}>День {use.day}, {use.meal} · {weight(use.grams)}</li>)}</ul></details>}
+          {mixtures[row.id]?.complete && <details><summary>Ингредиенты смеси для закупки</summary><ul>{mixtures[row.id].components.map(part =>
+            <li key={part.name}>{part.name} · {weight(part.weight_g * row.required_g / mixtures[row.id].weight_g)}</li>)}</ul></details>}
           {canEdit && <button className="text-button" onClick={() => setDialog({ kind: 'purchase', row })}>Настроить</button>}
         </td><td>{weight(row.grams)} + {weight(row.reserve_g)}</td><td>{weight(row.required_g)} / {weight(row.in_stock_g)}</td>
           <td>{weight(row.purchase_g)}{row.package_count != null && <small>{row.package_count} уп. по {weight(row.package_g)}</small>}<small>Остаток {weight(row.surplus_g)}</small></td>
@@ -160,7 +170,9 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay} splitPackage={splitPackage} />
     </>}
     {view === 'norms' && <RecipeNorms recipes={recipes} edit={canEdit ? recipe => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind }) : undefined} />}
-    {view === 'catalog' && <div className="food-grid">
+    {view === 'catalog' && <><Mixtures recipes={trip.food_mixtures ?? []} reports={mixtures} editable={canEdit}
+      update={value => edit(draft => { draft.food_mixtures = value; }, false)} task={preparationTask} />
+      <div className="food-grid">
       <section className="panel workflow-panel">
         <div className="section-heading"><h2>Продукты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'product' })}>Добавить продукт</button>}</div>
         <ul className="workflow-list">{products.map(product => <li className="food-row" key={foodProductKey(product.name)}>
@@ -177,7 +189,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
           {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind })}>Настроить копию</button>}
         </li>)}</ul>
       </section>
-    </div>}
+    </div></>}
     {canEdit && editMeal && <FoodMealEditor
       meal={editMeal.meal} kind={editMeal.slot} day={editMeal.day ?? 1}
       normFor={editMeal.kind === 'meal' ? (meal, item) => portionNorm(trip, meal, item) : undefined}
@@ -235,8 +247,10 @@ function RecipeNorms({ recipes, edit }: { recipes: Meal[]; edit?: (meal: Meal) =
   </section>;
 }
 
-function NutritionValues({ trip, meals, divisor = 1, targets }: { trip: Trip; meals: Meal[]; divisor?: number; targets?: NutritionTargets }) {
-  const values = nutritionTotals(trip, meals);
+function NutritionValues({ trip, meals, divisor = 1, targets, mixtures }: {
+  trip: Trip; meals: Meal[]; divisor?: number; targets?: NutritionTargets; mixtures?: Record<string, MixtureReport>;
+}) {
+  const values = nutritionTotals(trip, meals, mixtures);
   return meals.length ? <ul className="food-nutrition">{nutrientKeys.map(key => {
     const meta = nutritionFields[key];
     const { known, unknown } = values[key];

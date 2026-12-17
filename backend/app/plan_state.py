@@ -16,7 +16,7 @@ PREPARATION_ACTIONS = {"task_completed", "trip_status"}
 PLAN_SECTIONS = {
     "Условия похода": {"title", "region", "start_date", "end_date", "overnights", "season", "conditions", "notes", "hot_meals", "route_url", "itinerary"},
     "Участники": {"participants", "carry_categories"},
-    "Меню и каталог": {"meals", "meal_reserve", "skipped_meals", "recipes", "products", "nutrition_targets", "use_builtin_recipes", "food_norms", "food_second_period_day"},
+    "Меню и каталог": {"meals", "meal_reserve", "skipped_meals", "recipes", "products", "nutrition_targets", "use_builtin_recipes", "food_norms", "food_second_period_day", "food_mixtures"},
     "Закупка и фасовка": {"purchase_settings", "food_packing"},
     "Снаряжение и топливо": {"gear", "equipment_rules", "equipment_sets", "equipment_offers", "fuel_plan"},
     "Распределение": {"assignments", "locked_ids", "distribution_hash", "handoffs"},

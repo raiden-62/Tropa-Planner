@@ -61,6 +61,7 @@ def build_template(source: Trip, options: TemplateInput, organizer_name: str) ->
         draft.recipes = [row.model_copy(deep=True, update={"eater_ids": None}) for row in source.recipes]
         draft.nutrition_targets = source.nutrition_targets.model_copy(deep=True)
         draft.food_norms = {key: value.model_copy(deep=True) for key, value in source.food_norms.items()}
+        draft.food_mixtures = [row.model_copy(deep=True) for row in source.food_mixtures]
         draft.food_second_period_day = source.food_second_period_day
         draft.use_builtin_recipes = source.use_builtin_recipes
     return Trip.model_validate(draft.model_dump())

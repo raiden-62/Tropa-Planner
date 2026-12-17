@@ -1,6 +1,7 @@
 import type { Ingredient, Meal, Participant, Trip } from './types';
 import { nutrientKeys } from './foodTypes';
 import type { NutrientKey, NutritionTargets, PurchaseSettings, ShoppingRow } from './foodTypes';
+import type { MixtureReport } from './Mixtures';
 
 export const foodProductKey = (name: string) => name.toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ');
 export const eaterCount = (trip: Trip, meal: Meal) => meal.eater_ids?.length ?? trip.participants.length;
@@ -67,13 +68,14 @@ export { nutritionFields };
 type NutritionValue = { known: number; unknown: Set<string> };
 type Nutrition = Record<NutrientKey, NutritionValue>;
 
-export function nutritionTotals(trip: Trip, meals = trip.meals): Nutrition {
+export function nutritionTotals(trip: Trip, meals = trip.meals, mixtures: Record<string, MixtureReport> = {}): Nutrition {
   const value = (): NutritionValue => ({ known: 0, unknown: new Set<string>() });
   const result = { kcal: value(), protein: value(), fat: value(), carbs: value() };
   for (const meal of meals) {
     for (const ingredient of meal.ingredients) {
       for (const key of nutrientKeys) {
-        const measure = ingredient[nutritionFields[key].field];
+        const values = mixtures[foodProductKey(ingredient.name)]?.nutrition ?? ingredient;
+        const measure = values[nutritionFields[key].field];
         if (measure == null) result[key].unknown.add(ingredient.name);
         else result[key].known += ingredientMass(trip, meal, ingredient) * measure / 100;
       }
