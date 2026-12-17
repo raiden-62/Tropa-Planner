@@ -1,4 +1,4 @@
-﻿from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
 
@@ -52,4 +52,3 @@ def test_outing_keeps_main_plan_and_inherits_access(tmp_path):
         assert client.post(f"{main_path}/status", json={"version": original["version"], "status": "archived"}).status_code == 200
         assert client.get(path).json()["outings"]["archived"]
         assert client.put(path, json=outing["trip"]).status_code == 409
-
