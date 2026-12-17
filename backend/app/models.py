@@ -9,6 +9,7 @@ from .questionnaire import FoodPreference, preference_key
 from .itinerary import Itinerary
 from .todo_models import Todo
 from .calendar_models import CalendarEvent
+from .profile_models import ParticipantProfile
 
 
 def new_id() -> str:
@@ -31,6 +32,7 @@ class Participant(Model):
     preferences: list[FoodPreference] = Field(default_factory=list, max_length=100)
     preference_comment: str = Field(default="", max_length=1000)
     questionnaire_complete: bool = False
+    profile: ParticipantProfile = Field(default_factory=ParticipantProfile)
 
     @model_validator(mode="before")
     @classmethod

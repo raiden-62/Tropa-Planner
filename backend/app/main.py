@@ -180,7 +180,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
         require_active(before)
         if db.get(Outing, trip_id) and before.participants != trip.participants:
             # Redacted responses omit fields from other participants.
-            preserve_redacted_profiles(db, member, before, trip)
+            preserve_redacted_profiles(member, before, trip)
             fields = {"load_factor", "load_category"}
             if [person.model_dump(exclude=fields) for person in before.participants] != [
                 person.model_dump(exclude=fields) for person in trip.participants
@@ -207,7 +207,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
         before = Trip.model_validate(db.get(TripRecord, request.trip.id).payload)
         require_active(before)
         assert_version(before, request.trip.version)
-        preserve_redacted_profiles(db, member, before, request.trip)
+        preserve_redacted_profiles(member, before, request.trip)
         return envelope(generate(request.trip, request.variant), member, db)
 
     @app.post("/api/plan/distribute", tags=["Расчёты"])

@@ -73,7 +73,7 @@ def can_view_other_questionnaires(db: Session, member: Membership) -> bool:
     return settings is not None and "food_lead" in settings.duties
 
 
-def preserve_redacted_profiles(db: Session, member: Membership, before: Trip, submitted: Trip):
+def preserve_redacted_profiles(member: Membership, before: Trip, submitted: Trip):
     """Restore values that a shared-plan response purposely omitted."""
     participants = {person.id: person for person in before.participants}
     for person in submitted.participants:
@@ -82,6 +82,7 @@ def preserve_redacted_profiles(db: Session, member: Membership, before: Trip, su
             continue
         for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
             setattr(person, field, getattr(original, field))
+        person.profile = original.profile
 
 
 def delete_access_data(db: Session, trip_id: str):
@@ -125,11 +126,14 @@ def envelope(trip: Trip, member: Membership, db: Session, projection=None):
     if member.role == "organizer":
         result["access"]["linked_participant_ids"] = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == member.trip_id)))
         result["access"]["questionnaires_pending"] = [p.id for p in trip.participants if not getattr(p, "questionnaire_complete", False)]
+        result["access"]["profiles_pending"] = [p.id for p in trip.participants if not p.profile.ready()]
     can_read = can_view_other_questionnaires(db, member)
     # A saved projection is shared between requests. Redact copies of its rows.
     participants = [person.copy() for person in base["trip"]["participants"]]
     result["trip"] = {**base["trip"], "participants": participants}
     for person in participants:
+        if member.role != "organizer" and person["id"] != member.participant_id:
+            person.pop("profile", None)
         if person["id"] != member.participant_id and not (can_read and person.get("questionnaire_complete")):
             for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
                 person.pop(field, None)

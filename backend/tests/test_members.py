@@ -95,6 +95,21 @@ def test_private_questionnaires_and_profile_write_access(tmp_path):
         assert "Обновлённый черновик" not in member.get(path).text
 
 
+def test_contact_profile_is_visible_only_to_owner_and_organizers(tmp_path):
+    with group(tmp_path) as (organizer, member, path):
+        version = get_trip(organizer, path)["version"]
+        response = organizer.put(f"{path}/members/a/profile", json={"version": version, "profile": {
+            "first_name": "Алексей", "last_name": "Тестов", "birth_year": 1995,
+            "phone": "+00001", "contacts": [{"name": "Дом", "phone": "+00002"}],
+        }})
+        assert response.status_code == 200, response.text
+        assert response.json()["trip"]["participants"][0]["profile"]["contacts"][0]["phone"] == "+00002"
+        assert response.json()["access"]["profiles_pending"] == ["b"]
+        assert "profile" not in get_trip(member, path)["participants"][0]
+        assert "+00002" not in member.get(path).text
+        assert organizer.put(f"{path}/members/b/profile", json={"version": version, "profile": {}}).status_code == 403
+
+
 def test_shared_sections_do_not_open_questionnaires_or_role_management(tmp_path):
     with group(tmp_path) as (organizer, member, path):
         version = get_trip(organizer, path)["version"]

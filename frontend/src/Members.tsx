@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from './Editors';
+import { ParticipantProfile } from './ParticipantProfile';
 import { foodTags } from './types';
 import type { Envelope, Participant } from './types';
 import { request } from './utils';
@@ -30,10 +31,10 @@ type QuestionnaireParticipant = Participant & {
   preference_comment?: string;
   questionnaire_complete?: boolean;
 };
-type Member = { participant_id: string; role: 'organizer' | 'member'; duties: Duty[]; grants?: Section[] };
+type Member = { participant_id: string; role: 'organizer' | 'member'; duties: Duty[]; grants?: Section[]; email?: string | null };
 type Roster = { members: Member[]; shared_sections: Section[] };
 type AccessEnvelope = Envelope & { access: Envelope['access'] & { questionnaires_pending?: string[] } };
-type Dialog = { kind: 'profile' | 'member' | 'remove'; participantId: string } | { kind: 'shared' };
+type Dialog = { kind: 'profile' | 'details' | 'member' | 'remove'; participantId: string } | { kind: 'shared' };
 type Props = { data: AccessEnvelope; disabled?: boolean; onChange: (data: Envelope) => void; onLeave: () => void };
 
 export default function Members({ data, disabled = false, onChange, onLeave }: Props) {
@@ -74,8 +75,11 @@ export default function Members({ data, disabled = false, onChange, onLeave }: P
           <div className="member-description"><strong>{p.name}{own && ' (вы)'}</strong>
             <span>{tags.length ? tags.join(' · ') : linked ? 'Участник' : p.role}</span>
             {(organizer || own) && <span>{complete ? 'Анкета подтверждена' : 'Анкета ожидает подтверждения'}</span>}
+            {organizer && access.profiles_pending?.includes(p.id) && <span>Профиль не заполнен</span>}
           </div>
           <div className="member-actions">
+            {(own || organizer) && <button className="button secondary" disabled={disabled}
+              onClick={() => setDialog({ kind: 'details', participantId: p.id })}>{own ? 'Мой профиль' : 'Профиль'}</button>}
             {own && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'profile', participantId: p.id })}>Моя анкета</button>}
             {organizer && linked && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'member', participantId: p.id })}>Права</button>}
             {(organizer || own) && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'remove', participantId: p.id })}>{own ? 'Выйти из похода' : 'Исключить'}</button>}
@@ -84,6 +88,8 @@ export default function Members({ data, disabled = false, onChange, onLeave }: P
       })}
     </ul>
     {dialog?.kind === 'profile' && person && <Questionnaire key={person.id} person={person} version={trip.version} path={`${endpoint}/members/${person.id}/questionnaire`} close={close} accept={accept} />}
+    {dialog?.kind === 'details' && person && <ParticipantProfile key={person.id} person={person} tripId={trip.id} version={trip.version}
+      email={entry?.email} editable={!locked && person.id === access.participant_id} close={close} onSaved={accept} />}
     {dialog?.kind === 'member' && person && entry && <MemberOptions key={person.id} person={person} entry={entry} version={trip.version} path={`${endpoint}/members/${person.id}`} close={close} accept={accept} />}
     {dialog?.kind === 'shared' && roster && <SharedOptions version={trip.version} path={`${endpoint}/member-access`} existing={roster.shared_sections} close={close} accept={accept} />}
     {dialog?.kind === 'remove' && person && <RemoveMember person={person} self={person.id === access.participant_id} version={trip.version} path={`${endpoint}/members/${person.id}/remove`} close={close} accept={accept} onLeave={onLeave} />}

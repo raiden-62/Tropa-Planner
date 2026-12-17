@@ -12,6 +12,7 @@ from .domain import cargo
 from .models import Model, Participant, Trip
 from .plan_state import assert_version, persist_trip, require_active
 from .questionnaire import FoodPreference, preference_key
+from .profile_models import ParticipantProfile
 
 
 router = APIRouter(prefix="/api/trips/{trip_id}", tags=["Участники"])
@@ -59,6 +60,10 @@ class QuestionnaireUpdate(Versioned):
         return preferences
 
 
+class ProfileUpdate(Versioned):
+    profile: ParticipantProfile
+
+
 def get_trip(db: Session, trip_id: str) -> Trip:
     return Trip.model_validate(db.get(TripRecord, trip_id).payload)
 
@@ -96,6 +101,10 @@ def list_members(trip_id: str, user: User = Depends(identity), db: Session = Dep
     organizers_view = actor.role == "organizer"
     member_rows = db.scalars(select(Membership).where(Membership.trip_id == trip_id)).all()
     rules = {row.user_id: row for row in db.scalars(select(MemberAccess).where(MemberAccess.trip_id == trip_id))}
+    users = {}
+    if organizers_view:
+        users = dict(db.execute(select(User.id, User.email).join(Membership, Membership.user_id == User.id)
+                                .where(Membership.trip_id == trip_id)).all())
     trip_access = db.get(TripAccess, trip_id)
     rows = []
     for member in member_rows:
@@ -103,6 +112,7 @@ def list_members(trip_id: str, user: User = Depends(identity), db: Session = Dep
         row = {"participant_id": member.participant_id, "role": member.role, "duties": rule.duties if rule else []}
         if organizers_view:
             row["grants"] = rule.grants if rule else []
+            row["email"] = users.get(member.user_id)
         rows.append(row)
     return {"members": rows, "shared_sections": trip_access.shared_sections if trip_access else []}
 
@@ -269,5 +279,35 @@ def update_questionnaire(trip_id: str, participant_id: str, data: QuestionnaireU
         for field in ("exclusions", "preferences", "preference_comment", "questionnaire_complete"):
             setattr(current, field, getattr(revised, field))
         persist_trip(db, outing, updated, user, "questionnaire_updated", "Участник обновил свою анкету")
+    db.commit()
+    return envelope(after, actor, db)
+
+
+@router.put("/members/{participant_id}/profile")
+def update_profile(trip_id: str, participant_id: str, data: ProfileUpdate, user: User = Depends(identity), db: Session = Depends(database)):
+    actor = membership(db, trip_id, user.id, group_only=True)
+    if actor.participant_id != participant_id:
+        raise HTTPException(403, "Можно редактировать только свой профиль.")
+    before = get_trip(db, trip_id)
+    require_active(before)
+    assert_version(before, data.version)
+    after = before.model_copy(deep=True)
+    person = find_participant(after, participant_id)
+    person.profile = data.profile
+    full_name = " ".join(part for part in (data.profile.last_name, data.profile.first_name, data.profile.patronymic) if part)
+    if full_name:
+        person.name = full_name[:80]
+    persist_trip(db, before, after, user, "profile_updated", "Участник обновил профиль")
+    from .outings import outing_records
+
+    for row in outing_records(db, trip_id):
+        outing = Trip.model_validate(row.payload)
+        if outing.status == "archived" or not any(p.id == participant_id for p in outing.participants):
+            continue
+        updated = outing.model_copy(deep=True)
+        current = find_participant(updated, participant_id)
+        current.profile = person.profile
+        current.name = person.name
+        persist_trip(db, outing, updated, user, "profile_updated", "Участник обновил профиль")
     db.commit()
     return envelope(after, actor, db)
