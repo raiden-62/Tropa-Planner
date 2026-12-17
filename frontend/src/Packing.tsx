@@ -13,10 +13,12 @@ type Props = {
   canBalance: boolean;
   day: number;
   setDay: (day: number) => void;
+  splitPackage?: (item: Cargo, grams: number, carrier: string | null) => Promise<void>;
 };
 
-export default function Packing({ trip, edit, assign, toggle, canEdit, canBalance, day, setDay }: Props) {
+export default function Packing({ trip, edit, assign, toggle, canEdit, canBalance, day, setDay, splitPackage }: Props) {
   const [selected, setSelected] = useState<Cargo | null>(null);
+  const [split, setSplit] = useState<Cargo | null>(null);
   const items = getCargo(trip).filter(item => item.kind === 'food');
   const activeDay = Math.min(day, daysCount(trip));
   const groups = [
@@ -60,6 +62,8 @@ export default function Packing({ trip, edit, assign, toggle, canEdit, canBalanc
           {!!item.uses?.length && <details className="stock-uses"><summary>Выдача по меню</summary><ul>{item.uses.map((use, index) =>
             <li key={index}>День {use.day}, {use.meal} · {weight(use.grams)}</li>)}</ul></details>}
           {canEdit && <button className="text-button" onClick={() => setSelected(item)}>Изменить упаковку</button>}
+          {canEdit && splitPackage && item.scope === 'meal' && (item.content_g ?? 0) > 1 &&
+            <button className="text-button" onClick={() => setSplit(item)}>Разделить</button>}
         </td>
         <td>{weight(item.content_g)} + {weight(item.packaging_g)}</td>
         <td>{trip.participants.find(person => person.id === item.packer_id)?.name ?? 'Не назначен'}</td>
@@ -72,7 +76,39 @@ export default function Packing({ trip, edit, assign, toggle, canEdit, canBalanc
       </tr>)}</tbody></table></div> : <p>Пока нет продуктов в этом разделе.</p>}
     </section>)}
     {canEdit && selected && <PackingEditor item={selected} trip={trip} close={() => setSelected(null)} submit={(mode, packing) => apply(selected, mode, packing)} />}
+    {split && splitPackage && <SplitPackage item={split} trip={trip} canBalance={canBalance} close={() => setSplit(null)} submit={splitPackage} />}
   </>;
+}
+
+function SplitPackage({ item, trip, canBalance, close, submit }: {
+  item: Cargo; trip: Trip; canBalance: boolean; close: () => void; submit: NonNullable<Props['splitPackage']>;
+}) {
+  const [grams, setGrams] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const content = item.content_g ?? 0;
+  return <Modal title={`Разделить · ${item.product}`} close={() => { if (!busy) close(); }}>
+    <form onSubmit={async e => {
+      e.preventDefault();
+      const form = new FormData(e.currentTarget);
+      setBusy(true);
+      setError('');
+      try { await submit(item, Number(grams), String(form.get('carrier') ?? '') || null); close(); }
+      catch (e) { setError((e as Error).message); }
+      finally { setBusy(false); }
+    }}>
+      <fieldset disabled={busy} className="form-fields">
+        <p>Содержимое {weight(content)} · Остаток {weight(content - Number(grams))}. Тара остаётся у исходной упаковки.</p>
+        <label>Масса новой части, г <input type="number" required min={1} max={content - 1} value={grams} onChange={e => setGrams(e.target.value)} /></label>
+        {canBalance && <label>Кто несёт новую часть <select name="carrier"><option value="">Не назначено</option>
+          {trip.participants.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </select></label>}
+        {error && <p role="alert">{error}</p>}
+      </fieldset>
+      <div className="modal-actions"><button type="button" className="button secondary" disabled={busy} onClick={close}>Отмена</button>
+        <button className="button primary" disabled={busy}>Разделить</button></div>
+    </form>
+  </Modal>;
 }
 
 function PackingEditor({ item, trip, close, submit }: {

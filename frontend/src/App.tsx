@@ -293,7 +293,12 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId)}>Открыть основной поход</button></div>
               : <Medical key={trip.id} data={data} />)}
             {view === 'food' && <FoodPlanning key={trip.id} trip={trip} edit={edit} canEdit={may('food')} canBalance={canBalance}
-              generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked} />}
+              generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked}
+              splitPackage={!dirty && !busy ? async (item, grams, carrier) => {
+                applySaved(await request<Envelope>(`/trips/${trip.id}/food/split`, 'POST', {
+                  version: trip.version, package_id: item.id, grams, carrier_id: carrier,
+                }));
+              } : undefined} />}
             {view === 'tasks' && data && <div key={trip.id}>
               <Todos data={data} disabled={dirty || busy} onChange={applySaved} />
               <PersonalKit tripId={trip.id} />

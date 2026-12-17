@@ -33,6 +33,7 @@ from .todos import router as todo_router
 from .personal_kit import router as personal_kit_router
 from .templates import TemplateInput, build_template
 from .calendar import router as calendar_router
+from .food_splits import router as food_split_router
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
@@ -104,6 +105,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app.include_router(todo_router)
     app.include_router(personal_kit_router)
     app.include_router(calendar_router)
+    app.include_router(food_split_router)
     configure_http(app)
 
     @app.get("/api/health/live", include_in_schema=False)

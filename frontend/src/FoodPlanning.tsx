@@ -18,6 +18,7 @@ type Props = {
   generate?: () => void;
   assign: (id: string, person: string) => void;
   toggle: (item: Cargo) => void;
+  splitPackage?: (item: Cargo, grams: number, carrier: string | null) => Promise<void>;
 };
 
 const EMPTY_CATALOG: FoodCatalogData = { products: [], recipes: [] };
@@ -27,7 +28,7 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
   | { kind: 'purchase'; row?: ShoppingRow }
   | { kind: 'targets' };
 
-export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle }: Props) {
+export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle, splitPackage }: Props) {
   const [view, setView] = useState<FoodView>('menu');
   const [selectedDay, setDay] = useState(1);
   const [matrix, setMatrix] = useState(true);
@@ -156,7 +157,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     </section>}
     {view === 'packing' && <>
       {days >= 4 && <FoodMatrix trip={trip} packing onSelect={setDay} />}
-      <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay} />
+      <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay} splitPackage={splitPackage} />
     </>}
     {view === 'catalog' && <div className="food-grid">
       <section className="panel workflow-panel">
