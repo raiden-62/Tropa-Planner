@@ -88,6 +88,11 @@ export function GearEditor({ gear, allowedCategories, close, submit, remove }: {
     <label>Название<input autoFocus required maxLength={120} value={g.name} onChange={e => set({ ...g, name: e.target.value })} placeholder="Например, тент палатки" /></label>
     <div className="form-row"><label>Категория<select value={g.category} onChange={e => set({ ...g, category: e.target.value as Gear['category'] })}>{allowedCategories.map(c => <option key={c}>{c}</option>)}</select></label><label>Вес с тарой, г<input type="number" min={1} max={100000} step={1} placeholder="Неизвестно" value={g.weight_g ?? ''} onChange={e => set({ ...g, weight_g: e.target.value === '' ? null : Number(e.target.value) })} /></label></div>
     <label>Владелец<input maxLength={80} value={g.owner} onChange={e => set({ ...g, owner: e.target.value })} placeholder="Участник, клуб или общее" /></label>
+    <label>У кого сейчас<input maxLength={80} value={g.returned_on ? g.owner : g.holder ?? ''} readOnly={!!g.returned_on} onChange={e => set({ ...g, holder: e.target.value })} /></label>
+    <label>Дата возврата<input type="date" value={g.returned_on ?? ''} onChange={e => set({ ...g, returned_on: e.target.value || null, holder: e.target.value ? g.owner : g.holder })} /></label>
+    <label className="choice"><input type="checkbox" checked={g.in_reserve ?? false} onChange={e => {
+      set({ ...g, in_reserve: e.target.checked, packed: e.target.checked ? false : g.packed });
+    }} />В резерве</label>
     <p className="form-help">Добавляйте каждую переносимую часть отдельно. Для баллона укажите полный вес вместе с тарой.</p>
     {gear && <button type="button" className="text-button danger" onClick={remove}><Trash2 size={15} />Удалить вещь</button>}
   </div><Actions close={close} /></form></Modal>;

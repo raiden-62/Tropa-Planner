@@ -159,6 +159,10 @@ def set_task(trip_id: str, data: TaskInput, user: User = Depends(identity), db: 
                 after.handoffs = [value for value in after.handoffs if value != key]
                 if data.done:
                     after.handoffs.append(key)
+                    holder = next((person.name for person in after.participants if person.id == task["assignee"]), None)
+                    if holder:
+                        gear.holder = holder
+                        gear.returned_on = None
     if not data.done and before.status in {"ready", "finalized"}:
         after.status = "preparation" if kind == "portion" else "finalized"
     summary = "Отмечено выполнение задачи" if data.done else "Снята отметка о выполнении задачи"

@@ -224,7 +224,7 @@ def _hot_meals(trip: Trip):
 
 def estimate_fuel(trip: Trip, gear: list[Gear] | None = None, *, check_applied: bool = True):
     plan = trip.fuel_plan
-    gear = trip.gear if gear is None else gear
+    gear = [item for item in (trip.gear if gear is None else gear) if not item.in_reserve]
     issues: list[dict] = []
     if plan.mode == "disabled":
         return {"water_l": None, "required_g": None, "available_g": None, "full_needed": None, "additional_weight_g": None, "issues": issues, "source": plan.source}
@@ -297,7 +297,8 @@ def fuel_units(plan: FuelPlan, count: int) -> list[Gear]:
 
 def get_equipment_report(trip: Trip):
     issues: list[dict] = []
-    found = [item for item in trip.gear if item.equipment.found]
+    included = [item for item in trip.gear if not item.in_reserve]
+    found = [item for item in included if item.equipment.found]
     seats = sum(item.equipment.seats or 0 for item in found if item.equipment.kind == "tent" and not item.equipment.set_id)
     nights = getattr(trip, "overnights", None)
     required_seats = len(trip.participants) if (trip.days - 1 if nights is None else nights) > 0 else 0
@@ -318,13 +319,13 @@ def get_equipment_report(trip: Trip):
             else:
                 seats += group.seats
         if group.category == "Ремнабор" and group.repair_for:
-            chosen_types = {_key(item.equipment.equipment_type) for item in trip.gear if item.equipment.equipment_type}
+            chosen_types = {_key(item.equipment.equipment_type) for item in included if item.equipment.equipment_type}
             unused_types = [label for label in group.repair_for if _key(label) not in chosen_types]
             if unused_types:
                 _add_issue(issues, "repair_targets_missing", f"«{group.name}»: нет снаряжения указанных типов — {', '.join(unused_types)}.", False)
     if required_seats and seats < required_seats:
         _add_issue(issues, "tent_capacity", f"Подтверждено спальных мест: {seats} из {required_seats}.")
-    for item in trip.gear:
+    for item in included:
         if item.weight_g is None:
             _add_issue(issues, "gear_weight_unknown", f"Неизвестен вес позиции «{item.name}».")
         if not item.equipment.found and not item.equipment.set_id:
@@ -349,15 +350,16 @@ def get_equipment_report(trip: Trip):
 def plan_equipment(trip: Trip, fallback: list[Gear] | None = None) -> list[Gear]:
     """Preserve accepted rows, select known compatible offers, and flag remaining gaps."""
     gear = [item.model_copy(deep=True) for item in trip.gear if item.equipment.source != SOURCE_CALCULATED]
+    included = [item for item in gear if not item.in_reserve]
     owners = {person.id: person.name for person in trip.participants}
     selected = {(item.equipment.offer_id, item.equipment.offer_unit) for item in gear}
     report = get_equipment_report(trip)
     seats = report["seats"]
     needed_seats = report["required_seats"]
-    pot_volume = sum(_decimal(item.equipment.volume_l or 0) for item in gear if item.equipment.kind == "pot" and item.equipment.found)
+    pot_volume = sum(_decimal(item.equipment.volume_l or 0) for item in included if item.equipment.kind == "pot" and item.equipment.found)
     required_volume = _decimal(trip.equipment_rules.pot_l_per_person) * len(trip.participants)
     hot = bool(_hot_meals(trip))
-    supported = {_key(item.equipment.connection) for item in gear if item.equipment.kind == "stove" and item.equipment.connection}
+    supported = {_key(item.equipment.connection) for item in included if item.equipment.kind == "stove" and item.equipment.connection}
     order = {"tent": 0, "stove": 1, "pot": 2, "fuel": 3, "generic": 4}
     offers = sorted(trip.equipment_offers, key=lambda offer: (order[offer.kind], offer.weight_g is None, offer.weight_g or 0, offer.id))
     for offer in offers:
@@ -367,15 +369,17 @@ def plan_equipment(trip: Trip, fallback: list[Gear] | None = None) -> list[Gear]
             if (offer.id, index) in selected or len(gear) >= 500:
                 continue
             wanted = (offer.kind == "tent" and offer.seats and seats < needed_seats
-                      or offer.kind == "stove" and hot and not any(item.equipment.kind == "stove" for item in gear)
+                      or offer.kind == "stove" and hot and not any(item.equipment.kind == "stove" for item in included)
                       or offer.kind == "pot" and hot and offer.volume_l and pot_volume < required_volume
                       or offer.kind == "fuel" and hot and offer.fuel_g and _key(offer.connection) in supported
                       and (estimate_fuel(trip, gear, check_applied=False)["full_needed"] or 0) > 0
-                      or offer.category == "Ремнабор" and trip.equipment_rules.require_repair and not any(item.category == offer.category for item in gear)
-                      or offer.category == "Аптечка" and trip.equipment_rules.require_first_aid and not any(item.category == offer.category for item in gear))
+                      or offer.category == "Ремнабор" and trip.equipment_rules.require_repair and not any(item.category == offer.category for item in included)
+                      or offer.category == "Аптечка" and trip.equipment_rules.require_first_aid and not any(item.category == offer.category for item in included))
             if not wanted:
                 break
-            gear.append(offer_unit(offer, index, owners[offer.owner_id]))
+            item = offer_unit(offer, index, owners[offer.owner_id])
+            gear.append(item)
+            included.append(item)
             if offer.kind == "tent" and offer.seats:
                 seats += offer.seats
             if offer.kind == "pot" and offer.volume_l:

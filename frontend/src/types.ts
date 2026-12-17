@@ -23,7 +23,8 @@ export type MealReserve = {
   meals: Meal[]; skipped_meals: { day: number; kind: Meal['kind'] }[]; food_packing: Record<string, FoodPacking>;
   assignments: Record<string, string>; locked_ids: string[]; handoffs: string[];
 };
-export type Gear = { id: string; name: string; category: typeof categories[number]; weight_g: number | null; owner: string; packed: boolean; equipment?: GearDetails };
+export type Gear = { id: string; name: string; category: typeof categories[number]; weight_g: number | null; owner: string; packed: boolean; equipment?: GearDetails;
+  holder?: string; returned_on?: string | null; in_reserve?: boolean };
 export type TripStatus = 'preparation' | 'finalized' | 'ready' | 'archived';
 export type Season = 'unspecified' | 'spring' | 'summer' | 'autumn' | 'winter';
 export type HotMeals = 'all' | 'breakfast_dinner' | 'none';

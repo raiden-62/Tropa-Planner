@@ -55,6 +55,18 @@ def test_food_weight_override_applies_to_one_ingredient_and_shopping():
     assert report["summary"]["food_g"] == 270  # Two packages, 5 g of tare each.
 
 
+def test_gear_reserve_and_return_do_not_count_the_holder_as_carrier():
+    trip = small_trip()
+    trip.gear = [
+        Gear(id="tent", name="Палатка", weight_g=1700, owner="Клуб", holder="Первый", returned_on="2027-07-04"),
+        Gear(id="extra", name="Запасная палатка", weight_g=3500, owner="Клуб", in_reserve=True),
+    ]
+    trip.assignments = {"gear_tent": "a"}
+    assert trip.gear[0].holder == "Клуб"
+    assert present(trip)["summary"]["loads"]["a"] == 1700
+    assert present(trip)["summary"]["gear_g"] == 1700
+
+
 def test_weighted_shared_load_and_no_maximum():
     t = small_trip(); t.gear = [Gear(id="x", name="Вещь", weight_g=10000), Gear(id="y", name="Вещь", weight_g=7000)]
     r = present(distribute(t)); assert r["summary"]["loads"] == {"a":10000,"b":7000}

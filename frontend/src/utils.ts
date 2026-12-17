@@ -35,7 +35,7 @@ export function getCargo(trip: Trip): Cargo[] {
     unit.handed_over = packing?.handed_over ?? false;
     unit.weight_g = unit.content_g! + unit.packaging_g;
   }
-  return [...trip.gear.map(g => ({ id: `gear_${g.id}`, name: g.name, category: g.category, weight_g: g.weight_g, packed: g.packed, kind: 'gear' as const })), ...food.values()];
+  return [...trip.gear.filter(g => !g.in_reserve).map(g => ({ id: `gear_${g.id}`, name: g.name, category: g.category, weight_g: g.weight_g, packed: g.packed, kind: 'gear' as const })), ...food.values()];
 }
 export function balanceKey(trip: Trip): string {
   return JSON.stringify({ people: trip.participants.map(p => [p.id, loadFactor(p)]), cargo: getCargo(trip).map(i => [i.id, i.weight_g]), locks: [...trip.locked_ids].sort().map(id => [id, trip.assignments[id]]) });

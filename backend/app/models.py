@@ -112,8 +112,21 @@ class Gear(Model):
     category: Literal["Лагерь", "Кухня", "Топливо", "Ремнабор", "Аптечка", "Другое"] = "Другое"
     weight_g: int | None = Field(default=None, gt=0, le=100000)
     owner: str = Field(default="Общее", max_length=80)
+    holder: str = Field(default="", max_length=80)
+    returned_on: date | None = None
+    in_reserve: bool = False
     packed: bool = False
     equipment: GearDetails = Field(default_factory=GearDetails)
+
+    @model_validator(mode="after")
+    def check_possession(self):
+        if self.in_reserve and self.equipment.set_id:
+            raise ValueError("Переведите в резерв набор целиком после разделения на отдельные вещи")
+        if self.in_reserve:
+            self.packed = False
+        if self.returned_on is not None:
+            self.holder = self.owner
+        return self
 
 
 class MealReserve(Model):
@@ -246,7 +259,7 @@ class Trip(Model):
                 raise ValueError("Идентификаторы ингредиентов одного блюда не должны повторяться")
         validate_food_plan(self)
         validate_equipment(self)
-        cargo_ids = {f"gear_{g.id}" for g in self.gear} | {food_id(m.id, i.id, i.name, i.carry_mode) for m in self.meals for i in m.ingredients} | reserve_cargo_ids(self)
+        cargo_ids = {f"gear_{g.id}" for g in self.gear if not g.in_reserve} | {food_id(m.id, i.id, i.name, i.carry_mode) for m in self.meals for i in m.ingredients} | reserve_cargo_ids(self)
         participant_ids = {p.id for p in self.participants}
         if any(key not in cargo_ids or person not in participant_ids for key, person in self.assignments.items()):
             raise ValueError("Назначение ссылается на отсутствующую вещь или участника")
