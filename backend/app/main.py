@@ -27,6 +27,7 @@ from .http_errors import configure_http
 from .seed import load_seed
 from .demo import router as demo_router, seed_demo
 from .outings import router as outing_router
+from .expenses import router as expense_router
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
@@ -92,6 +93,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app.include_router(proposal_router)
     app.include_router(workflow_router)
     app.include_router(outing_router)
+    app.include_router(expense_router)
     configure_http(app)
 
     @app.get("/api/health/live", include_in_schema=False)

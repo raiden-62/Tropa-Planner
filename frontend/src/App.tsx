@@ -1,5 +1,6 @@
 import { OutingForm } from './Outings';
 import { ItineraryEditor } from './Itinerary';
+import { Expenses } from './Expenses';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Backpack, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleCheck, ClipboardList, Compass, CookingPot, Footprints, History, LayoutDashboard, Leaf, LockKeyhole, MapPin, Menu, Mountain, Pencil, Plus, RefreshCw, Scale, Search, Settings2, Sparkles, Tent, UnlockKeyhole, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -24,6 +25,7 @@ function EditButton({ allowed, ...props }: React.ButtonHTMLAttributes<HTMLButton
 const navigation: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Обзор похода', icon: LayoutDashboard }, { id: 'participants', label: 'Участники', icon: Users },
   { id: 'route', label: 'Маршрут', icon: MapPin },
+  { id: 'expenses', label: 'Расходы', icon: ClipboardList },
   { id: 'tasks', label: 'Мои задачи', icon: ClipboardList }, { id: 'history', label: 'Изменения', icon: History },
   { id: 'food', label: 'Питание', icon: CookingPot }, { id: 'gear', label: 'Снаряжение', icon: Tent }, { id: 'balance', label: 'Распределение', icon: Scale },
 ];
@@ -264,6 +266,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             </>}
             {view === 'participants' && <>{data && !isOuting && <Members key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} onLeave={afterDeparture} />}<div className="toolbar"><div className="toolbar-info"><EditButton allowed={canEdit && !isOuting} className="button secondary" onClick={() => { if (dirty) { setError('Сначала сохраните правки перед созданием приглашения.'); return; } setModal('invite'); }}>Пригласить</EditButton><span className="count-badge">{trip.participants.length} / 40</span><span>Вместе идём дальше</span></div><EditButton allowed={canEdit && !isOuting} className="button primary" disabled={trip.participants.length >= 40} onClick={() => { setPerson(null); setModal('participant'); }}><Plus size={17} />Добавить участника</EditButton></div><div className="participants-grid">{trip.participants.map((p, i) => <article className="participant-card" key={p.id}><div className="participant-head"><Avatar person={p} index={i} /><EditButton allowed={canEdit && !isOuting} className="icon-button" aria-label={`Изменить участника ${p.name}`} onClick={() => { setPerson(p); setModal('participant'); }}><Pencil size={16} /></EditButton></div><h2>{p.name}</h2><span className={`role-label ${p.role === 'Организатор' ? 'organizer' : ''}`}>{p.role}</span><div className="participant-metrics"><div><span>Личный вес</span><strong>{kg(p.base_weight_g)} <small>кг</small></strong></div><div><span>Общий груз</span><strong>{kg(loads[p.id] || 0)} <small>кг</small></strong></div></div><div className="participant-detail"><span>{p.gender === 'female' ? 'Женщина' : p.gender === 'male' ? 'Мужчина' : 'Пол не указан'}</span><span>Доля нагрузки <b>× {loadFactor(p)}</b></span></div><div className="diet-tags">{p.exclusions_hidden ? <span>Личные ограничения скрыты</span> : p.exclusions?.length ? p.exclusions.map(t => <span key={t}>Без: {t}</span>) : <span className="no-exclusions"><Check size={13} />Без указанных исключений</span>}</div></article>)}</div><div className="info-note"><Users size={18} /><p>Обязанность помогает договориться, кто за что отвечает. Права учётных записей задаются в управлении доступом к походу.</p></div></>}
             {view === 'route' && <ItineraryEditor key={trip.id} trip={trip} editable={!!canEdit} update={itinerary => edit(draft => { draft.itinerary = itinerary; }, false)} />}
+            {view === 'expenses' && data && <Expenses key={trip.id} data={data} />}
             {view === 'food' && <FoodPlanning key={trip.id} trip={trip} edit={edit} canEdit={may('food')} canBalance={canBalance}
               generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked} />}
             {view === 'tasks' && data && <PersonalTasks key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}

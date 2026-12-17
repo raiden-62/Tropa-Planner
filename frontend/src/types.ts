@@ -38,6 +38,6 @@ export type Envelope = { access: { role: 'organizer' | 'member'; participant_id:
   kcal_per_person_day: number | null; distribution_valid: boolean; loads: Record<string, number>; targets: Record<string, number>; warnings: string[]; unknown_weight_ids?: string[];
 } };
 export type TripBrief = { id: string; title: string; region: string; start_date: string; status?: TripStatus };
-export type View = 'overview' | 'participants' | 'route' | 'food' | 'gear' | 'balance' | 'tasks' | 'history';
+export type View = 'overview' | 'participants' | 'route' | 'food' | 'gear' | 'balance' | 'tasks' | 'expenses' | 'history';
 export const uid = () => crypto.randomUUID().replaceAll('-', '');
 export type AccountSession = { user: { id: string; name: string; email: string }; csrf_token: string };
