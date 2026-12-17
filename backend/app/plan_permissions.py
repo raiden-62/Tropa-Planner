@@ -28,6 +28,7 @@ def check_plan_edits(db, member, before, after):
     preserve_redacted_profiles(db, member, before, after)
     # Tasks and each participant's completion are maintained through their own actions.
     after.todos = before.todos
+    after.calendar = before.calendar
     if member.role == "organizer":
         return
     rights = permissions_for(db, member)

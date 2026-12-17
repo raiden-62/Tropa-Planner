@@ -171,6 +171,8 @@ def prune_participant(trip: Trip, participant_id: str, unassign: bool):
         todo.statuses.pop(participant_id, None)
         if todo.assignee == participant_id and not todo.closed:
             todo.assignee = None
+    for event in trip.calendar:
+        event.responses.pop(participant_id, None)
 
     # Explicit attendance must stay meaningful after removal. Meals whose final eater left are removed.
     meals = []

@@ -8,6 +8,7 @@ from .equipment import EquipmentOffer, EquipmentRules, EquipmentSet, FuelPlan, G
 from .questionnaire import FoodPreference, preference_key
 from .itinerary import Itinerary
 from .todo_models import Todo
+from .calendar_models import CalendarEvent
 
 
 def new_id() -> str:
@@ -169,6 +170,7 @@ class Trip(Model):
     itinerary: Itinerary = Field(default_factory=Itinerary)
     utc_offset_minutes: int = Field(default=180, ge=-720, le=840)
     todos: list[Todo] = Field(default_factory=list, max_length=300)
+    calendar: list[CalendarEvent] = Field(default_factory=list, max_length=100)
     status: Literal["preparation", "finalized", "ready", "archived"] = "preparation"
     handoffs: list[str] = Field(default_factory=list, max_length=5000)
     participants: list[Participant] = Field(min_length=1, max_length=40)

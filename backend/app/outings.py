@@ -28,7 +28,7 @@ def outing_context(db: Session, trip_id: str) -> dict:
         "trip_id": trip_id,
         "archived": root.payload.get("status") == "archived",
         "entries": [
-            {"id": row.id, "title": row.payload["title"], "start_date": row.payload["start_date"],
+            {"id": row.id, "title": row.payload["title"], "start_date": row.payload["start_date"], "end_date": row.payload["end_date"],
              "status": row.payload.get("status", "preparation")}
             for row in [root, *records]
         ],
