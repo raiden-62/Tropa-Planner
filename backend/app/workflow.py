@@ -181,11 +181,13 @@ def mark_equipment_found(trip, gear, found):
         return
     group = next(row for row in trip.equipment_sets if row.id == gear.equipment.set_id)
     if group.carry_mode == "whole":
-        for part in group.parts:
-            part.found = found
+        parts = group.parts
     else:
-        part = next(row for row in group.parts if gear.id.startswith(f"set_{group.id}_{row.id}_"))
+        parts = [next(row for row in group.parts if gear.id.startswith(f"set_{group.id}_{row.id}_"))]
+    for part in parts:
         part.found = found
+        if part.availability is not None:
+            part.availability = "all" if found else "none"
     updated = {row.id: row for row in set_units(group, trip.gear)}
     trip.gear = [updated.get(row.id, row) for row in trip.gear]
 

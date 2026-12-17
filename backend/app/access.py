@@ -57,6 +57,8 @@ def permissions_for(db: Session, member: Membership) -> set[str]:
     if settings:
         sections.update(settings.grants)
         sections.update(DUTY_SECTIONS[duty] for duty in settings.duties if duty in DUTY_SECTIONS)
+        if "equipment_lead" in settings.duties:
+            sections.add("repair")
     return sections
 
 

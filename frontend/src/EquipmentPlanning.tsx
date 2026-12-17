@@ -11,7 +11,11 @@ type Kind = 'generic' | 'tent' | 'stove' | 'pot' | 'fuel';
 type Specs = { kind: Kind; seats?: number | null; volume_l?: number | null; connection?: string; fuel_g?: number | null; equipment_type?: string };
 export type GearDetails = Specs & { source?: string; found?: boolean; offer_id?: string | null; offer_unit?: number | null; set_id?: string | null; part_name?: string | null };
 export type EquipmentOffer = Specs & { id: string; owner_id: string; name: string; category: Category; quantity: number; weight_g: number | null; notes: string };
-type Part = { id: string; name: string; quantity: number; weight_g: number | null; found: boolean };
+type Part = {
+  id: string; name: string; quantity: number; weight_g: number | null; found: boolean;
+  unit?: string; availability?: 'all' | 'partial' | 'none' | null; sources?: string; note?: string;
+  usage?: string; instructions?: string; assembled?: boolean | null;
+};
 export type EquipmentSet = { id: string; name: string; category: SetCategory; carry_mode: 'whole' | 'parts'; owner: string; source: string; seats: number | null; whole_weight_g: number | null; parts: Part[]; required_parts: string[]; repair_for: string[]; confirmed: boolean };
 export type EquipmentRules = { pot_l_per_person: number; require_repair: boolean; require_first_aid: boolean; tent_template: string[]; repair_template: string[]; first_aid_template: string[] };
 export type FuelPlan = { mode: 'disabled' | 'menu' | 'manual'; water_l: number | null; drinks_l: number; grams_per_l: number | null; extended_g: number; reserve_factor: number; cylinder_g: number | null; cylinder_weight_g: number | null; connection: string; confirmed_full_count: number | null; source: string };
@@ -70,7 +74,8 @@ function setRows(group: EquipmentSet, previous: Gear[]): Gear[] {
   return units.map(unit => {
     const old = previous.find(row => row.id === unit.id);
     const unchanged = old?.name === unit.name && old.weight_g === unit.weight_g && old.equipment?.found === unit.equipment?.found;
-    return unchanged ? { ...unit, packed: old.packed } : unit;
+    return old ? { ...unit, packed: unchanged && old.packed,
+      holder: old.returned_on ? unit.owner : old.holder, returned_on: old.returned_on } : unit;
   });
 }
 
@@ -162,7 +167,24 @@ function SetEditor({ group, canConfirm, limit, close, save }: { group: Equipment
         <label>Часть<input required maxLength={65} value={part.name} onChange={event => updatePart(part.id, { name: event.target.value })} /></label>
         <div className="form-row"><NumberField label="Количество" value={part.quantity} min={1} max={20} step={1} required change={quantity => updatePart(part.id, { quantity: quantity ?? 1 })} />
           <NumberField label="Масса одной части, г" value={part.weight_g} min={1} max={100000} step={1} change={weight_g => updatePart(part.id, { weight_g })} /></div>
-        <div className="equipment-actions"><label className="equipment-check"><input type="checkbox" checked={part.found} onChange={event => updatePart(part.id, { found: event.target.checked })} />Найдено</label>
+        {draft.category !== 'Лагерь' && <div className="form-row">
+          <label>Единица<input maxLength={30} value={part.unit ?? ''} onChange={e => updatePart(part.id, { unit: e.target.value })} /></label>
+          <label>Источники<input maxLength={500} value={part.sources ?? ''} onChange={e => updatePart(part.id, { sources: e.target.value })} /></label>
+          <label>Примечание<input maxLength={500} value={part.note ?? ''} onChange={e => updatePart(part.id, { note: e.target.value })} /></label>
+        </div>}
+        {draft.category === 'Аптечка' && <div className="form-row">
+          <label>Применение<textarea maxLength={500} value={part.usage ?? ''} onChange={e => updatePart(part.id, { usage: e.target.value })} /></label>
+          <label>Дозировка из карточки<textarea maxLength={500} value={part.instructions ?? ''} onChange={e => updatePart(part.id, { instructions: e.target.value })} /></label>
+          <label className="equipment-check"><input type="checkbox" checked={part.assembled ?? false} onChange={e => updatePart(part.id, { assembled: e.target.checked })} />Собрано</label>
+        </div>}
+        <div className="equipment-actions">{draft.category === 'Лагерь'
+          ? <label className="equipment-check"><input type="checkbox" checked={part.found} onChange={event => updatePart(part.id, { found: event.target.checked })} />Найдено</label>
+          : <label>Наличие <select value={part.availability ?? (part.found ? 'all' : '')} onChange={e => {
+            const availability = (e.target.value || null) as Part['availability'];
+            updatePart(part.id, { availability, found: availability === 'all' });
+          }}>
+            <option value="">Не указано</option><option value="all">Есть всё</option><option value="partial">Есть частично</option><option value="none">Нет</option>
+          </select></label>}
           <button type="button" className="text-button danger" onClick={() => change({ parts: draft.parts.filter(row => row.id !== part.id) })}>Удалить часть</button></div>
       </div>)}
     </div>
@@ -337,7 +359,7 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
       {!groups.length && <p>Добавьте комплект, чтобы проверить его состав и выбрать, как переносить части.</p>}
       <ul className="equipment-rows">{groups.map(group => <li key={group.id}>
         <div><strong>{group.name}</strong><span>{group.carry_mode === 'whole' ? 'Несём целиком' : 'Несём по частям'} · {group.parts.reduce((count, part) => count + part.quantity, 0)} частей · {group.category === 'Лагерь' ? `${group.seats ?? '?'} мест` : group.confirmed ? 'Состав подтверждён' : 'Нужно подтверждение'}</span>
-          <span>{group.parts.map(part => `${part.name}${part.quantity > 1 ? ` × ${part.quantity}` : ''}${!part.found ? ' (нужно найти)' : ''}`).join(', ') || 'Состав пока не указан'}</span></div>
+          <span>{group.parts.map(part => `${part.name}${part.quantity > 1 ? ` × ${part.quantity}` : ''}${part.availability === 'partial' ? ' (есть частично)' : !part.found ? ' (нужно найти)' : ''}`).join(', ') || 'Состав пока не указан'}</span></div>
         {(canEditCategory(group.category) || canConfirm) && <div className="equipment-actions"><button className="button secondary" onClick={() => setEditor({ kind: 'set', value: group })}>Состав</button>
           {canEditCategory(group.category) && <button className="button secondary" onClick={() => {
             if (window.confirm('Удалить комплект, его части и назначения переносчиков?')) edit(draft => {

@@ -69,6 +69,18 @@ def test_tent_parts_and_configurable_fuel_do_not_double_count():
     assert any(issue["code"] == "set_parts_missing" for issue in get_equipment_report(trip)["issues"])
 
 
+def test_kit_holder_survives_validation_and_partial_stock_is_reported():
+    kit = EquipmentSet(id="kit", name="Аптечка", category="Аптечка", carry_mode="whole",
+                       parts=[EquipmentPart(name="Пластыри", quantity=2, weight_g=73, availability="partial", assembled=False)])
+    gear = set_units(kit, [])
+    gear[0].holder = "Участник"
+    trip = new_trip(gear=gear, equipment_sets=[kit])
+    assert cargo(trip)[0]["weight_g"] == 146
+    assert set_units(kit, gear)[0].holder == "Участник"
+    codes = {issue["code"] for issue in get_equipment_report(trip)["issues"]}
+    assert {"kit_partial", "kit_not_assembled"} <= codes
+
+
 def test_versioned_proposals_are_distinct_and_apply_explicitly(tmp_path):
     with client_for(tmp_path) as client:
         register(client)

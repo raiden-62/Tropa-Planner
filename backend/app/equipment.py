@@ -71,6 +71,19 @@ class EquipmentPart(EquipmentModel):
     quantity: int = Field(default=1, ge=1, le=20)
     weight_g: int | None = Field(default=None, gt=0, le=100000)
     found: bool = False
+    unit: str = Field(default="", max_length=30)
+    availability: Literal["all", "partial", "none"] | None = None
+    sources: str = Field(default="", max_length=500)
+    note: str = Field(default="", max_length=500)
+    usage: str = Field(default="", max_length=500)
+    instructions: str = Field(default="", max_length=500)
+    assembled: bool | None = None
+
+    @model_validator(mode="after")
+    def normalize_availability(self):
+        if self.availability is not None:
+            self.found = self.availability == "all"
+        return self
 
 
 class EquipmentSet(EquipmentModel):
@@ -142,7 +155,8 @@ def _decimal(value: float | int) -> Decimal:
 
 
 def _same_equipment(left: Gear, right: Gear) -> bool:
-    return left.model_dump(exclude={"packed"}) == right.model_dump(exclude={"packed"})
+    fields = {"packed", "holder", "returned_on"}
+    return left.model_dump(exclude=fields) == right.model_dump(exclude=fields)
 
 
 def set_units(group: EquipmentSet, gear: list[Gear]) -> list[Gear]:
@@ -165,8 +179,11 @@ def set_units(group: EquipmentSet, gear: list[Gear]) -> list[Gear]:
     lookup = {item.id: item for item in gear}
     for row in units:
         previous = lookup.get(row.id)
-        if previous and _same_equipment(row, previous):
-            row.packed = previous.packed
+        if previous:
+            row.holder = row.owner if previous.returned_on else previous.holder
+            row.returned_on = previous.returned_on
+            if _same_equipment(row, previous):
+                row.packed = previous.packed
     return units
 
 
@@ -313,6 +330,11 @@ def get_equipment_report(trip: Trip):
             _add_issue(issues, "set_parts_missing", f"«{group.name}»: не найдены части — {', '.join(missing)}.")
         if group.category != "Лагерь" and not group.confirmed:
             _add_issue(issues, "kit_unconfirmed", f"Организатору нужно подтвердить состав набора «{group.name}».")
+        incomplete = [part.name for part in group.parts if part.availability == "partial"]
+        if incomplete:
+            _add_issue(issues, "kit_partial", f"«{group.name}»: в наличии не полностью — {', '.join(incomplete)}.")
+        if group.category == "Аптечка" and any(part.assembled is False for part in group.parts):
+            _add_issue(issues, "kit_not_assembled", f"«{group.name}»: аптечка собрана не полностью.")
         if group.category == "Лагерь" and not missing and group.parts and all(part.found for part in group.parts):
             if group.seats is None:
                 _add_issue(issues, "tent_seats_unknown", f"Укажите вместимость палатки «{group.name}».")
