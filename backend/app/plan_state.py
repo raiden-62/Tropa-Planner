@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import update
 
 from .audit import record_event
-from .db import TripRecord
+from .db import Outing, TripRecord
 from .domain import cargo, fingerprint
 from .food import shopping_rows
 from .models import Trip
@@ -78,6 +78,11 @@ def reset_changed_cargo(before: Trip, after: Trip) -> bool:
 def persist_trip(db, before: Trip, after: Trip, user, action: str, summary: str | None = None) -> Trip:
     """Write the document and its audit event in the caller's transaction."""
     assert_version(before, after.version)
+    outing = db.get(Outing, before.id)
+    if outing:
+        group = db.get(TripRecord, outing.trip_id, with_for_update={"read": True}, populate_existing=True)
+        if group.payload.get("status") == "archived":
+            raise HTTPException(409, "Поход в архиве. Сначала верните его в подготовку.")
     if action != "trip_status":
         require_active(before)
     if action not in PREPARATION_ACTIONS:

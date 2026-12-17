@@ -29,7 +29,7 @@ def invitation_status(invite):
 
 @router.get("/trips/{trip_id}/invitations")
 def list_invitations(trip_id: str, user: User = Depends(identity), db: Session = Depends(database)):
-    membership(db, trip_id, user.id, edit=True)
+    membership(db, trip_id, user.id, edit=True, group_only=True)
     invites = db.scalars(select(Invitation).where(Invitation.trip_id == trip_id).order_by(Invitation.created_at.desc())).all()
     linked = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == trip_id)))
     return {"invitations": [invitation_status(i) for i in invites], "linked_participant_ids": linked}
@@ -37,7 +37,7 @@ def list_invitations(trip_id: str, user: User = Depends(identity), db: Session =
 
 @router.post("/trips/{trip_id}/invitations", status_code=201)
 def create_invitation(trip_id: str, data: InvitationInput, user: User = Depends(identity), db: Session = Depends(database)):
-    membership(db, trip_id, user.id, edit=True)
+    membership(db, trip_id, user.id, edit=True, group_only=True)
     trip = Trip.model_validate(db.get(TripRecord, trip_id).payload)
     require_active(trip)
     if data.participant_id:
@@ -56,7 +56,7 @@ def create_invitation(trip_id: str, data: InvitationInput, user: User = Depends(
 
 @router.delete("/trips/{trip_id}/invitations/{invitation_id}", status_code=204)
 def revoke_invitation(trip_id: str, invitation_id: str, user: User = Depends(identity), db: Session = Depends(database)):
-    membership(db, trip_id, user.id, edit=True)
+    membership(db, trip_id, user.id, edit=True, group_only=True)
     require_active(Trip.model_validate(db.get(TripRecord, trip_id).payload))
     invite = db.get(Invitation, invitation_id)
     if invite is None or invite.trip_id != trip_id:

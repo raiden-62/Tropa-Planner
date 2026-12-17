@@ -14,6 +14,7 @@ from .equipment import EquipmentRules
 from .food import shopping_rows
 from .food_models import PurchaseSettings
 from .models import FoodPacking, Model, Trip
+from .outings import store_outing
 
 ACCOUNTS = {
     "organizer": ("Алексей", "Организатор", "p0", []),
@@ -62,7 +63,9 @@ def seed_demo(db: Session):
             db.add(User(id=user_id, name=name, email=f"{key}@tropa.example.test",
                         password_hash=hasher.hash(secrets.token_urlsafe(32))))
     db.flush()
-    for trip in demo_trips():
+    hiking, weekend = demo_trips()
+    new_group = db.get(TripRecord, hiking.id) is None
+    for trip in (hiking, weekend):
         if db.get(TripRecord, trip.id) is not None:
             continue
         trip.version = 1
@@ -75,6 +78,9 @@ def seed_demo(db: Session):
             if duties:
                 db.flush()
                 db.add(MemberAccess(trip_id=trip.id, user_id=user_id, duties=duties, grants=[]))
+    training = weekend.model_copy(update={"id": "demo-login-khibiny-training", "title": "Хибины · тренировочный выезд"})
+    if new_group:
+        store_outing(db, hiking.id, training)
 
 
 @router.get("")

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .domain import distribute, food_catalog, generate
 from .models import GenerateRequest, Trip
-from .db import LATEST_SCHEMA, Membership, MigrationBackup, SchemaMigration, TripRecord, User, migrate
+from .db import LATEST_SCHEMA, Membership, MigrationBackup, Outing, SchemaMigration, TripRecord, User, migrate
 from .auth import database, identity, router as auth_router
 from .access import check_linked_participants, envelope, membership, permissions_for, plan_projection, require_permission
 from .invitations import router as invitations_router
@@ -26,6 +26,7 @@ from .workflow import router as workflow_router
 from .http_errors import configure_http
 from .seed import load_seed
 from .demo import router as demo_router, seed_demo
+from .outings import router as outing_router
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
@@ -90,6 +91,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app.include_router(equipment_router)
     app.include_router(proposal_router)
     app.include_router(workflow_router)
+    app.include_router(outing_router)
     configure_http(app)
 
     @app.get("/api/health/live", include_in_schema=False)
@@ -153,6 +155,13 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             raise HTTPException(422, "ID похода в запросе не совпадает с адресом")
         before = Trip.model_validate(db.get(TripRecord, trip_id).payload)
         require_active(before)
+        if db.get(Outing, trip_id) and before.participants != trip.participants:
+            # Redacted responses omit fields from other participants.
+            from .access import preserve_redacted_profiles
+
+            preserve_redacted_profiles(db, member, before, trip)
+            if before.participants != trip.participants:
+                raise HTTPException(422, "Состав выезда меняется через настройки выезда.")
         if not permissions_for(db, member) and before.equipment_offers == trip.equipment_offers:
             raise HTTPException(403, "Ваша роль не позволяет изменить этот раздел плана.")
         assert_version(before, trip.version)

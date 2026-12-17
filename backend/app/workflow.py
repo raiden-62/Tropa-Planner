@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .access import delete_access_data, envelope, membership, permissions_for, require_permission
 from .audit import AuditEvent
 from .auth import database, identity, utc
-from .db import Base, Invitation, Membership, MigrationBackup, TripRecord, User
+from .db import Base, Invitation, Membership, MigrationBackup, Outing, TripRecord, User
 from .domain import cargo
 from .models import FoodPacking, Model, Trip, new_id
 from .plan_state import assert_version, persist_trip, require_active
@@ -79,10 +79,13 @@ def remove_trip(trip_id: str, version: int, user: User = Depends(identity), db: 
     # Lock via CAS first so a racing save or join cannot be partially discarded.
     persist_trip(db, before, before.model_copy(deep=True), user, "trip_status", "Поход удалён")
     db.flush()
+    if db.scalar(select(Outing.id).where(Outing.trip_id == trip_id).limit(1)) is not None:
+        raise HTTPException(409, "Сначала удалите выезды этого похода.")
     delete_access_data(db, trip_id)
     for model in (Invitation, AuditEvent, ChangeSuggestion, PlanOption, Membership):
         db.execute(delete(model).where(model.trip_id == trip_id))
     db.execute(delete(MigrationBackup).where(MigrationBackup.id.startswith(trip_id + ":", autoescape=True)))
+    db.execute(delete(Outing).where(Outing.id == trip_id))
     result = db.execute(delete(TripRecord).where(TripRecord.id == trip_id, TripRecord.version == version + 1))
     if result.rowcount != 1:
         raise HTTPException(409, CONFLICT)

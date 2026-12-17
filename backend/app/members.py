@@ -92,7 +92,7 @@ def check_other_organizer(db: Session, member: Membership):
 
 @router.get("/members")
 def list_members(trip_id: str, user: User = Depends(identity), db: Session = Depends(database)):
-    actor = membership(db, trip_id, user.id)
+    actor = membership(db, trip_id, user.id, group_only=True)
     organizers_view = actor.role == "organizer"
     member_rows = db.scalars(select(Membership).where(Membership.trip_id == trip_id)).all()
     rules = {row.user_id: row for row in db.scalars(select(MemberAccess).where(MemberAccess.trip_id == trip_id))}
@@ -109,7 +109,7 @@ def list_members(trip_id: str, user: User = Depends(identity), db: Session = Dep
 
 @router.put("/members/{participant_id}")
 def update_member(trip_id: str, participant_id: str, data: MemberSettings, user: User = Depends(identity), db: Session = Depends(database)):
-    actor = membership(db, trip_id, user.id, edit=True)
+    actor = membership(db, trip_id, user.id, edit=True, group_only=True)
     before = get_trip(db, trip_id)
     require_active(before)
     assert_version(before, data.version)
@@ -135,7 +135,7 @@ def update_member(trip_id: str, participant_id: str, data: MemberSettings, user:
 
 @router.put("/member-access")
 def update_shared_access(trip_id: str, data: SharedSettings, user: User = Depends(identity), db: Session = Depends(database)):
-    actor = membership(db, trip_id, user.id, edit=True)
+    actor = membership(db, trip_id, user.id, edit=True, group_only=True)
     before = get_trip(db, trip_id)
     require_active(before)
     assert_version(before, data.version)
@@ -187,7 +187,7 @@ def prune_participant(trip: Trip, participant_id: str, unassign: bool):
 
 @router.post("/members/{participant_id}/remove")
 def remove_member(trip_id: str, participant_id: str, data: RemoveMember, user: User = Depends(identity), db: Session = Depends(database)):
-    actor = membership(db, trip_id, user.id)
+    actor = membership(db, trip_id, user.id, group_only=True)
     if participant_id != actor.participant_id and actor.role != "organizer":
         raise HTTPException(403, "Исключать других участников может организатор")
     before = get_trip(db, trip_id)
@@ -222,7 +222,7 @@ def remove_member(trip_id: str, participant_id: str, data: RemoveMember, user: U
 
 @router.put("/members/{participant_id}/questionnaire")
 def update_questionnaire(trip_id: str, participant_id: str, data: QuestionnaireUpdate, user: User = Depends(identity), db: Session = Depends(database)):
-    actor = membership(db, trip_id, user.id)
+    actor = membership(db, trip_id, user.id, group_only=True)
     self_edit = actor.participant_id == participant_id
     if not self_edit and actor.role != "organizer":
         raise HTTPException(403, "Можно редактировать только свою анкету")

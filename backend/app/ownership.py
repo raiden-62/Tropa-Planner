@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import Session
 
-from .db import Membership, TripRecord, User, migrate
+from .db import Membership, Outing, TripRecord, User, migrate
 from .models import Trip
 
 
@@ -14,6 +14,8 @@ def assign_owner(db: Session, trip_id: str, user: User, participant_id: str | No
     record = db.get(TripRecord, trip_id)
     if record is None:
         raise ValueError("Поход не найден")
+    if db.get(Outing, trip_id):
+        raise ValueError("Назначьте владельца основного похода")
     if db.scalar(select(Membership).where(Membership.trip_id == trip_id)):
         raise ValueError("У похода уже есть владелец; доступ не изменён")
     trip = Trip.model_validate(record.payload)
@@ -44,7 +46,10 @@ def main():
             user = db.scalar(select(User).where(User.email == args.email.strip().lower()))
             if user is None:
                 parser.error("Сначала зарегистрируйте аккаунт в приложении")
-            ids = [args.trip] if args.trip else list(db.scalars(select(TripRecord.id).where(~select(Membership.trip_id).where(Membership.trip_id == TripRecord.id).exists())))
+            ids = [args.trip] if args.trip else list(db.scalars(select(TripRecord.id).where(
+                ~select(Membership.trip_id).where(Membership.trip_id == TripRecord.id).exists(),
+                ~select(Outing.id).where(Outing.id == TripRecord.id).exists(),
+            )))
             for trip_id in ids:
                 assign_owner(db, trip_id, user, args.participant)
             db.commit()

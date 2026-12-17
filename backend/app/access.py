@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import JSON, Column, ForeignKey, ForeignKeyConstraint, String, delete, select
 from sqlalchemy.orm import Session
 
-from .db import Base, Membership, TripRecord
+from .db import Base, Membership, Outing, TripRecord
 from .domain import present
 from .equipment import get_equipment_report
 from .food import meal_issues
@@ -92,10 +92,13 @@ def delete_access_data(db: Session, trip_id: str):
     db.execute(delete(TripAccess).where(TripAccess.trip_id == trip_id))
 
 
-def membership(db: Session, trip_id: str, user_id: str, edit: bool = False):
-    member = db.get(Membership, (trip_id, user_id))
+def membership(db: Session, trip_id: str, user_id: str, edit: bool = False, *, group_only: bool = False):
+    outing = db.get(Outing, trip_id)
+    member = db.get(Membership, (outing.trip_id if outing else trip_id, user_id))
     if member is None or db.get(TripRecord, trip_id) is None:
         raise HTTPException(404, "Поход не найден")
+    if outing and group_only:
+        raise HTTPException(409, "Управление группой доступно в основном походе.")
     if edit and member.role != "organizer":
         raise HTTPException(403, "Изменять план может только организатор")
     return member
@@ -114,12 +117,15 @@ def plan_projection(trip: Trip):
 def envelope(trip: Trip, member: Membership, db: Session, projection=None):
     base, issues = plan_projection(trip) if projection is None else projection
     result = base.copy()
+    from .outings import outing_context
+
+    result["outings"] = outing_context(db, member.trip_id)
     result["access"] = {"role": member.role, "participant_id": member.participant_id, "can_edit": member.role == "organizer"}
     sections = permissions_for(db, member)
     if sections:
         result["access"]["permissions"] = sorted(sections)
     if member.role == "organizer":
-        result["access"]["linked_participant_ids"] = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == trip.id)))
+        result["access"]["linked_participant_ids"] = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == member.trip_id)))
         result["access"]["questionnaires_pending"] = [p.id for p in trip.participants if not getattr(p, "questionnaire_complete", False)]
     if not can_view_other_questionnaires(db, member):
         # A saved-version projection may be shared between requests. Redact fresh containers.

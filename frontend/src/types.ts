@@ -30,7 +30,8 @@ export type Trip = {
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;
 } & TripFoodFields;
 export type Cargo = { id: string; name: string; category: string; weight_g: number | null; packed: boolean; kind: 'food' | 'gear'; product?: string; scope?: 'meal' | 'shared' | 'reserve'; content_g?: number; packaging_g?: number; uses?: { day: number; kind: string; meal: string; grams: number }[]; packer_id?: string | null; portioned?: boolean; handed_over?: boolean };
-export type Envelope = { access: { role: 'organizer' | 'member'; participant_id: string; can_edit: boolean; linked_participant_ids?: string[]; permissions?: Permission[]; questionnaires_pending?: string[] }; trip: Trip; cargo: Cargo[]; shopping: { name: string; grams: number }[]; procurement?: ShoppingRow[]; readiness?: Readiness; equipment?: EquipmentReport; summary: {
+export type OutingContext = { trip_id: string; archived: boolean; entries: { id: string; title: string; start_date: string; status: TripStatus }[] };
+export type Envelope = { access: { role: 'organizer' | 'member'; participant_id: string; can_edit: boolean; linked_participant_ids?: string[]; permissions?: Permission[]; questionnaires_pending?: string[] }; trip: Trip; outings?: OutingContext; cargo: Cargo[]; shopping: { name: string; grams: number }[]; procurement?: ShoppingRow[]; readiness?: Readiness; equipment?: EquipmentReport; summary: {
   days: number; food_g: number; gear_g: number; total_g: number; packed: number; item_count: number;
   kcal_per_person_day: number | null; distribution_valid: boolean; loads: Record<string, number>; targets: Record<string, number>; warnings: string[]; unknown_weight_ids?: string[];
 } };

@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from backend.app.auth import COOKIE, token_hash
-from backend.app.db import AuthSession, Invitation, Membership, SchemaMigration, TripRecord, User
+from backend.app.db import LATEST_SCHEMA, AuthSession, Invitation, Membership, SchemaMigration, TripRecord, User
 from backend.app.main import create_app
 from backend.tests.helpers import PASSWORD, register
 from backend.tests.test_planner import small_trip
@@ -228,7 +228,7 @@ def test_old_trips_not_claimed_by_registration_and_migration_is_idempotent(tmp_p
         assert response.status_code == 200
         assert len(client.get("/api/trips").json()) == 1
         with Session(client.app.state.engine) as db:
-            assert db.scalars(select(SchemaMigration.version).order_by(SchemaMigration.version)).all() == [1, 2]
+            assert db.scalars(select(SchemaMigration.version).order_by(SchemaMigration.version)).all() == list(range(1, LATEST_SCHEMA + 1))
 
 
 def test_auth_attempts_are_limited(app):

@@ -17,6 +17,13 @@ class TripRecord(Base):
     updated_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class Outing(Base):
+    """The root plan is also the main outing and keeps its original ID."""
+    __tablename__ = "outings"
+    id = Column(String(80), ForeignKey("trips.id"), primary_key=True)
+    trip_id = Column(String(80), ForeignKey("trips.id"), nullable=False, index=True)
+
+
 class MigrationBackup(Base):
     __tablename__ = "trip_migration_backups"
     id = Column(String(200), primary_key=True)
@@ -71,7 +78,7 @@ class AuthAttempt(Base):
     started_at = Column(DateTime(timezone=True), nullable=False)
 
 
-LATEST_SCHEMA = 2
+LATEST_SCHEMA = 3
 
 
 def migrate(engine):
@@ -84,6 +91,7 @@ def migrate(engine):
     steps = (
         (1, (TripRecord, MigrationBackup, User, AuthSession, Membership, Invitation, AuthAttempt)),
         (2, (MemberAccess, TripAccess, AuditEvent, PlanOption, ChangeSuggestion)),
+        (3, (Outing,)),
     )
     with engine.begin() as connection:
         SchemaMigration.__table__.create(connection, checkfirst=True)
