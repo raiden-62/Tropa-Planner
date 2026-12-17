@@ -22,7 +22,7 @@ type Props = {
 };
 
 const EMPTY_CATALOG: FoodCatalogData = { products: [], recipes: [] };
-type FoodView = 'menu' | 'shopping' | 'packing' | 'catalog';
+type FoodView = 'menu' | 'shopping' | 'packing' | 'catalog' | 'norms';
 type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; day?: number }
   | { kind: 'product'; product?: Product }
   | { kind: 'purchase'; row?: ShoppingRow }
@@ -68,7 +68,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
   return <section className="food-planning">
     <div className="toolbar">
       <div className="segmented" aria-label="Разделы питания">
-        {([['menu', 'Меню'], ['shopping', 'Закупка'], ['packing', 'Раскладка'], ['catalog', 'Каталог']] as const).map(([id, label]) =>
+        {([['menu', 'Меню'], ['shopping', 'Закупка'], ['packing', 'Раскладка'], ['norms', 'Нормы'], ['catalog', 'Каталог']] as const).map(([id, label]) =>
           <button key={id} className={view === id ? 'selected' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
       </div>
       {generate && <button className="button primary" onClick={generate}>Сравнить варианты</button>}
@@ -159,6 +159,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       {days >= 4 && <FoodMatrix trip={trip} packing onSelect={setDay} />}
       <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay} splitPackage={splitPackage} />
     </>}
+    {view === 'norms' && <RecipeNorms recipes={recipes} edit={canEdit ? recipe => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind }) : undefined} />}
     {view === 'catalog' && <div className="food-grid">
       <section className="panel workflow-panel">
         <div className="section-heading"><h2>Продукты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'product' })}>Добавить продукт</button>}</div>
@@ -211,6 +212,26 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     {canEdit && dialog?.kind === 'targets' && <TargetsEditor targets={trip.nutrition_targets} close={close} submit={targets => {
       edit(draft => { draft.nutrition_targets = targets; }, false); close();
     }} />}
+  </section>;
+}
+
+function RecipeNorms({ recipes, edit }: { recipes: Meal[]; edit?: (meal: Meal) => void }) {
+  const groups = mealKinds.map(kind => {
+    const variants = recipes.filter(recipe => recipe.kind === kind).map(recipe => ({
+      recipe, grams: recipe.ingredients.reduce((sum, item) => sum + item.grams, 0),
+    }));
+    return { kind, variants, average: variants.length ? variants.reduce((sum, row) => sum + row.grams, 0) / variants.length : null };
+  });
+  return <section className="panel workflow-panel">
+    <h2>Суточная норма по вариантам</h2>
+    <div className="table-scroll"><table><thead><tr><th>Приём пищи</th><th>Варианты, г на человека</th><th>Средняя норма</th></tr></thead>
+      <tbody>{groups.map(group => <tr key={group.kind}><th>{group.kind}</th><td>
+        {group.variants.map(({ recipe, grams }) => <div key={recipe.id}>{edit
+          ? <button className="text-button" onClick={() => edit(recipe)}>{recipe.title}</button> : recipe.title} · {weight(grams)}</div>)}
+      </td><td>{group.average === null ? 'Норма не указана' : weight(group.average)}</td></tr>)}</tbody>
+      <tfoot><tr><th colSpan={2}>Сумма средних</th><td>{weight(groups.reduce((sum, group) => sum + (group.average ?? 0), 0))}
+        {groups.some(group => group.average === null) && ' · Итог неполный'}</td></tr></tfoot>
+    </table></div>
   </section>;
 }
 

@@ -34,9 +34,10 @@ export function TripReadiness({ data, onChange, disabled, onDelete }: Props & { 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [title, setTitle] = useState('');
   const trip = data.trip;
-  const status = trip.status ?? 'preparation';
+  const inheritedArchive = data.outings?.archived && trip.id !== data.outings.trip_id;
+  const status = inheritedArchive ? 'archived' : trip.status ?? 'preparation';
   const check = data.readiness;
-  const canManage = data.access.role === 'organizer';
+  const canManage = data.access.role === 'organizer' && !inheritedArchive;
   const setStatus = (next: TripStatus) => { void act(async () => {
     onChange(await request<Envelope>(`/trips/${trip.id}/status`, 'POST', { version: trip.version, status: next }));
   }); };

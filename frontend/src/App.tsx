@@ -8,6 +8,7 @@ import { PersonalKit } from './PersonalKit';
 import { TripTemplate } from './TripTemplate';
 import { TripCalendar } from './TripCalendar';
 import { Tickets } from './Tickets';
+import { PreparationSummary } from './PreparationSummary';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Backpack, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleCheck, ClipboardList, Compass, CookingPot, Footprints, History, LayoutDashboard, Leaf, LockKeyhole, MapPin, Menu, Mountain, Pencil, Plus, RefreshCw, Scale, Search, Settings2, Sparkles, Tent, UnlockKeyhole, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -35,10 +36,11 @@ const navigation: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'calendar', label: 'Календарь', icon: CalendarDays },
   { id: 'expenses', label: 'Расходы', icon: ClipboardList },
   { id: 'medical', label: 'Меданкета', icon: ClipboardList },
-  { id: 'tasks', label: 'Мои задачи', icon: ClipboardList }, { id: 'history', label: 'Изменения', icon: History },
+  { id: 'tasks', label: 'Моя подготовка', icon: ClipboardList }, { id: 'history', label: 'Изменения', icon: History },
   { id: 'food', label: 'Питание', icon: CookingPot }, { id: 'gear', label: 'Снаряжение', icon: Tent }, { id: 'balance', label: 'Распределение', icon: Scale },
 ];
 const palette = ['sage', 'peach', 'lilac', 'blue', 'sand', 'rose'];
+const generatedGear = (gear: Gear) => !!(gear.equipment?.set_id || gear.equipment?.offer_id || gear.equipment?.source === 'Расчёт топлива');
 function Avatar({ person, index = 0, small = false }: { person: Participant; index?: number; small?: boolean }) {
   return <span className={`avatar ${palette[index % palette.length]} ${small ? 'small' : ''}`} title={person.name}>{person.name.split(' ').map(s => s[0]).slice(0, 2).join('')}</span>;
 }
@@ -87,7 +89,10 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       setTrips(list);
       if (list.length) {
         const result = await request<Envelope>(`/trips/${list[0].id}`);
-        if (active) setData(result);
+        if (active) {
+          setData(result);
+          if (result.access.role === 'member') setView('tasks');
+        }
       }
     }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
@@ -237,7 +242,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       <div className="workspace-label">ВАШЕ ПРОСТРАНСТВО</div>
       <div className="trip-select"><Compass size={18} /><select aria-label="Выбрать поход" value={groupId || ''} onChange={e => switchTrip(e.target.value)} disabled={busy}>{trips.map(t => <option value={t.id} key={t.id}>{t.title}{t.status === 'archived' ? ' · архив' : ''}</option>)}</select><ChevronDown size={14} /></div>
       {data?.outings && data.outings.entries.length > 1 && <div className="trip-select">
-        <select aria-label="Выбрать выезд" value={trip?.id} onChange={e => switchTrip(e.target.value)} disabled={busy}>
+        <select aria-label="Выбрать выезд" value={trip?.id} onChange={e => switchTrip(e.target.value, view)} disabled={busy}>
           {data.outings.entries.map(entry => <option key={entry.id} value={entry.id}>{entry.id === groupId ? 'Основной маршрут' : entry.title}{entry.status === 'archived' ? ' · архив' : ''}</option>)}
         </select>
       </div>}
@@ -258,6 +263,10 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
           <div className="access-notice" role="status">{!active ? 'Архивный поход доступен для просмотра.' : canEdit ? 'Вы организатор похода.' : 'Доступ к разделам и задачам зависит от вашей роли в походе.'}</div><fieldset className="workspace" disabled={busy}>
             {view === 'overview' && <>
               {data && <TripReadiness key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} onDelete={afterDeparture} />}
+              {data?.access.role === 'organizer' && !isOuting && <PreparationSummary data={data} open={(target, gearFilter) => {
+                if (gearFilter) { setFilter(gearFilter); setSearch(''); }
+                navigate(target);
+              }} />}
               <section className="panel workflow-panel"><h2>Условия похода</h2>
                 <p>{trip.overnights ?? days - 1} ночёвок · {
                   { spring: 'Весна', summer: 'Лето', autumn: 'Осень', winter: 'Зима', unspecified: 'Сезон не указан' }[trip.season ?? 'unspecified']
@@ -302,6 +311,10 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 }));
               } : undefined} />}
             {view === 'tasks' && data && <div key={trip.id}>
+              {!isOuting && <div className="workflow-actions">
+                <button className="button secondary" onClick={() => navigate('participants')}>Профиль и пищевая анкета</button>
+                <button className="button secondary" onClick={() => navigate('medical')}>Медицинская анкета</button>
+              </div>}
               <Todos data={data} disabled={dirty || busy} onChange={applySaved} />
               <PersonalKit tripId={trip.id} />
               <PersonalTasks data={data} disabled={dirty || busy || !!data.outings?.archived} onChange={applySaved} />
@@ -311,7 +324,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               <EquipmentPlanning key={trip.id} trip={trip} report={dirty ? undefined : data?.equipment} edit={edit}
                 participantId={data?.access.participant_id} canOffer={active} canManageGear={may('equipment')}
                 canManageRepair={may('repair')} canManageFirstAid={may('first_aid')} canConfirm={!!canEdit} />
-              <div className="toolbar"><div className="search-field"><Search size={16} /><input aria-label="Поиск снаряжения" placeholder="Найти в снаряжении…" value={search} onChange={e => setSearch(e.target.value)} /></div><div className="toolbar-actions"><EditButton allowed={!!canEdit} className="button secondary" onClick={() => openProposal('generate')}><Sparkles size={16} />Подобрать комплект</EditButton><EditButton allowed={may('equipment') || may('repair') || may('first_aid')} className="button primary" onClick={() => { setGear(null); setModal('gear'); }}><Plus size={16} />Добавить вещь</EditButton></div></div><div className="category-tabs">{['Все', 'Резерв', 'Без веса', 'Без несущего', 'У держателя', ...categories].map(c => <button key={c} className={filter === c ? 'active' : ''} onClick={() => setFilter(c)}>{c}{c === 'Все' && <span>{trip.gear.length}</span>}</button>)}</div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th className="checkbox-col"><span className="sr-only">Упаковано</span><CheckCheck size={16} /></th><th>Снаряжение</th><th>Категория</th><th>Владелец</th><th>Держатель</th><th className="align-right">Вес</th><th><span className="sr-only">Действия</span></th></tr></thead><tbody>{visibleGear.map(g => <tr key={g.id} className={g.packed ? 'packed-table-row' : ''}><td><input disabled={g.in_reserve || !canBalance && !canGear(g.category)} aria-label={`Упаковано: ${g.name}`} type="checkbox" checked={g.packed} onChange={() => togglePacked(items.find(i => i.id === `gear_${g.id}`)!)} /></td><td className="name-cell">{g.name}{g.in_reserve && <small> · Резерв</small>}</td><td><span className="category-tag">{g.category}</span></td><td className="muted">{g.owner || '—'}</td><td>{g.holder || '—'}{g.returned_on && <small> · Возврат {g.returned_on}</small>}</td><td className="weight-cell">{weight(g.weight_g)}</td><td><EditButton allowed={canGear(g.category) && !g.equipment?.set_id && !g.equipment?.offer_id && g.equipment?.source !== 'Расчёт топлива'} className="icon-button" aria-label={`Изменить ${g.name}`} onClick={() => { setGear(g); setModal('gear'); }}><Pencil size={15} /></EditButton></td></tr>)}</tbody></table></div>{!visibleGear.length && <Empty icon={Tent} title="Здесь пока ничего" text={search ? 'Попробуйте другое название или категорию.' : 'Добавьте вещь или подберите комплект автоматически.'} />}<div className="table-total"><span>{trip.gear.length} единиц снаряжения</span><strong>Всего {kg(total - foodG, 2)} кг</strong></div></section></>}
+              <div className="toolbar"><div className="search-field"><Search size={16} /><input aria-label="Поиск снаряжения" placeholder="Найти в снаряжении…" value={search} onChange={e => setSearch(e.target.value)} /></div><div className="toolbar-actions"><EditButton allowed={!!canEdit} className="button secondary" onClick={() => openProposal('generate')}><Sparkles size={16} />Подобрать комплект</EditButton><EditButton allowed={may('equipment') || may('repair') || may('first_aid')} className="button primary" onClick={() => { setGear(null); setModal('gear'); }}><Plus size={16} />Добавить вещь</EditButton></div></div><div className="category-tabs">{['Все', 'Резерв', 'Без веса', 'Без несущего', 'У держателя', ...categories].map(c => <button key={c} className={filter === c ? 'active' : ''} onClick={() => setFilter(c)}>{c}{c === 'Все' && <span>{trip.gear.length}</span>}</button>)}</div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th className="checkbox-col"><span className="sr-only">Упаковано</span><CheckCheck size={16} /></th><th>Снаряжение</th><th>Категория</th><th>Владелец</th><th>Держатель</th><th className="align-right">Вес</th><th><span className="sr-only">Действия</span></th></tr></thead><tbody>{visibleGear.map(g => <tr key={g.id} className={g.packed ? 'packed-table-row' : ''}><td><input disabled={g.in_reserve || !canBalance && !canGear(g.category)} aria-label={`Упаковано: ${g.name}`} type="checkbox" checked={g.packed} onChange={() => togglePacked(items.find(i => i.id === `gear_${g.id}`)!)} /></td><td className="name-cell">{g.name}{g.in_reserve && <small> · Резерв</small>}</td><td><span className="category-tag">{g.category}</span></td><td className="muted">{g.owner || '—'}</td><td>{g.holder || '—'}{g.returned_on && <small> · Возврат {g.returned_on}</small>}</td><td className="weight-cell">{weight(g.weight_g)}</td><td><EditButton allowed={canGear(g.category)} className="icon-button" aria-label={`Изменить ${g.name}`} onClick={() => { setGear(g); setModal('gear'); }}><Pencil size={15} /></EditButton></td></tr>)}</tbody></table></div>{!visibleGear.length && <Empty icon={Tent} title="Здесь пока ничего" text={search ? 'Попробуйте другое название или категорию.' : 'Добавьте вещь или подберите комплект автоматически.'} />}<div className="table-total"><span>{trip.gear.length} единиц снаряжения</span><strong>Всего {kg(total - foodG, 2)} кг</strong></div></section></>}
             {view === 'balance' && <><div className="balance-toolbar"><div><span className={`state-pill ${distributionValid ? 'good' : 'waiting'}`}>{distributionValid ? <CircleCheck size={14} /> : <RefreshCw size={14} />}{distributionValid ? 'Распределение актуально' : 'Требуется пересчёт'}</span><p>{distributionValid ? 'Можно перенести вещи вручную и закрепить удачные назначения.' : 'Рассчитайте нагрузку после изменения участников, меню или снаряжения.'}</p></div><EditButton allowed={canBalance} className="button primary" onClick={() => openProposal('distribute')}><RefreshCw size={16} />Распределить вес</EditButton></div><div className="balance-settings"><span><Scale size={18} />Распределяем только общий груз</span><span className="muted">Коэффициенты категорий влияют только на переноску · порции одинаковые</span></div>
               <LoadBreakdown trip={trip} cargo={items} />
               <div className="section-heading"><div><h2>Кто что несёт</h2><p>Закреплённые назначения сохраняются при пересчёте.</p></div><span className="count-badge">{items.length} единиц · {kg(total)} кг</span></div><div className="toolbar"><div className="category-tabs compact">{['Все', 'Снаряжение', 'Продукты'].map(c => <button key={c} className={cargoFilter === c ? 'active' : ''} onClick={() => setCargoFilter(c)}>{c}</button>)}</div><select aria-label="Фильтр по участнику" value={selectedPerson} onChange={e => setSelectedPerson(e.target.value)}><option value="all">Все участники</option><option value="none">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Что берём</th><th className="align-right">Вес</th><th>Кто несёт</th><th className="align-center">Закрепить</th><th className="align-center">В рюкзаке</th></tr></thead><tbody>{items.filter(i => (cargoFilter === 'Все' || (cargoFilter === 'Продукты' ? i.kind === 'food' : i.kind === 'gear')) && (selectedPerson === 'all' || (selectedPerson === 'none' ? !trip.assignments[i.id] : trip.assignments[i.id] === selectedPerson))).map(i => <tr key={i.id}><td className="name-cell"><span className={`cargo-symbol ${i.kind === 'food' ? 'sand' : 'sage'}`}>{i.kind === 'food' ? <CookingPot size={14} /> : <Tent size={14} />}</span>{i.name}</td><td className="weight-cell">{weight(i.weight_g)}</td><td><select disabled={!canBalance} className="assignee-select" aria-label={`Кто несёт: ${i.name}`} value={trip.assignments[i.id] || ''} onChange={e => assign(i.id, e.target.value)}><option value="">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></td><td className="align-center"><EditButton allowed={canBalance} className={`icon-button lock-button ${trip.locked_ids.includes(i.id) ? 'locked' : ''}`} aria-label={`${trip.locked_ids.includes(i.id) ? 'Открепить' : 'Закрепить'}: ${i.name}`} disabled={!trip.assignments[i.id]} aria-pressed={trip.locked_ids.includes(i.id)} onClick={() => edit(t => { t.locked_ids = t.locked_ids.includes(i.id) ? t.locked_ids.filter(x => x !== i.id) : [...t.locked_ids, i.id]; })}>{trip.locked_ids.includes(i.id) ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}</EditButton></td><td className="align-center"><input disabled={!canBalance} type="checkbox" aria-label={`В рюкзаке: ${i.name}`} checked={i.packed} onChange={() => togglePacked(i)} /></td></tr>)}</tbody></table></div>{!items.length && <Empty icon={Backpack} title="Пока нечего распределять" text="Сначала составьте меню или добавьте снаряжение." />}</section></>}
@@ -322,7 +335,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       </div>
     </main>
     {canEdit && trip && modal === 'invite' && <Invitations trip={trip} close={close} />}
-    {inviteToken && loaded && !expired && <JoinInvitation token={inviteToken} close={clearInvitation} beforeAccept={() => !dirty || window.confirm('Открыть поход из приглашения без сохранения текущих правок? Сначала можно скачать их через экспорт.')} joined={result => { setData(result); updateList(result.trip); setDirty(false); setModal(null); setView('overview'); clearInvitation(); }} />}
+    {inviteToken && loaded && !expired && <JoinInvitation token={inviteToken} close={clearInvitation} beforeAccept={() => !dirty || window.confirm('Открыть поход из приглашения без сохранения текущих правок? Сначала можно скачать их через экспорт.')} joined={result => { setData(result); updateList(result.trip); setDirty(false); setModal(null); setView(result.access.role === 'member' ? 'tasks' : 'overview'); clearInvitation(); }} />}
     {expired && <Reauthenticate session={session} restored={result => { setCSRF(result.csrf_token); setExpired(false); setError('Сессия восстановлена. Повторите действие.'); }} />}
     {toast && <div className="toast" role="status"><CircleCheck size={18} />{toast}<button className="icon-button" aria-label="Закрыть уведомление" onClick={() => setToast('')}><X size={15} /></button></div>}
     {(modal === 'new' || (modal === 'settings' && canEdit)) && <TripEditor trip={modal === 'settings' ? trip || null : null} close={close} busy={busy} error={error} submit={draft => { if (modal === 'new') void run(async () => { draft.participants[0].name = session.user.name; const result = await request<Envelope>('/trips', 'POST', draft); setData(result); setDirty(false); updateList(result.trip); setModal(null); setView('overview'); setToast('Поход создан. Начните с участников.'); }); else { edit(t => { Object.assign(t, draft); }); setModal(null); } }} />}
@@ -332,7 +345,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       });
       setModal(null);
     }} />}
-    {active && modal === 'gear' && <GearEditor allowedCategories={categories.filter(canGear)} gear={gear} close={close} submit={g => { edit(t => { t.gear = gear ? t.gear.map(x => x.id === g.id ? { ...g, packed: gear.weight_g === g.weight_g ? g.packed : false } : x) : [...t.gear, g]; }); setModal(null); }} remove={() => gear && removeCargo(`gear_${gear.id}`, t => { t.gear = t.gear.filter(x => x.id !== gear.id); })} />}
+    {active && modal === 'gear' && <GearEditor allowedCategories={categories.filter(canGear)} gear={gear} trackingOnly={!!gear && generatedGear(gear)} close={close} submit={g => { edit(t => { t.gear = gear ? t.gear.map(x => x.id === g.id ? { ...g, packed: gear.weight_g === g.weight_g ? g.packed : false } : x) : [...t.gear, g]; }); setModal(null); }} remove={() => gear && removeCargo(`gear_${gear.id}`, t => { t.gear = t.gear.filter(x => x.id !== gear.id); })} />}
     {trip && (modal === 'generate' || modal === 'distribute') && <PlanOptions trip={trip} kind={modal === 'generate' ? 'generation' : 'distribution'} close={close} applied={result => {
       applySaved(result);
       setModal(null);

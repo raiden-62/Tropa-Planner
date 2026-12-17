@@ -22,6 +22,8 @@ export function Todos({ data, disabled, onChange }: { data: Envelope; disabled: 
   const locked = disabled || busy || trip.status === 'archived' || !!data.outings?.archived;
   const organizer = data.access.role === 'organizer';
   const stale = list?.version !== trip.version;
+  const next = list?.items.filter(task => task.due && task.my_target !== null && task.statuses[task.my_target] !== 'done')
+    .sort((a, b) => a.due!.localeCompare(b.due!))[0];
 
   useEffect(() => {
     let active = true;
@@ -45,6 +47,7 @@ export function Todos({ data, disabled, onChange }: { data: Envelope; disabled: 
       {organizer && !edit && <button className="button secondary" disabled={locked} onClick={() => setEdit(empty)}>Добавить дело</button>}
     </div>
     {error && <p role="alert">{error}</p>}
+    {next && <p>Ближайший срок · {next.due} · {next.title}{next.overdue && ' · Просрочено'}</p>}
     {edit && <form onSubmit={e => {
       e.preventDefault();
       const { id, ...fields } = edit;

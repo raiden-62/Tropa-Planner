@@ -18,7 +18,7 @@ def has_food_restrictions(person):
 
 
 def meal_issues(trip):
-    from .questionnaire import diet_conflict
+    from .questionnaire import BLOCKING_RATINGS, diet_conflict, preference_key, ratings_by_product
 
     issues = []
     restricted = {person.id: person for person in trip.participants if has_food_restrictions(person)}
@@ -38,10 +38,16 @@ def meal_issues(trip):
                 "code": "food_conflict", "meal_id": meal.id,
                 "message": f"День {meal.day}, {meal.title}: есть исключённые продукты или блюда для одного из едоков",
             })
-        if eaters and any(not item.composition_known for item in meal.ingredients):
+        survey_restrictions = any(
+            answer.rating in BLOCKING_RATINGS for person in eaters for answer in getattr(person, "food_answers", {}).values()
+        )
+        if eaters and any(
+            not item.composition_known or survey_restrictions and preference_key(item.name) not in ratings_by_product()
+            for item in meal.ingredients
+        ):
             issues.append({
                 "code": "food_composition_unknown", "meal_id": meal.id,
-                "message": f"День {meal.day}, {meal.title}: состав не позволяет подтвердить совместимость с пищевыми ограничениями",
+                "message": f"День {meal.day}, {meal.title}: проверьте состав и сопоставление продуктов с пищевой анкетой",
             })
     return issues
 
