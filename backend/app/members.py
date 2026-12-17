@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .access import SHARED_SECTIONS, Duty, MemberAccess, Section, TripAccess, envelope, membership
 from .auth import database, identity
-from .db import Invitation, Membership, TripRecord, User
+from .db import Invitation, InvitationDetails, Membership, TripRecord, User
 from .domain import cargo
 from .models import Model, Participant, Trip
 from .plan_state import assert_version, persist_trip, require_active
@@ -225,10 +225,12 @@ def remove_member(trip_id: str, participant_id: str, data: RemoveMember, user: U
             db.delete(rule)
             db.flush()
         db.delete(target)
-    db.execute(update(Invitation).where(
+    invitation_ids = select(Invitation.id).where(
         Invitation.trip_id == trip_id, Invitation.participant_id == participant_id,
         Invitation.used_by.is_(None),
-    ).values(revoked=True))
+    )
+    db.execute(update(InvitationDetails).where(InvitationDetails.invitation_id.in_(invitation_ids)).values(active_email=None))
+    db.execute(update(Invitation).where(Invitation.id.in_(invitation_ids)).values(revoked=True))
     db.commit()
     if removed_self:
         return Response(status_code=204)

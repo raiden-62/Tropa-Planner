@@ -71,6 +71,16 @@ class Invitation(Base):
     used_by = Column(String(80), ForeignKey("users.id"), nullable=True)
 
 
+class InvitationDetails(Base):
+    __tablename__ = "invitation_details"
+    __table_args__ = (UniqueConstraint("trip_id", "active_email"),)
+    invitation_id = Column(String(80), ForeignKey("invitations.id"), primary_key=True)
+    trip_id = Column(String(80), ForeignKey("trips.id"), nullable=False)
+    email = Column(String(254), nullable=True)
+    active_email = Column(String(254), nullable=True)
+    declined = Column(Boolean, nullable=False, default=False)
+
+
 class AuthAttempt(Base):
     __tablename__ = "auth_attempts"
     key = Column(String(64), primary_key=True)
@@ -78,7 +88,7 @@ class AuthAttempt(Base):
     started_at = Column(DateTime(timezone=True), nullable=False)
 
 
-LATEST_SCHEMA = 6
+LATEST_SCHEMA = 7
 
 
 def migrate(engine):
@@ -98,6 +108,7 @@ def migrate(engine):
         (4, (ExpenseRecord,)),
         (5, (MedicalRecord,)),
         (6, (KitRecord,)),
+        (7, (InvitationDetails,)),
     )
     with engine.begin() as connection:
         SchemaMigration.__table__.create(connection, checkfirst=True)

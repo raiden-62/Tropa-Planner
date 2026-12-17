@@ -34,6 +34,30 @@ def invite(client, trip_id, participant_id=None):
     return response.json()
 
 
+def test_email_invitation_requires_matching_account_and_tracks_decline(app):
+    with TestClient(app) as owner, TestClient(app) as invitee, TestClient(app) as outsider:
+        register(owner)
+        register(invitee, "invitee@example.com")
+        register(outsider, "other@example.com")
+        trip = create_trip(owner)
+        path = f"/api/trips/{trip['id']}/invitations"
+        request = {"email": "Invitee@example.com"}
+        response = owner.post(path, json=request)
+        assert response.status_code == 201
+        token = {"token": response.json()["token"]}
+        assert owner.post(path, json=request).status_code == 409
+        assert outsider.post("/api/invitations/preview", json=token).status_code == 404
+        assert outsider.post("/api/invitations/accept", json=token).status_code == 404
+        assert invitee.post("/api/invitations/preview", json=token).status_code == 200
+        assert invitee.post("/api/invitations/decline", json=token).status_code == 204
+        assert invitee.post("/api/invitations/decline", json=token).status_code == 204
+        assert invitee.post("/api/invitations/accept", json=token).status_code == 409
+        assert owner.get(path).json()["invitations"][0]["status"] == "declined"
+        renewed = owner.post(path, json=request)
+        assert renewed.status_code == 201
+        assert invitee.post("/api/invitations/accept", json={"token": renewed.json()["token"]}).status_code == 200
+
+
 def test_registration_normalization_hashes_and_logout(app):
     with TestClient(app) as client:
         assert client.get("/api/trips").status_code == 401

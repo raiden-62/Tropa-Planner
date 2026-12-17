@@ -62,6 +62,13 @@ def identity(request: Request, db: Session = Depends(database)) -> User:
     return user
 
 
+def normalize_email(value: str) -> str:
+    email = value.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise ValueError("Укажите корректный email")
+    return email
+
+
 class Credentials(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(max_length=254)
@@ -70,10 +77,7 @@ class Credentials(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value):
-        value = value.strip().lower()
-        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
-            raise ValueError("Укажите корректный email")
-        return value
+        return normalize_email(value)
 
 
 class Registration(Credentials):
