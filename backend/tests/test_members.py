@@ -155,6 +155,26 @@ def test_removing_member_requires_confirmation_for_assigned_cargo(tmp_path):
         assert after["distribution_hash"] is None
 
 
+def test_food_survey_separates_submitted_answers_and_exact_allergen_labels(tmp_path):
+    with group(tmp_path) as (organizer, member, path):
+        sections = organizer.get("/api/food/survey").json()
+        question = next(row for section in sections for row in section["questions"] if row["kind"] == "rating")
+        version = get_trip(organizer, path)["version"]
+        response = organizer.put(f"{path}/members/a/questionnaire", json={
+            **questionnaire(version, complete=False),
+            "food_answers": {question["id"]: {"rating": "allergy", "text": "Тест пищевого опросника"}},
+        })
+        assert response.status_code == 200
+        assert configure(organizer, path, "b", duties=("food_lead",)).status_code == 200
+        assert "food_answers" not in get_trip(member, path)["participants"][0]
+        version = get_trip(organizer, path)["version"]
+        response = organizer.put(f"{path}/members/a/questionnaire", json=questionnaire(version))
+        assert response.status_code == 200
+        revealed = get_trip(member, path)["participants"][0]
+        assert revealed["food_answers"][question["id"]]["rating"] == "allergy"
+        assert diet_conflict(Participant.model_validate(revealed), "", [{"name": question["prompt"]}])
+
+
 def test_named_food_preferences_differentiate_avoidance_and_dislike():
     person = Participant(name="Аня", preferences=[
         FoodPreference(kind="product", name="Сушёные яблоки", rating="allergy"),

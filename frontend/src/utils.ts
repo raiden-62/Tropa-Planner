@@ -73,6 +73,7 @@ export function sharedTrip(trip: Trip) {
     delete person.exclusions_hidden;
     delete person.preferences;
     delete person.profile;
+    delete person.food_answers;
     delete person.preference_comment;
     delete person.questionnaire_complete;
   }

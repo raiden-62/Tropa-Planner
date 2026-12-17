@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from './Editors';
 import { ParticipantProfile } from './ParticipantProfile';
+import { FoodSurvey, FoodSurveyReport } from './FoodSurvey';
 import { foodTags } from './types';
 import type { Envelope, Participant } from './types';
 import { request } from './utils';
@@ -87,6 +88,7 @@ export default function Members({ data, disabled = false, onChange, onLeave }: P
         </li>;
       })}
     </ul>
+    {access.can_read_food_answers && <FoodSurveyReport participants={trip.participants} />}
     {dialog?.kind === 'profile' && person && <Questionnaire key={person.id} person={person} version={trip.version} path={`${endpoint}/members/${person.id}/questionnaire`} close={close} accept={accept} />}
     {dialog?.kind === 'details' && person && <ParticipantProfile key={person.id} person={person} tripId={trip.id} version={trip.version}
       email={entry?.email} editable={!locked && person.id === access.participant_id} close={close} onSaved={accept} />}
@@ -123,6 +125,7 @@ function Questionnaire({ person, path, version, close, accept }: DialogProps & {
     exclusions: person.exclusions ?? [],
     preferences: person.preferences ?? [],
     preference_comment: person.preference_comment ?? '',
+    food_answers: person.food_answers ?? {},
     questionnaire_complete: person.questionnaire_complete ?? false,
   }));
   const { busy, error, save } = useSave();
@@ -145,6 +148,7 @@ function Questionnaire({ person, path, version, close, accept }: DialogProps & {
         <div><strong>Исключить категории продуктов</strong><div className="choice-chips">
           {foodTags.map(tag => <label className="choice" key={tag}><input type="checkbox" checked={draft.exclusions.includes(tag)} onChange={event => update({ exclusions: event.target.checked ? [...draft.exclusions, tag] : draft.exclusions.filter(item => item !== tag) })} />{tag}</label>)}
         </div></div>
+        <FoodSurvey answers={draft.food_answers} update={food_answers => update({ food_answers })} />
         <div className="member-preferences">
           <strong>Оценки продуктов и блюд</strong><p>Оценки «Не ем» и «Аллергия» исключают указанный продукт или блюдо из вашего меню.</p>
           {draft.preferences.map((preference, index) => <div className="member-preference-row" key={index}>

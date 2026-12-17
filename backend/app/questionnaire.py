@@ -1,4 +1,7 @@
 from collections.abc import Mapping
+from functools import lru_cache
+import json
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,20 +18,56 @@ class FoodPreference(BaseModel):
     rating: PreferenceRating
 
 
+class SurveyAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    rating: PreferenceRating | None = None
+    text: str = Field(default="", max_length=2000)
+
+
+@lru_cache(maxsize=1)
+def food_survey():
+    return json.loads(Path(__file__).with_name("data").joinpath("food-survey.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def survey_questions():
+    return {entry["id"]: entry for section in food_survey() for entry in section["questions"]}
+
+
+@lru_cache(maxsize=1)
+def ratings_by_product():
+    result = {}
+    for key, question in survey_questions().items():
+        if question["kind"] == "rating":
+            result.setdefault(preference_key(question["prompt"]), []).append(key)
+    return result
+
+
+def validate_survey_answers(answers):
+    for key, answer in answers.items():
+        question = survey_questions().get(key)
+        if question is None or question["kind"] == "text" and answer.rating is not None:
+            raise ValueError("Ответ не соответствует вопросу пищевой анкеты")
+    return answers
+
+
 def preference_key(name: str) -> str:
     return " ".join(name.casefold().replace("ё", "е").split())
 
 
 def preference_rating(participant, kind: str, name: str):
     preferences = getattr(participant, "preferences", [])
-    if not preferences:
-        return None
     key = preference_key(name)
-    return next(
+    manual = next(
         (item.rating for item in preferences
          if item.kind == kind and preference_key(item.name) == key),
         None,
     )
+    if kind != "product":
+        return manual
+    answers = getattr(participant, "food_answers", {})
+    ratings = [answers[question].rating for question in ratings_by_product().get(key, []) if question in answers]
+    return next((rating for rating in ("allergy", "avoid") if rating in ratings or manual == rating), manual)
 
 
 def diet_conflict(participant, recipe_title: str, ingredients) -> bool:

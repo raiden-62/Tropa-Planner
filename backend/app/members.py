@@ -5,13 +5,13 @@ from pydantic import Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .access import SHARED_SECTIONS, Duty, MemberAccess, Section, TripAccess, envelope, membership
+from .access import PRIVATE_PROFILE_FIELDS, SHARED_SECTIONS, Duty, MemberAccess, Section, TripAccess, envelope, membership
 from .auth import database, identity
 from .db import Invitation, InvitationDetails, Membership, TripRecord, User
 from .domain import cargo
 from .models import Model, Participant, Trip
 from .plan_state import assert_version, persist_trip, require_active
-from .questionnaire import FoodPreference, preference_key
+from .questionnaire import FoodPreference, SurveyAnswer, preference_key, validate_survey_answers
 from .profile_models import ParticipantProfile
 
 
@@ -49,6 +49,7 @@ class QuestionnaireUpdate(Versioned):
     exclusions: list[Literal["мясо", "рыба", "молоко", "глютен", "орехи"]] = Field(max_length=5)
     preferences: list[FoodPreference] = Field(max_length=100)
     preference_comment: str = Field(max_length=1000)
+    food_answers: dict[str, SurveyAnswer] | None = Field(default=None, max_length=300)
     questionnaire_complete: bool
 
     @field_validator("preferences")
@@ -58,6 +59,11 @@ class QuestionnaireUpdate(Versioned):
         if len(keys) != len(preferences):
             raise ValueError("У продукта или блюда должна быть одна оценка")
         return preferences
+
+    @field_validator("food_answers")
+    @classmethod
+    def check_answers(cls, value):
+        return validate_survey_answers(value) if value is not None else None
 
 
 class ProfileUpdate(Versioned):
@@ -260,9 +266,11 @@ def update_questionnaire(trip_id: str, participant_id: str, data: QuestionnaireU
     after = before.model_copy(deep=True)
     participant = find_participant(after, participant_id)
     updates = data.model_dump(exclude={"version"})
+    if data.food_answers is None:
+        updates.pop("food_answers")
     original = participant.model_dump()
     if participant.questionnaire_complete and any(
-        updates[field] != original[field] for field in ("exclusions", "preferences", "preference_comment")
+        updates[field] != original[field] for field in PRIVATE_PROFILE_FIELDS & updates.keys()
     ):
         updates["questionnaire_complete"] = False
     revised = Participant.model_validate({**original, **updates})
@@ -276,7 +284,7 @@ def update_questionnaire(trip_id: str, participant_id: str, data: QuestionnaireU
             continue
         updated = outing.model_copy(deep=True)
         current = find_participant(updated, participant_id)
-        for field in ("exclusions", "preferences", "preference_comment", "questionnaire_complete"):
+        for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
             setattr(current, field, getattr(revised, field))
         persist_trip(db, outing, updated, user, "questionnaire_updated", "Участник обновил свою анкету")
     db.commit()

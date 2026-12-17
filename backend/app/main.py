@@ -34,6 +34,7 @@ from .personal_kit import router as personal_kit_router
 from .templates import TemplateInput, build_template
 from .calendar import router as calendar_router
 from .food_splits import router as food_split_router
+from .questionnaire import food_survey
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
@@ -127,6 +128,10 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     @app.get("/api/food/catalog", tags=["Питание"])
     def get_food_catalog(user: User = Depends(identity)):
         return food_catalog()
+
+    @app.get("/api/food/survey", tags=["Питание"])
+    def get_food_survey(user: User = Depends(identity)):
+        return food_survey()
 
     def save_new_trip(trip: Trip, user: User, db: Session):
         def existing_response():

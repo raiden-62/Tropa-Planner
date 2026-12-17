@@ -5,7 +5,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 from .food_models import MealSlot, NutritionTargets, PortionNorm, Product, PurchaseSettings, reserve_cargo_ids, validate_food_plan
 from .equipment import EquipmentOffer, EquipmentRules, EquipmentSet, FuelPlan, GearDetails, validate_equipment
-from .questionnaire import FoodPreference, preference_key
+from .questionnaire import FoodPreference, SurveyAnswer, preference_key, validate_survey_answers
 from .itinerary import Itinerary
 from .todo_models import Todo
 from .calendar_models import CalendarEvent
@@ -31,6 +31,7 @@ class Participant(Model):
     exclusions: list[Literal["мясо", "рыба", "молоко", "глютен", "орехи"]] = Field(default_factory=list, max_length=5)
     preferences: list[FoodPreference] = Field(default_factory=list, max_length=100)
     preference_comment: str = Field(default="", max_length=1000)
+    food_answers: dict[str, SurveyAnswer] = Field(default_factory=dict, max_length=300)
     questionnaire_complete: bool = False
     profile: ParticipantProfile = Field(default_factory=ParticipantProfile)
 
@@ -48,6 +49,7 @@ class Participant(Model):
             self.load_factor = 0.7 if self.gender == "female" else 1.0
         if len({(rule.kind, preference_key(rule.name)) for rule in self.preferences}) != len(self.preferences):
             raise ValueError("У продукта или блюда должна быть одна оценка")
+        validate_survey_answers(self.food_answers)
         return self
 
 

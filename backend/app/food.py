@@ -13,7 +13,8 @@ NUTRIENTS = {
 
 
 def has_food_restrictions(person):
-    return bool(person.exclusions or any(p.rating in {"avoid", "allergy"} for p in getattr(person, "preferences", [])))
+    return bool(person.exclusions or any(p.rating in {"avoid", "allergy"} for p in getattr(person, "preferences", []))
+                or any(answer.rating in {"avoid", "allergy"} for answer in getattr(person, "food_answers", {}).values()))
 
 
 def meal_issues(trip):

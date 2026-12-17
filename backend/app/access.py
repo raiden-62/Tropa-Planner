@@ -28,7 +28,7 @@ DUTY_SECTIONS = {
     "medic": "first_aid",
 }
 SHARED_SECTIONS = set(SECTION_NAMES) - {"distribution"}
-PRIVATE_PROFILE_FIELDS = {"exclusions", "preferences", "preference_comment"}
+PRIVATE_PROFILE_FIELDS = {"exclusions", "preferences", "preference_comment", "food_answers"}
 
 
 class MemberAccess(Base):
@@ -128,6 +128,7 @@ def envelope(trip: Trip, member: Membership, db: Session, projection=None):
         result["access"]["questionnaires_pending"] = [p.id for p in trip.participants if not getattr(p, "questionnaire_complete", False)]
         result["access"]["profiles_pending"] = [p.id for p in trip.participants if not p.profile.ready()]
     can_read = can_view_other_questionnaires(db, member)
+    result["access"]["can_read_food_answers"] = can_read
     # A saved projection is shared between requests. Redact copies of its rows.
     participants = [person.copy() for person in base["trip"]["participants"]]
     result["trip"] = {**base["trip"], "participants": participants}
