@@ -1,5 +1,6 @@
 import type { EquipmentOffer, EquipmentReport, EquipmentRules, EquipmentSet, FuelPlan, GearDetails } from './EquipmentPlanning';
 import type { FoodPacking, IngredientFoodFields, MealFoodFields, ShoppingRow, TripFoodFields } from './foodTypes';
+import type { Itinerary } from './Itinerary';
 
 export const roles = ['Организатор', 'Завпит', 'Завснар', 'Ремонтник', 'Медик', 'Участник'] as const;
 export const categories = ['Лагерь', 'Кухня', 'Топливо', 'Ремнабор', 'Аптечка', 'Другое'] as const;
@@ -27,6 +28,7 @@ export type Trip = {
   locked_ids: string[]; distribution_hash: string | null; food_packing: Record<string, FoodPacking>;
   overnights?: number | null; season?: Season; conditions?: string; hot_meals?: HotMeals; route_url?: string | null;
   status?: TripStatus; handoffs?: string[];
+  itinerary?: Itinerary;
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;
 } & TripFoodFields;
 export type Cargo = { id: string; name: string; category: string; weight_g: number | null; packed: boolean; kind: 'food' | 'gear'; product?: string; scope?: 'meal' | 'shared' | 'reserve'; content_g?: number; packaging_g?: number; uses?: { day: number; kind: string; meal: string; grams: number }[]; packer_id?: string | null; portioned?: boolean; handed_over?: boolean };
@@ -36,6 +38,6 @@ export type Envelope = { access: { role: 'organizer' | 'member'; participant_id:
   kcal_per_person_day: number | null; distribution_valid: boolean; loads: Record<string, number>; targets: Record<string, number>; warnings: string[]; unknown_weight_ids?: string[];
 } };
 export type TripBrief = { id: string; title: string; region: string; start_date: string; status?: TripStatus };
-export type View = 'overview' | 'participants' | 'food' | 'gear' | 'balance' | 'tasks' | 'history';
+export type View = 'overview' | 'participants' | 'route' | 'food' | 'gear' | 'balance' | 'tasks' | 'history';
 export const uid = () => crypto.randomUUID().replaceAll('-', '');
 export type AccountSession = { user: { id: string; name: string; email: string }; csrf_token: string };

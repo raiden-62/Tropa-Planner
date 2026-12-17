@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 from .food_models import MealSlot, NutritionTargets, Product, PurchaseSettings, reserve_cargo_ids, validate_food_plan
 from .equipment import EquipmentOffer, EquipmentRules, EquipmentSet, FuelPlan, GearDetails, validate_equipment
 from .questionnaire import FoodPreference, preference_key
+from .itinerary import Itinerary
 
 
 def new_id() -> str:
@@ -115,6 +116,7 @@ class Trip(Model):
     conditions: str = Field(default="", max_length=1000)
     hot_meals: Literal["all", "breakfast_dinner", "none"] = "all"
     route_url: HttpUrl | None = None
+    itinerary: Itinerary = Field(default_factory=Itinerary)
     status: Literal["preparation", "finalized", "ready", "archived"] = "preparation"
     handoffs: list[str] = Field(default_factory=list, max_length=5000)
     participants: list[Participant] = Field(min_length=1, max_length=40)

@@ -9,6 +9,7 @@ from .domain import present
 from .equipment import get_equipment_report
 from .food import meal_issues
 from .models import Trip
+from .itinerary import itinerary_report
 from .workflow_state import readiness
 
 Section = Literal["food", "equipment", "repair", "first_aid", "distribution"]
@@ -108,6 +109,7 @@ def plan_projection(trip: Trip):
     issues = meal_issues(trip)
     result = present(trip, issues)
     result["equipment"] = get_equipment_report(trip)
+    result["itinerary"] = itinerary_report(trip.itinerary)
     result["readiness"] = readiness(
         trip, items=result["cargo"], procurement=result["procurement"], equipment=result["equipment"], food_issues=issues,
     )
