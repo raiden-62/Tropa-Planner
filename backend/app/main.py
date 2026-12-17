@@ -28,6 +28,7 @@ from .seed import load_seed
 from .demo import router as demo_router, seed_demo
 from .outings import router as outing_router
 from .expenses import router as expense_router
+from .medical import router as medical_router
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
@@ -85,6 +86,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app = FastAPI(title="Тропа · API прототипа", version="0.2.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None, swagger_ui_oauth2_redirect_url=None)
     app.state.engine = engine
     app.state.demo_mode = demo_mode
+    app.state.medical_enabled = demo_mode
     app.include_router(auth_router)
     app.include_router(demo_router)
     app.include_router(invitations_router)
@@ -94,6 +96,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app.include_router(workflow_router)
     app.include_router(outing_router)
     app.include_router(expense_router)
+    app.include_router(medical_router)
     configure_http(app)
 
     @app.get("/api/health/live", include_in_schema=False)

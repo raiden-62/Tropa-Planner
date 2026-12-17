@@ -2,6 +2,7 @@ import { OutingForm } from './Outings';
 import { ItineraryEditor } from './Itinerary';
 import { Expenses } from './Expenses';
 import { CarryCategories } from './CarryCategories';
+import { Medical } from './Medical';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Backpack, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleCheck, ClipboardList, Compass, CookingPot, Footprints, History, LayoutDashboard, Leaf, LockKeyhole, MapPin, Menu, Mountain, Pencil, Plus, RefreshCw, Scale, Search, Settings2, Sparkles, Tent, UnlockKeyhole, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -27,6 +28,7 @@ const navigation: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Обзор похода', icon: LayoutDashboard }, { id: 'participants', label: 'Участники', icon: Users },
   { id: 'route', label: 'Маршрут', icon: MapPin },
   { id: 'expenses', label: 'Расходы', icon: ClipboardList },
+  { id: 'medical', label: 'Меданкета', icon: ClipboardList },
   { id: 'tasks', label: 'Мои задачи', icon: ClipboardList }, { id: 'history', label: 'Изменения', icon: History },
   { id: 'food', label: 'Питание', icon: CookingPot }, { id: 'gear', label: 'Снаряжение', icon: Tent }, { id: 'balance', label: 'Распределение', icon: Scale },
 ];
@@ -270,6 +272,9 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {view === 'route' && <ItineraryEditor key={trip.id} trip={trip} editable={!!canEdit} update={itinerary => edit(draft => { draft.itinerary = itinerary; }, false)} />}
             {view === 'participants' && canEdit && <CarryCategories trip={trip} update={edit} />}
             {view === 'expenses' && data && <Expenses key={trip.id} data={data} />}
+            {view === 'medical' && data && (isOuting
+              ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId)}>Открыть основной поход</button></div>
+              : <Medical key={trip.id} data={data} />)}
             {view === 'food' && <FoodPlanning key={trip.id} trip={trip} edit={edit} canEdit={may('food')} canBalance={canBalance}
               generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked} />}
             {view === 'tasks' && data && <PersonalTasks key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}

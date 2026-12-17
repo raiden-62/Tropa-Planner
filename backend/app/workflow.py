@@ -71,6 +71,7 @@ def set_status(trip_id: str, data: StatusInput, user: User = Depends(identity), 
 @router.delete("", status_code=204)
 def remove_trip(trip_id: str, version: int, user: User = Depends(identity), db: Session = Depends(database)):
     from .expenses import ExpenseRecord
+    from .medical import MedicalRecord
     from .proposals import PlanOption
     from .plan_state import CONFLICT
 
@@ -88,6 +89,7 @@ def remove_trip(trip_id: str, version: int, user: User = Depends(identity), db: 
     db.execute(delete(MigrationBackup).where(MigrationBackup.id.startswith(trip_id + ":", autoescape=True)))
     db.execute(delete(Outing).where(Outing.id == trip_id))
     db.execute(delete(ExpenseRecord).where(ExpenseRecord.plan_id == trip_id))
+    db.execute(delete(MedicalRecord).where(MedicalRecord.trip_id == trip_id))
     result = db.execute(delete(TripRecord).where(TripRecord.id == trip_id, TripRecord.version == version + 1))
     if result.rowcount != 1:
         raise HTTPException(409, CONFLICT)
@@ -98,7 +100,9 @@ def remove_trip(trip_id: str, version: int, user: User = Depends(identity), db: 
 @router.get("/history")
 def history(trip_id: str, user: User = Depends(identity), db: Session = Depends(database)):
     membership(db, trip_id, user.id)
-    events = db.scalars(select(AuditEvent).where(AuditEvent.trip_id == trip_id).order_by(AuditEvent.created_at.desc()).limit(200))
+    events = db.scalars(select(AuditEvent).where(
+        AuditEvent.trip_id == trip_id, AuditEvent.action != "medical_viewed",
+    ).order_by(AuditEvent.created_at.desc()).limit(200))
     return [{"id": e.id, "actor": e.actor, "action": e.action, "summary": e.summary, "created_at": utc(e.created_at)} for e in events]
 
 
