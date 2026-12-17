@@ -72,6 +72,7 @@ def set_status(trip_id: str, data: StatusInput, user: User = Depends(identity), 
 def remove_trip(trip_id: str, version: int, user: User = Depends(identity), db: Session = Depends(database)):
     from .expenses import ExpenseRecord
     from .medical import MedicalRecord
+    from .personal_kit import KitRecord
     from .proposals import PlanOption
     from .plan_state import CONFLICT
 
@@ -90,6 +91,7 @@ def remove_trip(trip_id: str, version: int, user: User = Depends(identity), db: 
     db.execute(delete(Outing).where(Outing.id == trip_id))
     db.execute(delete(ExpenseRecord).where(ExpenseRecord.plan_id == trip_id))
     db.execute(delete(MedicalRecord).where(MedicalRecord.trip_id == trip_id))
+    db.execute(delete(KitRecord).where(KitRecord.plan_id == trip_id))
     result = db.execute(delete(TripRecord).where(TripRecord.id == trip_id, TripRecord.version == version + 1))
     if result.rowcount != 1:
         raise HTTPException(409, CONFLICT)

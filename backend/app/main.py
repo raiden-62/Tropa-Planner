@@ -30,6 +30,7 @@ from .outings import router as outing_router
 from .expenses import router as expense_router
 from .medical import router as medical_router
 from .todos import router as todo_router
+from .personal_kit import router as personal_kit_router
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
@@ -99,6 +100,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app.include_router(expense_router)
     app.include_router(medical_router)
     app.include_router(todo_router)
+    app.include_router(personal_kit_router)
     configure_http(app)
 
     @app.get("/api/health/live", include_in_schema=False)

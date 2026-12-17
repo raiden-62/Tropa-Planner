@@ -4,6 +4,7 @@ import { Expenses } from './Expenses';
 import { CarryCategories } from './CarryCategories';
 import { Medical } from './Medical';
 import { Todos } from './Todos';
+import { PersonalKit } from './PersonalKit';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Backpack, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleCheck, ClipboardList, Compass, CookingPot, Footprints, History, LayoutDashboard, Leaf, LockKeyhole, MapPin, Menu, Mountain, Pencil, Plus, RefreshCw, Scale, Search, Settings2, Sparkles, Tent, UnlockKeyhole, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -286,6 +287,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked} />}
             {view === 'tasks' && data && <div key={trip.id}>
               <Todos data={data} disabled={dirty || busy} onChange={applySaved} />
+              <PersonalKit tripId={trip.id} />
               <PersonalTasks data={data} disabled={dirty || busy || !!data.outings?.archived} onChange={applySaved} />
             </div>}
             {view === 'history' && data && <TripHistory key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}

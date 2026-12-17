@@ -78,7 +78,7 @@ class AuthAttempt(Base):
     started_at = Column(DateTime(timezone=True), nullable=False)
 
 
-LATEST_SCHEMA = 5
+LATEST_SCHEMA = 6
 
 
 def migrate(engine):
@@ -89,6 +89,7 @@ def migrate(engine):
     from .workflow import ChangeSuggestion
     from .expenses import ExpenseRecord
     from .medical import MedicalRecord
+    from .personal_kit import KitRecord
 
     steps = (
         (1, (TripRecord, MigrationBackup, User, AuthSession, Membership, Invitation, AuthAttempt)),
@@ -96,6 +97,7 @@ def migrate(engine):
         (3, (Outing,)),
         (4, (ExpenseRecord,)),
         (5, (MedicalRecord,)),
+        (6, (KitRecord,)),
     )
     with engine.begin() as connection:
         SchemaMigration.__table__.create(connection, checkfirst=True)

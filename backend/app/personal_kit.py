@@ -1,0 +1,126 @@
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import Field, model_validator
+from sqlalchemy import JSON, Column, ForeignKey, Integer, String, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .access import membership
+from .auth import database, identity
+from .db import Base, TripRecord, User
+from .models import Model, Trip
+from .plan_state import require_active
+
+
+class KitRecord(Base):
+    __tablename__ = "personal_kits"
+    plan_id = Column(String(80), ForeignKey("trips.id"), primary_key=True)
+    participant_id = Column(String(80), primary_key=True)
+    version = Column(Integer, nullable=False)
+    payload = Column(JSON, nullable=False)
+
+
+class KitItem(Model):
+    id: str = Field(default_factory=lambda: uuid4().hex, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    title: str = Field(min_length=1, max_length=120)
+    status: Literal["unchecked", "ready", "needed", "missing", "skip"] = "unchecked"
+    quantity: int = Field(default=1, ge=1, le=999)
+    unit_weight_g: int | None = Field(default=None, ge=0, le=100000)
+    packed: bool = False
+    note: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def packed_implies_ready(self):
+        if self.status != "ready":
+            self.packed = False
+        return self
+
+
+class KitInput(Model):
+    version: int = Field(default=0, ge=0)
+    actual_weight_g: int | None = Field(default=None, ge=0, le=100000)
+    items: list[KitItem] = Field(default_factory=list, max_length=120)
+
+    @model_validator(mode="after")
+    def item_ids_unique(self):
+        if len({item.id for item in self.items}) != len(self.items):
+            raise ValueError("Идентификаторы вещей должны быть уникальны")
+        return self
+
+
+def starter_kit():
+    return KitInput(items=[
+        KitItem(id=key, title=title) for key, title in (
+            ("pack", "Рюкзак"), ("sleep", "Спальник"), ("mat", "Коврик"), ("boots", "Походная обувь"),
+            ("rain", "Защита от дождя"), ("warm", "Тёплый слой"), ("lamp", "Налобный фонарь"), ("bottle", "Ёмкость для воды"),
+        )
+    ])
+
+
+def kit_summary(kit):
+    ready = [item for item in kit.items if item.status == "ready"]
+    return {
+        "ready": len(ready), "total": sum(item.status != "skip" for item in kit.items),
+        "weight_g": sum(item.quantity * item.unit_weight_g for item in ready if item.unit_weight_g is not None),
+        "packed_g": sum(item.quantity * item.unit_weight_g for item in ready if item.packed and item.unit_weight_g is not None),
+        "unknown": sum(item.unit_weight_g is None for item in ready),
+    }
+
+
+def deserialize(row):
+    return KitInput.model_validate({**row.payload, "version": row.version}) if row else starter_kit()
+
+
+router = APIRouter(prefix="/api/trips/{plan_id}/personal-kit", tags=["Личное снаряжение"])
+CONFLICT = "Личный список изменился. Обновите его перед сохранением."
+
+
+@router.get("")
+def read_kit(plan_id: str, user: User = Depends(identity), db: Session = Depends(database)):
+    member = membership(db, plan_id, user.id)
+    plan = db.get(TripRecord, plan_id)
+    group = db.get(TripRecord, member.trip_id)
+    roster = plan.payload["participants"]
+    owns_kit = any(person["id"] == member.participant_id for person in roster)
+    own = deserialize(db.get(KitRecord, (plan_id, member.participant_id))) if owns_kit else None
+    readiness = []
+    if member.role == "organizer":
+        rows = {row.participant_id: row for row in db.scalars(select(KitRecord).where(KitRecord.plan_id == plan_id))}
+        readiness = [{"name": person["name"], **kit_summary(deserialize(rows.get(person["id"])))} for person in roster]
+    return {
+        "own": own, "summary": kit_summary(own) if own else None, "group": readiness,
+        "can_edit": owns_kit and plan.payload.get("status") != "archived" and group.payload.get("status") != "archived",
+    }
+
+
+@router.put("")
+def save_kit(plan_id: str, data: KitInput, user: User = Depends(identity), db: Session = Depends(database)):
+    member = membership(db, plan_id, user.id)
+    group = db.get(TripRecord, member.trip_id, with_for_update={"read": True}, populate_existing=True)
+    require_active(Trip.model_validate(group.payload))
+    record = db.get(TripRecord, plan_id, with_for_update={"read": True}, populate_existing=True)
+    trip = Trip.model_validate(record.payload)
+    require_active(trip)
+    participant = member.participant_id
+    if not any(person.id == participant for person in trip.participants):
+        raise HTTPException(403, "Личный список доступен участникам этого выезда.")
+    row = db.get(KitRecord, (plan_id, participant))
+    if data.version != (row.version if row else 0):
+        raise HTTPException(409, CONFLICT)
+    payload = data.model_dump(mode="json", exclude={"version"})
+    try:
+        if row is None:
+            db.add(KitRecord(plan_id=plan_id, participant_id=participant, version=1, payload=payload))
+        else:
+            result = db.execute(update(KitRecord).where(KitRecord.plan_id == plan_id,
+                KitRecord.participant_id == participant, KitRecord.version == data.version,
+            ).values(payload=payload, version=data.version + 1))
+            if result.rowcount != 1:
+                raise HTTPException(409, CONFLICT)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, CONFLICT)
+    return read_kit(plan_id, user, db)
