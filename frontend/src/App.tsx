@@ -128,7 +128,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     const previous = new Map(getCargo(data.trip).map(i => [i.id, i]));
     for (const item of getCargo(next)) {
       const old = previous.get(item.id);
-      if (item.kind === 'food' && next.food_packing[item.id] && (!old || old.weight_g !== item.weight_g || JSON.stringify(old.uses) !== JSON.stringify(item.uses))) next.food_packing[item.id].packed = false;
+      if (item.kind === 'food' && next.food_packing[item.id] && old && (old.weight_g !== item.weight_g || JSON.stringify(old.uses) !== JSON.stringify(item.uses))) next.food_packing[item.id].packed = false;
       if (item.kind === 'gear' && old && data.trip.assignments[item.id] !== next.assignments[item.id]) {
         const g = next.gear.find(g => `gear_${g.id}` === item.id); if (g) g.packed = false;
       }

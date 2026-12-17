@@ -59,6 +59,9 @@ class Ingredient(Model):
     id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=80)
     grams: float = Field(gt=0, le=5000)
+    eater_count_override: int | None = Field(default=None, ge=0, le=40)
+    weight_override_g: float | None = Field(default=None, ge=0, le=200000)
+    packing_note: str = Field(default="", max_length=500)
     kcal_per_100: float | None = Field(default=None, ge=0, le=1000)
     protein_per_100: float | None = Field(default=None, ge=0, le=100)
     fat_per_100: float | None = Field(default=None, ge=0, le=100)
@@ -105,6 +108,15 @@ class Gear(Model):
     equipment: GearDetails = Field(default_factory=GearDetails)
 
 
+class MealReserve(Model):
+    meals: list[Meal] = Field(default_factory=list, max_length=480)
+    skipped_meals: list[MealSlot] = Field(default_factory=list, max_length=120)
+    food_packing: dict[str, FoodPacking] = Field(default_factory=dict, max_length=5000)
+    assignments: dict[str, str] = Field(default_factory=dict, max_length=5000)
+    locked_ids: list[str] = Field(default_factory=list, max_length=5000)
+    handoffs: list[str] = Field(default_factory=list, max_length=5000)
+
+
 class CarryCategory(Model):
     id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=80)
@@ -139,6 +151,7 @@ class Trip(Model):
     participants: list[Participant] = Field(min_length=1, max_length=40)
     carry_categories: list[CarryCategory] = Field(default_factory=default_carry_categories, min_length=1, max_length=20)
     meals: list[Meal] = Field(default_factory=list, max_length=480)
+    meal_reserve: MealReserve = Field(default_factory=MealReserve)
     products: list[Product] = Field(default_factory=list, max_length=200)
     recipes: list[Meal] = Field(default_factory=list, max_length=100)
     use_builtin_recipes: bool = True
@@ -208,6 +221,13 @@ class Trip(Model):
                 raise ValueError("Идентификаторы строк не должны повторяться")
         if any(meal.day > self.days for meal in self.meals):
             raise ValueError("Приём пищи находится за пределами дат похода")
+        if any(meal.day <= self.days for meal in self.meal_reserve.meals) or any(
+            slot.day <= self.days for slot in self.meal_reserve.skipped_meals
+        ):
+            raise ValueError("Верните дни, вошедшие в даты похода, из резерва раскладки")
+        meal_ids = [meal.id for meal in self.meals + self.meal_reserve.meals]
+        if len(set(meal_ids)) != len(meal_ids):
+            raise ValueError("Идентификаторы блюд в меню и резерве должны быть уникальны")
         if len(self.locked_ids) != len(set(self.locked_ids)):
             raise ValueError("Закрепления не должны повторяться")
         for meal in self.meals:

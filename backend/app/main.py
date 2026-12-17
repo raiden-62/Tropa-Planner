@@ -170,6 +170,10 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
         if not permissions_for(db, member) and before.equipment_offers == trip.equipment_offers:
             raise HTTPException(403, "Ваша роль не позволяет изменить этот раздел плана.")
         assert_version(before, trip.version)
+        if trip.days < before.days and not {meal.id for meal in before.meals if meal.day > trip.days}.issubset(
+            {meal.id for meal in trip.meal_reserve.meals}
+        ):
+            raise HTTPException(422, "Перенесите блюда исключённых дней в резерв перед сокращением похода.")
         check_plan_edits(db, member, before, trip)
         check_linked_participants(db, trip)
         if {person.id for person in before.participants} - {person.id for person in trip.participants}:

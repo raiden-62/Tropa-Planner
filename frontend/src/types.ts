@@ -16,8 +16,13 @@ export type Participant = {
   preferences?: { kind: 'product' | 'meal'; name: string; rating: 'love' | 'eat' | 'dislike' | 'untried' | 'avoid' | 'allergy' }[];
   preference_comment?: string; questionnaire_complete?: boolean;
 };
-export type Ingredient = { id: string; name: string; grams: number; kcal_per_100: number | null; tags: string[]; carry_mode: 'meal' | 'shared' } & IngredientFoodFields;
+export type Ingredient = { id: string; name: string; grams: number; kcal_per_100: number | null; tags: string[]; carry_mode: 'meal' | 'shared';
+  eater_count_override?: number | null; weight_override_g?: number | null; packing_note?: string } & IngredientFoodFields;
 export type Meal = { id: string; day: number; kind: 'Завтрак' | 'Обед' | 'Ужин' | 'Перекус'; title: string; ingredients: Ingredient[]; cooking_minutes: number } & MealFoodFields;
+export type MealReserve = {
+  meals: Meal[]; skipped_meals: { day: number; kind: Meal['kind'] }[]; food_packing: Record<string, FoodPacking>;
+  assignments: Record<string, string>; locked_ids: string[]; handoffs: string[];
+};
 export type Gear = { id: string; name: string; category: typeof categories[number]; weight_g: number | null; owner: string; packed: boolean; equipment?: GearDetails };
 export type TripStatus = 'preparation' | 'finalized' | 'ready' | 'archived';
 export type Season = 'unspecified' | 'spring' | 'summer' | 'autumn' | 'winter';
@@ -34,6 +39,7 @@ export type Trip = {
   overnights?: number | null; season?: Season; conditions?: string; hot_meals?: HotMeals; route_url?: string | null;
   status?: TripStatus; handoffs?: string[];
   itinerary?: Itinerary;
+  meal_reserve?: MealReserve;
   carry_categories?: CarryCategory[];
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;
 } & TripFoodFields;

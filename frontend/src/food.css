@@ -7,3 +7,10 @@
 .food-planning details summary { cursor: pointer; color: #506d40; }
 .food-planning .section-heading { align-items: flex-start; flex-wrap: wrap; }
 .food-planning .table-scroll ul { min-width: 200px; white-space: normal; }
+.food-matrix { max-height: 60vh; }
+.food-matrix th { position: sticky; background: var(--surface, #fff); white-space: nowrap; }
+.food-matrix thead th { top: 0; z-index: 2; }
+.food-matrix tr > :first-child { position: sticky; left: 0; }
+.food-matrix thead tr > :first-child { z-index: 3; }
+.food-matrix small { display: block; }
+.menu-day + .menu-day { margin-top: 20px; }

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { foodTags, roles, uid } from './types';
 import type { Gear, HotMeals, Participant, Season, Trip } from './types';
+import { resizeMenu } from './foodPeriod';
+import { daysCount, getCargo, weight } from './utils';
 
 export function Modal({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -32,7 +34,12 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
       if (days < 1 || days > 30) { setValidation('Выберите даты в пределах 1–30 дней'); return; }
       if (draft.overnights != null && draft.overnights >= days) { setValidation('Число ночёвок должно быть меньше длительности похода'); return; }
       if (draft.route_url && !/^https?:\/\//i.test(draft.route_url)) { setValidation('Укажите ссылку, начинающуюся с http:// или https://'); return; }
-      submit({ ...draft, meals: draft.meals.filter(m => m.day <= days), skipped_meals: draft.skipped_meals?.filter(m => m.day <= days) });
+      const resized = resizeMenu(draft, days);
+      if (trip && days !== daysCount(trip)) {
+        const mass = (plan: Trip) => weight(getCargo(plan).filter(row => row.kind === 'food').reduce((total, row) => total + (row.weight_g ?? 0), 0));
+        if (!window.confirm(`Вес еды: ${mass(trip)} → ${mass(resized)}. Дни вне периода останутся в резерве. Применить даты?`)) return;
+      }
+      submit(resized);
     }}>
       <fieldset disabled={busy} className="form-fields">
         <label>Название<input autoFocus required maxLength={120} value={draft.title} onChange={e => set({ ...draft, title: e.target.value })} placeholder="Например, выходные на Ладоге" /></label>
@@ -46,7 +53,7 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
         <label>Ожидаемые условия<textarea rows={2} maxLength={1000} value={draft.conditions ?? ''} onChange={e => set({ ...draft, conditions: e.target.value })} /></label>
         <label>Ссылка на маршрут<input type="url" maxLength={2083} value={draft.route_url ?? ''} onChange={e => set({ ...draft, route_url: e.target.value || null })} /></label>
         <label>Заметка<textarea rows={3} maxLength={2000} value={draft.notes} onChange={e => set({ ...draft, notes: e.target.value })} placeholder="Особенности маршрута и подготовки" /></label>
-        {trip && <p className="form-help">При сокращении похода блюда за пределами новых дат будут удалены. При увеличении добавьте питание для новых дней или составьте меню заново.</p>}
+        {trip && <p className="form-help">При сокращении периода меню и связанные назначения остаются в резерве. При расширении прежние дни восстанавливаются.</p>}
         {(validation || error) && <p className="inline-error" role="alert">{validation || error}</p>}
       </fieldset><Actions close={close} busy={busy} text={trip ? 'Применить' : 'Создать поход'} />
     </form>

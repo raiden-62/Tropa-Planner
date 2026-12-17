@@ -4,7 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from .equipment import GearDetails, plan_equipment
 from .food import built_in_products, has_food_restrictions, meal_issues, nutrition_summary, shopping_rows
-from .food_models import eater_count
+from .food_models import ingredient_mass
 from .models import Gear, Ingredient, Meal, Participant, Trip, food_id, product_key
 from .questionnaire import diet_conflict, preference_rating
 
@@ -17,12 +17,8 @@ def rounded(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-def portions(trip: Trip, meal: Meal | None = None) -> Decimal:
-    return Decimal(eater_count(trip, meal))
-
-
 def ingredient_weight(ingredient: Ingredient, trip: Trip, meal: Meal | None = None) -> int:
-    return rounded(Decimal(str(ingredient.grams)) * portions(trip, meal))
+    return rounded(ingredient_mass(trip, meal, ingredient))
 
 
 def meal_weight(meal: Meal, trip: Trip) -> int:

@@ -74,12 +74,19 @@ def eater_count(trip, meal=None) -> int:
     return len(trip.participants) if meal is None or meal.eater_ids is None else len(meal.eater_ids)
 
 
+def ingredient_mass(trip, meal, item) -> Decimal:
+    if item.weight_override_g is not None:
+        return metric_value(item.weight_override_g)
+    count = item.eater_count_override if item.eater_count_override is not None else eater_count(trip, meal)
+    return metric_value(item.grams) * count
+
+
 def edible_masses(trip) -> dict[str, Decimal]:
     result: dict[str, Decimal] = {}
     for meal in trip.meals:
         for item in meal.ingredients:
             key = key_for_product(item.name)
-            result[key] = result.get(key, Decimal(0)) + metric_value(item.grams) * eater_count(trip, meal)
+            result[key] = result.get(key, Decimal(0)) + ingredient_mass(trip, meal, item)
     return result
 
 

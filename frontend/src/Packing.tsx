@@ -11,10 +11,11 @@ type Props = {
   toggle: (item: Cargo) => void;
   canEdit: boolean;
   canBalance: boolean;
+  day: number;
+  setDay: (day: number) => void;
 };
 
-export default function Packing({ trip, edit, assign, toggle, canEdit, canBalance }: Props) {
-  const [day, setDay] = useState(1);
+export default function Packing({ trip, edit, assign, toggle, canEdit, canBalance, day, setDay }: Props) {
   const [selected, setSelected] = useState<Cargo | null>(null);
   const items = getCargo(trip).filter(item => item.kind === 'food');
   const activeDay = Math.min(day, daysCount(trip));

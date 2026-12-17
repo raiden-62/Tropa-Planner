@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FoodMealEditor, nutritionInputs } from './FoodMealEditor';
 import { Modal } from './Editors';
 import Packing from './Packing';
+import { FoodMatrix } from './FoodMatrix';
 import { defaultPurchase, eaterCount, emptyTargets, foodProductKey, nutritionFields, nutritionTotals, shoppingRows } from './food';
 import { mealKinds, nutrientKeys } from './foodTypes';
 import type { FoodCatalogData, NutritionTargets, Product, PurchaseSettings, ShoppingRow } from './foodTypes';
@@ -21,7 +22,7 @@ type Props = {
 
 const EMPTY_CATALOG: FoodCatalogData = { products: [], recipes: [] };
 type FoodView = 'menu' | 'shopping' | 'packing' | 'catalog';
-type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind'] }
+type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; day?: number }
   | { kind: 'product'; product?: Product }
   | { kind: 'purchase'; row?: ShoppingRow }
   | { kind: 'targets' };
@@ -29,6 +30,7 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind'] }
 export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle }: Props) {
   const [view, setView] = useState<FoodView>('menu');
   const [selectedDay, setDay] = useState(1);
+  const [matrix, setMatrix] = useState(true);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [catalog, setCatalog] = useState(EMPTY_CATALOG);
   const [error, setError] = useState('');
@@ -45,15 +47,15 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
   const recipes = [...new Map([...(trip.use_builtin_recipes === false ? [] : catalog.recipes), ...(trip.recipes ?? [])].map(recipe => [recipe.id, recipe])).values()];
   const products = [...new Map([...catalog.products, ...(trip.products ?? [])].map(product => [foodProductKey(product.name), product])).values()];
   const dailyMeals = trip.meals.filter(meal => meal.day === day);
-  const skipped = (kind: Meal['kind']) => trip.skipped_meals?.some(slot => slot.day === day && slot.kind === kind);
+  const skipped = (day: number, kind: Meal['kind']) => trip.skipped_meals?.some(slot => slot.day === day && slot.kind === kind);
   const close = () => setDialog(null);
   const rows = shoppingRows(trip);
 
-  function toggleSkipped(kind: Meal['kind']) {
-    if (!skipped(kind) && dailyMeals.some(meal => meal.kind === kind) && !window.confirm('Пропустить приём пищи? Его блюда, фасовка и назначения будут удалены.')) return;
+  function toggleSkipped(day: number, kind: Meal['kind']) {
+    if (!skipped(day, kind) && trip.meals.some(meal => meal.day === day && meal.kind === kind) && !window.confirm('Пропустить приём пищи? Его блюда, фасовка и назначения будут удалены.')) return;
     edit(draft => {
       const slots = draft.skipped_meals ?? [];
-      if (skipped(kind)) draft.skipped_meals = slots.filter(slot => slot.day !== day || slot.kind !== kind);
+      if (skipped(day, kind)) draft.skipped_meals = slots.filter(slot => slot.day !== day || slot.kind !== kind);
       else {
         draft.skipped_meals = [...slots, { day, kind }];
         draft.meals = draft.meals.filter(meal => meal.day !== day || meal.kind !== kind);
@@ -72,32 +74,42 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     </div>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {view === 'menu' && <>
-      <div className="day-tabs" aria-label="Дни похода">{Array.from({ length: days }, (_, i) =>
-        <button key={i} className={day === i + 1 ? 'active' : ''} onClick={() => setDay(i + 1)}>День {i + 1}</button>)}</div>
+      {!!trip.meal_reserve?.meals.length && <p>В резерве блюд: {trip.meal_reserve.meals.length}. Чтобы вернуть их в меню, расширьте даты похода.</p>}
+      {days >= 4 && <div className="toolbar"><button className="button secondary" onClick={() => setMatrix(!matrix)}>{matrix ? 'Список' : 'Таблица'}</button>
+        <div className="day-tabs" aria-label="Дни похода">{Array.from({ length: days }, (_, i) =>
+          <button key={i} className={day === i + 1 ? 'active' : ''} onClick={() => setDay(i + 1)}>День {i + 1}</button>)}</div>
+      </div>}
+      {days >= 4 && matrix && <FoodMatrix trip={trip} onSelect={setDay} />}
+      {(days < 4 ? Array.from({ length: days }, (_, index) => index + 1) : [day]).map(menuDay => <section key={menuDay} className="menu-day">
+      <h2>День {menuDay}</h2>
       <div className="food-grid">
         {mealKinds.map(kind => {
-          const meals = dailyMeals.filter(meal => meal.kind === kind);
+          const meals = trip.meals.filter(meal => meal.day === menuDay && meal.kind === kind);
           return <section className="panel workflow-panel" key={kind}>
-            <div className="section-heading"><h2>{kind}</h2><span className="count-badge">{skipped(kind) ? 'Пропуск' : `${meals.length} блюд`}</span></div>
+            <div className="section-heading"><h3>{kind}</h3><span className="count-badge">{skipped(menuDay, kind) ? 'Пропуск' : `${meals.length} блюд`}</span></div>
             {meals.map(meal => <article className="food-row" key={meal.id}>
               <div><h3>{meal.title}</h3>
                 <p>{eaterCount(trip, meal)} чел. · {weight(mealWeight(meal, trip))} · {meal.requires_heat ?? meal.cooking_minutes > 0 ? `Нагрев, ${meal.cooking_minutes} мин` : 'Без нагрева'}</p>
                 <details><summary>Ингредиенты и едоки</summary>
                   <p>{meal.eater_ids ? trip.participants.filter(person => meal.eater_ids?.includes(person.id)).map(person => person.name).join(', ') : 'Вся группа'}</p>
-                  <ul>{meal.ingredients.map(item => <li key={item.id}>{item.name} · {weight(item.grams)} на порцию</li>)}</ul>
+                  <ul>{meal.ingredients.map(item => <li key={item.id}>{item.name} · {weight(item.grams)} на порцию
+                    {item.weight_override_g != null && ` · вручную ${weight(item.weight_override_g)} · расчёт ${weight(item.grams * (item.eater_count_override ?? eaterCount(trip, meal)))}`}
+                    {item.packing_note && ` · ${item.packing_note}`}
+                  </li>)}</ul>
                   <NutritionValues trip={trip} meals={[meal]} />
                 </details>
               </div>
-              {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'meal', meal, slot: kind })}>Изменить</button>}
+              {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'meal', meal, slot: kind, day: menuDay })}>Изменить</button>}
             </article>)}
-            {!meals.length && !skipped(kind) && <p>Меню ещё не составлено.</p>}
+            {!meals.length && !skipped(menuDay, kind) && <p>Меню ещё не составлено.</p>}
             {canEdit && <div className="workflow-actions">
-              {!skipped(kind) && <button className="button secondary" onClick={() => setDialog({ kind: 'meal', meal: null, slot: kind })}>{meals.length ? 'Добавить вариант блюда' : 'Добавить блюдо'}</button>}
-              <button className="button secondary" onClick={() => toggleSkipped(kind)}>{skipped(kind) ? 'Вернуть приём пищи' : 'Пропустить'}</button>
+              {!skipped(menuDay, kind) && <button className="button secondary" onClick={() => setDialog({ kind: 'meal', meal: null, slot: kind, day: menuDay })}>{meals.length ? 'Добавить вариант блюда' : 'Добавить блюдо'}</button>}
+              <button className="button secondary" onClick={() => toggleSkipped(menuDay, kind)}>{skipped(menuDay, kind) ? 'Вернуть приём пищи' : 'Пропустить'}</button>
             </div>}
           </section>;
         })}
       </div>
+      </section>)}
       <section className="panel workflow-panel"><h2>Пищевая ценность</h2>
         <h3>День {day} · на всю группу</h3><NutritionValues trip={trip} meals={dailyMeals} />
         <h3>Весь поход · на всю группу</h3><NutritionValues trip={trip} meals={trip.meals} />
@@ -129,7 +141,10 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
           <td>{row.missing_g == null ? 'Уточнить запас' : row.missing_g === 0 ? 'Есть в наличии' : row.purchased ? 'Куплено' : 'Нужно купить'}</td></tr>)}</tbody>
       </table></div> : <p>Добавьте блюда или укажите отдельный резерв продукта.</p>}
     </section>}
-    {view === 'packing' && <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} />}
+    {view === 'packing' && <>
+      {days >= 4 && <FoodMatrix trip={trip} packing onSelect={setDay} />}
+      <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay} />
+    </>}
     {view === 'catalog' && <div className="food-grid">
       <section className="panel workflow-panel">
         <div className="section-heading"><h2>Продукты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'product' })}>Добавить продукт</button>}</div>
@@ -149,7 +164,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       </section>
     </div>}
     {canEdit && editMeal && <FoodMealEditor
-      meal={editMeal.meal} kind={editMeal.slot} day={editMeal.kind === 'meal' ? day : 1}
+      meal={editMeal.meal} kind={editMeal.slot} day={editMeal.day ?? 1}
       participants={trip.participants} otherMeals={trip.meals} products={products} recipes={recipes} catalogMode={editMeal.kind === 'recipe'} close={close}
       submit={meal => {
         edit(draft => {

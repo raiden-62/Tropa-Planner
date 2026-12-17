@@ -1,9 +1,11 @@
-import type { Meal, Participant, Trip } from './types';
+import type { Ingredient, Meal, Participant, Trip } from './types';
 import { nutrientKeys } from './foodTypes';
 import type { NutrientKey, NutritionTargets, PurchaseSettings, ShoppingRow } from './foodTypes';
 
 export const foodProductKey = (name: string) => name.toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ');
 export const eaterCount = (trip: Trip, meal: Meal) => meal.eater_ids?.length ?? trip.participants.length;
+export const ingredientMass = (trip: Trip, meal: Meal, item: Ingredient) =>
+  item.weight_override_g ?? item.grams * (item.eater_count_override ?? eaterCount(trip, meal));
 export const decimalAmount = (value: number) => Number(value.toFixed(3));
 export const roundGrams = (value: number) => Math.round(Number(value.toPrecision(14)));
 
@@ -18,7 +20,7 @@ export function shoppingRows(trip: Trip): ShoppingRow[] {
     for (const ingredient of meal.ingredients) {
       const id = foodProductKey(ingredient.name);
       const row = rows.get(id) ?? { id, name: ingredient.name, grams: 0, uses: [] };
-      const grams = ingredient.grams * eaterCount(trip, meal);
+      const grams = ingredientMass(trip, meal, ingredient);
       row.grams += grams;
       row.uses.push({ day: meal.day, kind: meal.kind, meal: meal.title, grams: decimalAmount(grams) });
       rows.set(id, row);
@@ -63,12 +65,11 @@ export function nutritionTotals(trip: Trip, meals = trip.meals): Nutrition {
   const value = (): NutritionValue => ({ known: 0, unknown: new Set<string>() });
   const result = { kcal: value(), protein: value(), fat: value(), carbs: value() };
   for (const meal of meals) {
-    const eaters = eaterCount(trip, meal);
     for (const ingredient of meal.ingredients) {
       for (const key of nutrientKeys) {
         const measure = ingredient[nutritionFields[key].field];
         if (measure == null) result[key].unknown.add(ingredient.name);
-        else result[key].known += ingredient.grams * eaters * measure / 100;
+        else result[key].known += ingredientMass(trip, meal, ingredient) * measure / 100;
       }
     }
   }

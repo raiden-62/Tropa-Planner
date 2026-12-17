@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultPurchase, shoppingRows } from './food';
 import type { Meal, Trip } from './types';
 import { getCargo } from './utils';
+import { resizeMenu } from './foodPeriod';
 
 const meal: Meal = {
   id: 'm', day: 1, kind: 'Завтрак', title: 'Каша', cooking_minutes: 10,
@@ -14,6 +15,18 @@ const trip: Trip = {
 };
 
 describe('shopping and packing agreement', () => {
+  it('restores a day and its package after shortening the trip', () => {
+    const key = 'food_m2:grain';
+    const short = resizeMenu({ ...trip, end_date: trip.start_date, food_packing: { [key]: { packaging_g: 10, packed: true } },
+      assignments: { [key]: 'p1' }, locked_ids: [key] }, 1);
+    expect(short.meals).toHaveLength(1);
+    expect(short.meal_reserve?.assignments[key]).toBe('p1');
+    const restored = resizeMenu({ ...short, end_date: trip.end_date }, 2);
+    expect(restored.meals.map(item => item.id)).toEqual(['m', 'm2']);
+    expect(restored.assignments[key]).toBe('p1');
+    expect(restored.food_packing[key]).toEqual({ packaging_g: 10, packed: true });
+    expect(restored.locked_ids).toEqual([key]);
+  });
   it('distinguishes unknown stock from a confirmed empty stock', () => {
     expect(shoppingRows(trip)[0]).toMatchObject({ required_g: 640, in_stock_g: null, purchase_g: null });
     const confirmed = { ...trip, purchase_settings: { 'гречка': { ...defaultPurchase, in_stock_g: 0 } } };

@@ -43,6 +43,18 @@ def test_manual_categories_set_targets_including_unassigned_cargo():
     assert report["loads"]["a"] == 1200 and report["unassigned_g"] == 1100
 
 
+def test_food_weight_override_applies_to_one_ingredient_and_shopping():
+    trip = small_trip()
+    meal = breakfast()
+    meal.ingredients[0].weight_override_g = 240
+    meal.ingredients[1].eater_count_override = 1
+    trip.meals = [meal]
+    assert meal_weight(meal, trip) == 260
+    report = present(trip)
+    assert {row["name"]: row["grams"] for row in report["shopping"]} == {"Гречка": 240, "Мясо": 20}
+    assert report["summary"]["food_g"] == 270  # Two packages, 5 g of tare each.
+
+
 def test_weighted_shared_load_and_no_maximum():
     t = small_trip(); t.gear = [Gear(id="x", name="Вещь", weight_g=10000), Gear(id="y", name="Вещь", weight_g=7000)]
     r = present(distribute(t)); assert r["summary"]["loads"] == {"a":10000,"b":7000}

@@ -1,5 +1,5 @@
 import type { Cargo, Trip } from './types';
-import { dietWarnings, eaterCount, foodProductKey, nutritionTotals, roundGrams, shoppingRows } from './food';
+import { dietWarnings, foodProductKey, ingredientMass, nutritionTotals, roundGrams, shoppingRows } from './food';
 
 export const kg = (grams: number, digits = 1) => (grams / 1000).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const weight = (grams: number | null | undefined) => grams == null ? 'Вес неизвестен' : grams < 1000 ? `${grams.toLocaleString('ru-RU', { maximumFractionDigits: 3 })} г` : `${kg(grams, 2)} кг`;
@@ -7,14 +7,14 @@ export const daysCount = (trip: Pick<Trip, 'start_date' | 'end_date'>) => Math.r
 export const productKey = foodProductKey;
 export const defaultShared = (name: string) => /^(соль|сахар|масло|сухое молоко|молоко сухое|специи|приправы|чай)$/.test(productKey(name)) || /^(масло|чай|специи|приправы) /.test(productKey(name));
 export const loadFactor = (p: Trip['participants'][number]) => p.load_factor;
-export const mealWeight = (meal: Trip['meals'][number], trip: Trip) => meal.ingredients.reduce((sum, item) => sum + roundGrams(item.grams * eaterCount(trip, meal)), 0);
+export const mealWeight = (meal: Trip['meals'][number], trip: Trip) => meal.ingredients.reduce((sum, item) => sum + roundGrams(ingredientMass(trip, meal, item)), 0);
 export function getCargo(trip: Trip): Cargo[] {
   const food = new Map<string, Cargo>();
   for (const m of trip.meals) for (const i of m.ingredients) {
     const shared = i.carry_mode === 'shared';
     const id = shared ? `stock_${productKey(i.name)}` : `food_${m.id}:${i.id}`;
     const unit = food.get(id) || { id, product: i.name, name: shared ? `${i.name} · весь поход` : `${i.name} · день ${m.day}, ${m.kind.toLowerCase()}`, category: 'Продукты', kind: 'food' as const, scope: i.carry_mode, content_g: 0, weight_g: 0, packed: false, uses: [] };
-    const grams = roundGrams(i.grams * eaterCount(trip, m));
+    const grams = roundGrams(ingredientMass(trip, m, i));
     unit.content_g = (unit.content_g || 0) + grams;
     unit.uses!.push({ day: m.day, kind: m.kind, meal: m.title, grams });
     food.set(id, unit);

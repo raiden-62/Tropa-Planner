@@ -1,7 +1,7 @@
 from collections import defaultdict
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
-from .food_models import PurchaseSettings, eater_count, key_for_product, metric_value, reserve_amount
+from .food_models import PurchaseSettings, eater_count, ingredient_mass, key_for_product, metric_value, reserve_amount
 
 
 NUTRIENTS = {
@@ -46,7 +46,7 @@ def meal_issues(trip):
 
 
 def portion_measure(meal, item, trip):
-    return metric_value(item.grams) * eater_count(trip, meal)
+    return ingredient_mass(trip, meal, item)
 
 
 def precise(value: Decimal) -> float:
