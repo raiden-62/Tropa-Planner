@@ -26,6 +26,8 @@ def check_plan_edits(db, member, before, after):
     if after.status != before.status:
         raise HTTPException(422, "Состояние похода меняется через действия на странице подготовки.")
     preserve_redacted_profiles(db, member, before, after)
+    # Tasks and each participant's completion are maintained through their own actions.
+    after.todos = before.todos
     if member.role == "organizer":
         return
     rights = permissions_for(db, member)

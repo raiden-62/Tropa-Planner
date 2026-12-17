@@ -53,6 +53,8 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
         <label>Ожидаемые условия<textarea rows={2} maxLength={1000} value={draft.conditions ?? ''} onChange={e => set({ ...draft, conditions: e.target.value })} /></label>
         <label>Ссылка на маршрут<input type="url" maxLength={2083} value={draft.route_url ?? ''} onChange={e => set({ ...draft, route_url: e.target.value || null })} /></label>
         <label>Заметка<textarea rows={3} maxLength={2000} value={draft.notes} onChange={e => set({ ...draft, notes: e.target.value })} placeholder="Особенности маршрута и подготовки" /></label>
+        <label>Смещение от UTC, минут<input type="number" min={-720} max={840} value={draft.utc_offset_minutes ?? 180}
+          onChange={e => set({ ...draft, utc_offset_minutes: Number(e.target.value) })} /></label>
         {trip && <p className="form-help">При сокращении периода меню и связанные назначения остаются в резерве. При расширении прежние дни восстанавливаются.</p>}
         {(validation || error) && <p className="inline-error" role="alert">{validation || error}</p>}
       </fieldset><Actions close={close} busy={busy} text={trip ? 'Применить' : 'Создать поход'} />

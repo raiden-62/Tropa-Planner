@@ -39,6 +39,7 @@ export type Trip = {
   overnights?: number | null; season?: Season; conditions?: string; hot_meals?: HotMeals; route_url?: string | null;
   status?: TripStatus; handoffs?: string[];
   itinerary?: Itinerary;
+  utc_offset_minutes?: number;
   meal_reserve?: MealReserve;
   carry_categories?: CarryCategory[];
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;

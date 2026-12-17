@@ -74,11 +74,13 @@ def readiness(trip, *, items=None, procurement=None, equipment=None, food_issues
         if issue.get("blocking"):
             blockers.append(issue["message"])
     tasks = plan_tasks(trip, items=items, procurement=procurement) if tasks is None else tasks
-    incomplete = sum(not task["done"] for task in tasks)
+    people = [person.id for person in trip.participants]
+    progress = [todo.progress(people) for todo in trip.todos]
+    incomplete = sum(not task["done"] for task in tasks) + sum(total - done for done, total in progress)
     return {
         "status": trip.status, "label": STATUS_LABELS[trip.status],
         "blockers": list(dict.fromkeys(blockers)),
-        "incomplete": incomplete, "total": len(tasks),
+        "incomplete": incomplete, "total": len(tasks) + sum(total for _, total in progress),
         "can_finalize": bool(items) and not blockers,
         "can_depart": bool(items) and not blockers and incomplete == 0,
     }

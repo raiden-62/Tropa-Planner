@@ -167,6 +167,10 @@ def prune_participant(trip: Trip, participant_id: str, unassign: bool):
     if offers:
         trip.equipment_offers = [offer for offer in trip.equipment_offers if offer.id not in offer_ids]
     trip.participants = [person for person in trip.participants if person.id != participant_id]
+    for todo in trip.todos:
+        todo.statuses.pop(participant_id, None)
+        if todo.assignee == participant_id and not todo.closed:
+            todo.assignee = None
 
     # Explicit attendance must stay meaningful after removal. Meals whose final eater left are removed.
     meals = []
