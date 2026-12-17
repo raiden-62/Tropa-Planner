@@ -10,7 +10,7 @@ from .audit import record_event
 from .auth import database, identity
 from .db import Outing, TripRecord, User
 from .models import Model, Trip, new_id
-from .plan_state import require_active
+from .plan_state import assert_version, persist_trip, require_active
 
 
 router = APIRouter(prefix="/api/trips/{trip_id}/outings", tags=["Выезды"])
@@ -35,19 +35,38 @@ def outing_context(db: Session, trip_id: str) -> dict:
     }
 
 
-class OutingInput(Model):
+class OutingRoster(Model):
+    participant_ids: list[str] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def unique_roster(self):
+        if len(set(self.participant_ids)) != len(self.participant_ids):
+            raise ValueError("Участники выезда должны быть уникальны")
+        return self
+
+
+class OutingInput(OutingRoster):
     title: str = Field(min_length=1, max_length=100)
     start_date: date
     end_date: date
-    participant_ids: list[str] = Field(min_length=1, max_length=40)
 
     @model_validator(mode="after")
     def check_period(self):
         if not 0 <= (self.end_date - self.start_date).days < 30:
             raise ValueError("Укажите период выезда от 1 до 30 дней")
-        if len(set(self.participant_ids)) != len(self.participant_ids):
-            raise ValueError("Участники выезда должны быть уникальны")
         return self
+
+
+class RosterUpdate(OutingRoster):
+    version: int = Field(ge=1)
+    unassign: bool = False
+
+
+def pick_people(group: Trip, keys: list[str]):
+    people = {person.id: person for person in group.participants}
+    if not set(keys).issubset(people):
+        raise HTTPException(422, "Выберите участников из состава похода.")
+    return [people[key].model_copy(deep=True) for key in keys]
 
 
 def store_outing(db: Session, group_id: str, plan: Trip):
@@ -64,15 +83,45 @@ def create_outing(trip_id: str, data: OutingInput, user: User = Depends(identity
     member = membership(db, trip_id, user.id, edit=True, group_only=True)
     group = Trip.model_validate(root.payload)
     require_active(group)
-    roster = {person.id: person for person in group.participants}
-    if not set(data.participant_ids).issubset(roster):
-        raise HTTPException(422, "Выберите участников из состава похода.")
     plan = Trip(
         id=new_id(), title=data.title, region=group.region, start_date=data.start_date, end_date=data.end_date,
-        participants=[roster[key].model_copy(deep=True) for key in data.participant_ids],
+        participants=pick_people(group, data.participant_ids),
         carry_categories=group.carry_categories,
     )
     store_outing(db, trip_id, plan)
     record_event(db, trip_id, user, "outing_created", f"Создан выезд: {plan.title}")
     db.commit()
     return envelope(plan, member, db)
+
+
+@router.put("/{outing_id}/roster")
+def update_roster(trip_id: str, outing_id: str, data: RosterUpdate, user: User = Depends(identity), db: Session = Depends(database)):
+    from .members import prune_participant
+
+    member = membership(db, trip_id, user.id, edit=True, group_only=True)
+    root = db.get(TripRecord, trip_id, with_for_update={"read": True}, populate_existing=True)
+    group = Trip.model_validate(root.payload)
+    require_active(group)
+    registered = db.get(Outing, outing_id)
+    if registered is None or registered.trip_id != trip_id:
+        raise HTTPException(404, "Выезд не найден.")
+    before = Trip.model_validate(db.get(TripRecord, outing_id).payload)
+    require_active(before)
+    assert_version(before, data.version)
+    available = pick_people(group, data.participant_ids)
+    after = before.model_copy(deep=True)
+    wanted = set(data.participant_ids)
+    for person in before.participants:
+        if person.id not in wanted:
+            prune_participant(after, person.id, data.unassign)
+    current = {person.id: person for person in after.participants}
+    after.participants = [current.get(person.id, person) for person in available]
+    categories = {entry.id: entry for entry in after.carry_categories}
+    for person in after.participants:
+        category = categories.get(person.load_category, after.carry_categories[0])
+        person.load_category = category.id
+        person.load_factor = category.factor
+    after = Trip.model_validate(after.model_dump())
+    persist_trip(db, before, after, user, "outing_roster", "Изменён состав выезда")
+    db.commit()
+    return envelope(after, member, db)

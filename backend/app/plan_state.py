@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import update
 
 from .audit import record_event
-from .db import Outing, TripRecord
+from .db import Membership, Outing, TripRecord
 from .domain import cargo, fingerprint
 from .food import shopping_rows
 from .models import Trip
@@ -81,6 +81,8 @@ def persist_trip(db, before: Trip, after: Trip, user, action: str, summary: str 
     outing = db.get(Outing, before.id)
     if outing:
         group = db.get(TripRecord, outing.trip_id, with_for_update={"read": True}, populate_existing=True)
+        if db.get(Membership, (outing.trip_id, user.id), populate_existing=True) is None:
+            raise HTTPException(404, "Поход не найден")
         if group.payload.get("status") == "archived":
             raise HTTPException(409, "Поход в архиве. Сначала верните его в подготовку.")
     if action != "trip_status":

@@ -204,6 +204,17 @@ def remove_member(trip_id: str, participant_id: str, data: RemoveMember, user: U
     removed_self = target is not None and target.user_id == user.id
     summary = f"Участник вышел: {participant.name}" if removed_self else f"Участник исключён: {participant.name}"
     persist_trip(db, before, after, user, "member_removed", summary)
+    from .outings import outing_records
+
+    for row in outing_records(db, trip_id):
+        outing = Trip.model_validate(row.payload)
+        if outing.status == "archived" or not any(person.id == participant_id for person in outing.participants):
+            continue
+        if len(outing.participants) == 1:
+            raise HTTPException(409, f"Сначала обновите состав выезда «{outing.title}» или архивируйте его.")
+        changed = outing.model_copy(deep=True)
+        prune_participant(changed, participant_id, data.unassign)
+        persist_trip(db, outing, changed, user, "outing_roster", "Обновлён состав после выбытия участника")
     if target is not None:
         rule = db.get(MemberAccess, (trip_id, target.user_id))
         if rule:

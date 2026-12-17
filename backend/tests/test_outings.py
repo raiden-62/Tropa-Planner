@@ -26,6 +26,11 @@ def test_outing_keeps_main_plan_and_inherits_access(tmp_path):
         path = f"/api/trips/{outing['id']}"
         gear = {"name": "Палатка", "category": "Лагерь", "weight_g": 1000}
         assert client.put(path, json={**outing, "gear": [gear]}).status_code == 200
+        edited = client.put(f"{main_path}/outings/{outing['id']}/roster", json={
+            "version": 2, "participant_ids": ["p0", "p5"],
+        })
+        assert edited.status_code == 200, edited.text
+        assert [row["id"] for row in edited.json()["trip"]["participants"]] == ["p0", "p5"]
         assert client.get(main_path).json()["trip"] == original
         assert outing["id"] not in {row["id"] for row in client.get("/api/trips").json()}
         assert client.post(f"{path}/invitations", json={}).status_code == 409
