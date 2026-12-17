@@ -83,6 +83,7 @@ def preserve_redacted_profiles(member: Membership, before: Trip, submitted: Trip
         for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
             setattr(person, field, getattr(original, field))
         person.profile = original.profile
+        person.tickets = original.tickets
 
 
 def delete_access_data(db: Session, trip_id: str):
@@ -135,6 +136,7 @@ def envelope(trip: Trip, member: Membership, db: Session, projection=None):
     for person in participants:
         if member.role != "organizer" and person["id"] != member.participant_id:
             person.pop("profile", None)
+            person.pop("tickets", None)
         if person["id"] != member.participant_id and not (can_read and person.get("questionnaire_complete")):
             for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
                 person.pop(field, None)

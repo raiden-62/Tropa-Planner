@@ -12,7 +12,7 @@ from .domain import cargo
 from .models import Model, Participant, Trip
 from .plan_state import assert_version, persist_trip, require_active
 from .questionnaire import FoodPreference, SurveyAnswer, preference_key, validate_survey_answers
-from .profile_models import ParticipantProfile
+from .profile_models import ParticipantProfile, Tickets
 
 
 router = APIRouter(prefix="/api/trips/{trip_id}", tags=["Участники"])
@@ -68,6 +68,10 @@ class QuestionnaireUpdate(Versioned):
 
 class ProfileUpdate(Versioned):
     profile: ParticipantProfile
+
+
+class TicketUpdate(Versioned):
+    tickets: Tickets
 
 
 def get_trip(db: Session, trip_id: str) -> Trip:
@@ -317,5 +321,20 @@ def update_profile(trip_id: str, participant_id: str, data: ProfileUpdate, user:
         current.profile = person.profile
         current.name = person.name
         persist_trip(db, outing, updated, user, "profile_updated", "Участник обновил профиль")
+    db.commit()
+    return envelope(after, actor, db)
+
+
+@router.put("/members/{participant_id}/tickets")
+def update_tickets(trip_id: str, participant_id: str, data: TicketUpdate, user: User = Depends(identity), db: Session = Depends(database)):
+    actor = membership(db, trip_id, user.id)
+    if actor.role != "organizer" and actor.participant_id != participant_id:
+        raise HTTPException(403, "Можно редактировать только свои билеты.")
+    before = get_trip(db, trip_id)
+    require_active(before)
+    assert_version(before, data.version)
+    after = before.model_copy(deep=True)
+    find_participant(after, participant_id).tickets = data.tickets
+    persist_trip(db, before, after, user, "tickets_updated", "Обновлены билеты выезда")
     db.commit()
     return envelope(after, actor, db)

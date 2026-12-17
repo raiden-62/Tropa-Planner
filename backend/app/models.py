@@ -9,7 +9,7 @@ from .questionnaire import FoodPreference, SurveyAnswer, preference_key, validat
 from .itinerary import Itinerary
 from .todo_models import Todo
 from .calendar_models import CalendarEvent
-from .profile_models import ParticipantProfile
+from .profile_models import ParticipantProfile, Tickets
 
 
 def new_id() -> str:
@@ -34,6 +34,7 @@ class Participant(Model):
     food_answers: dict[str, SurveyAnswer] = Field(default_factory=dict, max_length=300)
     questionnaire_complete: bool = False
     profile: ParticipantProfile = Field(default_factory=ParticipantProfile)
+    tickets: Tickets = Field(default_factory=Tickets)
 
     @model_validator(mode="before")
     @classmethod

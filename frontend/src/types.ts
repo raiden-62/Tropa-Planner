@@ -4,6 +4,7 @@ import type { Itinerary } from './Itinerary';
 import type { CalendarEvent } from './TripCalendar';
 import type { Profile } from './ParticipantProfile';
 import type { SurveyAnswer } from './FoodSurvey';
+import type { TicketPair } from './Tickets';
 
 export const roles = ['Организатор', 'Завпит', 'Завснар', 'Ремонтник', 'Медик', 'Участник'] as const;
 export const categories = ['Лагерь', 'Кухня', 'Топливо', 'Ремнабор', 'Аптечка', 'Другое'] as const;
@@ -18,6 +19,7 @@ export type Participant = {
   load_category?: string | null;
   profile?: Profile;
   food_answers?: Record<string, SurveyAnswer>;
+  tickets?: TicketPair;
   preferences?: { kind: 'product' | 'meal'; name: string; rating: 'love' | 'eat' | 'dislike' | 'untried' | 'avoid' | 'allergy' }[];
   preference_comment?: string; questionnaire_complete?: boolean;
 };

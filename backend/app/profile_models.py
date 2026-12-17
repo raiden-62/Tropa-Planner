@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -37,3 +38,15 @@ class ParticipantProfile(BaseModel):
 
     def ready(self):
         return bool(self.first_name and self.last_name and self.phone and any(contact.phone for contact in self.contacts))
+
+
+class Ticket(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    status: Literal["unknown", "planned", "bought", "unneeded"] = "unknown"
+    note: str = Field(default="", max_length=500)
+
+
+class Tickets(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    outbound: Ticket = Field(default_factory=Ticket)
+    inbound: Ticket = Field(default_factory=Ticket)

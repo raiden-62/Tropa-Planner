@@ -7,6 +7,7 @@ import { Todos } from './Todos';
 import { PersonalKit } from './PersonalKit';
 import { TripTemplate } from './TripTemplate';
 import { TripCalendar } from './TripCalendar';
+import { Tickets } from './Tickets';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Backpack, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleCheck, ClipboardList, Compass, CookingPot, Footprints, History, LayoutDashboard, Leaf, LockKeyhole, MapPin, Menu, Mountain, Pencil, Plus, RefreshCw, Scale, Search, Settings2, Sparkles, Tent, UnlockKeyhole, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -286,6 +287,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'calendar')}>Открыть календарь похода</button></div>
               : <TripCalendar key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} openOuting={switchTrip} />)}
             {view === 'participants' && canEdit && <CarryCategories trip={trip} update={edit} />}
+            {view === 'participants' && data && <Tickets key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}
             {view === 'participants' && canEdit && groupId && isOuting && !dirty && !busy &&
               <OutingRoster key={trip.id} trip={trip} groupId={groupId} onSaved={applySaved} />}
             {view === 'expenses' && data && <Expenses key={trip.id} data={data} />}

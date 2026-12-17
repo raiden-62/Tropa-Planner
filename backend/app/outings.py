@@ -11,6 +11,7 @@ from .auth import database, identity
 from .db import Outing, TripRecord, User
 from .models import Model, Trip, new_id
 from .plan_state import assert_version, persist_trip, require_active
+from .profile_models import Tickets
 
 
 router = APIRouter(prefix="/api/trips/{trip_id}/outings", tags=["Выезды"])
@@ -66,7 +67,7 @@ def pick_people(group: Trip, keys: list[str]):
     people = {person.id: person for person in group.participants}
     if not set(keys).issubset(people):
         raise HTTPException(422, "Выберите участников из состава похода.")
-    return [people[key].model_copy(deep=True) for key in keys]
+    return [people[key].model_copy(deep=True, update={"tickets": Tickets()}) for key in keys]
 
 
 def store_outing(db: Session, group_id: str, plan: Trip):
