@@ -4,8 +4,14 @@ import type { NutrientKey, NutritionTargets, PurchaseSettings, ShoppingRow } fro
 
 export const foodProductKey = (name: string) => name.toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ');
 export const eaterCount = (trip: Trip, meal: Meal) => meal.eater_ids?.length ?? trip.participants.length;
+export const foodNormKey = (kind: Meal['kind'], product: string) => `${kind}:${foodProductKey(product)}`;
+export function portionNorm(trip: Trip, meal: Meal, item: Ingredient) {
+  const norm = trip.food_norms?.[foodNormKey(meal.kind, item.name)];
+  const secondPeriod = trip.food_second_period_day != null && meal.day >= trip.food_second_period_day;
+  return (secondPeriod ? norm?.second_g : null) ?? norm?.first_g ?? item.grams;
+}
 export const ingredientMass = (trip: Trip, meal: Meal, item: Ingredient) =>
-  item.weight_override_g ?? item.grams * (item.eater_count_override ?? eaterCount(trip, meal));
+  item.weight_override_g ?? portionNorm(trip, meal, item) * (item.eater_count_override ?? eaterCount(trip, meal));
 export const decimalAmount = (value: number) => Number(value.toFixed(3));
 export const roundGrams = (value: number) => Math.round(Number(value.toPrecision(14)));
 

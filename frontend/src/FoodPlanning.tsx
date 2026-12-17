@@ -3,7 +3,7 @@ import { FoodMealEditor, nutritionInputs } from './FoodMealEditor';
 import { Modal } from './Editors';
 import Packing from './Packing';
 import { FoodMatrix } from './FoodMatrix';
-import { defaultPurchase, eaterCount, emptyTargets, foodProductKey, nutritionFields, nutritionTotals, shoppingRows } from './food';
+import { defaultPurchase, eaterCount, emptyTargets, foodProductKey, nutritionFields, nutritionTotals, portionNorm, shoppingRows } from './food';
 import { mealKinds, nutrientKeys } from './foodTypes';
 import type { FoodCatalogData, NutritionTargets, Product, PurchaseSettings, ShoppingRow } from './foodTypes';
 import type { Cargo, Meal, Trip } from './types';
@@ -76,10 +76,23 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     {view === 'menu' && <>
       {!!trip.meal_reserve?.meals.length && <p>В резерве блюд: {trip.meal_reserve.meals.length}. Чтобы вернуть их в меню, расширьте даты похода.</p>}
       {days >= 4 && <div className="toolbar"><button className="button secondary" onClick={() => setMatrix(!matrix)}>{matrix ? 'Список' : 'Таблица'}</button>
+        <label>Начало второго периода <select disabled={!canEdit} value={trip.food_second_period_day ?? ''} onChange={event => {
+          const value = event.target.value;
+          edit(draft => { draft.food_second_period_day = value ? Number(value) : null; });
+        }}>
+          <option value="">Один период</option>
+          {Array.from({ length: Math.max(days, trip.food_second_period_day ?? 0) - 1 }, (_, index) => index + 2).map(index =>
+            <option key={index} value={index}>День {index}{index > days ? ' · в резерве' : ''}</option>)}
+        </select></label>
         <div className="day-tabs" aria-label="Дни похода">{Array.from({ length: days }, (_, i) =>
           <button key={i} className={day === i + 1 ? 'active' : ''} onClick={() => setDay(i + 1)}>День {i + 1}</button>)}</div>
       </div>}
-      {days >= 4 && matrix && <FoodMatrix trip={trip} onSelect={setDay} />}
+      {days >= 4 && matrix && <FoodMatrix trip={trip} onSelect={setDay} updateNorm={canEdit ? (key, patch) => edit(draft => {
+        const norms = draft.food_norms ??= {};
+        const norm = { ...norms[key], ...patch };
+        if (norm.first_g == null && norm.second_g == null) delete norms[key];
+        else norms[key] = norm;
+      }) : undefined} />}
       {(days < 4 ? Array.from({ length: days }, (_, index) => index + 1) : [day]).map(menuDay => <section key={menuDay} className="menu-day">
       <h2>День {menuDay}</h2>
       <div className="food-grid">
@@ -92,8 +105,8 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
                 <p>{eaterCount(trip, meal)} чел. · {weight(mealWeight(meal, trip))} · {meal.requires_heat ?? meal.cooking_minutes > 0 ? `Нагрев, ${meal.cooking_minutes} мин` : 'Без нагрева'}</p>
                 <details><summary>Ингредиенты и едоки</summary>
                   <p>{meal.eater_ids ? trip.participants.filter(person => meal.eater_ids?.includes(person.id)).map(person => person.name).join(', ') : 'Вся группа'}</p>
-                  <ul>{meal.ingredients.map(item => <li key={item.id}>{item.name} · {weight(item.grams)} на порцию
-                    {item.weight_override_g != null && ` · вручную ${weight(item.weight_override_g)} · расчёт ${weight(item.grams * (item.eater_count_override ?? eaterCount(trip, meal)))}`}
+                  <ul>{meal.ingredients.map(item => <li key={item.id}>{item.name} · {weight(portionNorm(trip, meal, item))} на порцию
+                    {item.weight_override_g != null && ` · вручную ${weight(item.weight_override_g)} · расчёт ${weight(portionNorm(trip, meal, item) * (item.eater_count_override ?? eaterCount(trip, meal)))}`}
                     {item.packing_note && ` · ${item.packing_note}`}
                   </li>)}</ul>
                   <NutritionValues trip={trip} meals={[meal]} />
@@ -165,6 +178,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     </div>}
     {canEdit && editMeal && <FoodMealEditor
       meal={editMeal.meal} kind={editMeal.slot} day={editMeal.day ?? 1}
+      normFor={editMeal.kind === 'meal' ? (meal, item) => portionNorm(trip, meal, item) : undefined}
       participants={trip.participants} otherMeals={trip.meals} products={products} recipes={recipes} catalogMode={editMeal.kind === 'recipe'} close={close}
       submit={meal => {
         edit(draft => {

@@ -66,6 +66,11 @@ def key_for_product(name: str) -> str:
     return " ".join(name.lower().replace("ё", "е").split())
 
 
+class PortionNorm(FoodModel):
+    first_g: float | None = Field(default=None, gt=0, le=5000)
+    second_g: float | None = Field(default=None, gt=0, le=5000)
+
+
 def metric_value(value) -> Decimal:
     return Decimal(str(value))
 
@@ -78,7 +83,12 @@ def ingredient_mass(trip, meal, item) -> Decimal:
     if item.weight_override_g is not None:
         return metric_value(item.weight_override_g)
     count = item.eater_count_override if item.eater_count_override is not None else eater_count(trip, meal)
-    return metric_value(item.grams) * count
+    norm = trip.food_norms.get(f"{meal.kind}:{key_for_product(item.name)}") if meal else None
+    grams = item.grams
+    if norm is not None:
+        second_period = trip.food_second_period_day is not None and meal.day >= trip.food_second_period_day
+        grams = (norm.second_g if second_period else None) or norm.first_g or grams
+    return metric_value(grams) * count
 
 
 def edible_masses(trip) -> dict[str, Decimal]:

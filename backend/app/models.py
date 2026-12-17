@@ -3,7 +3,7 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
-from .food_models import MealSlot, NutritionTargets, Product, PurchaseSettings, reserve_cargo_ids, validate_food_plan
+from .food_models import MealSlot, NutritionTargets, PortionNorm, Product, PurchaseSettings, reserve_cargo_ids, validate_food_plan
 from .equipment import EquipmentOffer, EquipmentRules, EquipmentSet, FuelPlan, GearDetails, validate_equipment
 from .questionnaire import FoodPreference, preference_key
 from .itinerary import Itinerary
@@ -174,6 +174,8 @@ class Trip(Model):
     participants: list[Participant] = Field(min_length=1, max_length=40)
     carry_categories: list[CarryCategory] = Field(default_factory=default_carry_categories, min_length=1, max_length=20)
     meals: list[Meal] = Field(default_factory=list, max_length=480)
+    food_norms: dict[str, PortionNorm] = Field(default_factory=dict, max_length=1000)
+    food_second_period_day: int | None = Field(default=None, ge=2, le=30)
     meal_reserve: MealReserve = Field(default_factory=MealReserve)
     products: list[Product] = Field(default_factory=list, max_length=200)
     recipes: list[Meal] = Field(default_factory=list, max_length=100)

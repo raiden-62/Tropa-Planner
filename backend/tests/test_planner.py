@@ -67,6 +67,19 @@ def test_gear_reserve_and_return_do_not_count_the_holder_as_carrier():
     assert present(trip)["summary"]["gear_g"] == 1700
 
 
+def test_two_food_periods_follow_the_same_menu_rows_and_shopping_list():
+    trip = Trip(
+        title="Тест", start_date="2027-07-01", end_date="2027-07-10",
+        participants=[Participant(name=f"Участник {index}") for index in range(7)],
+        meals=[Meal(day=day, title="Каша", kind="Завтрак", ingredients=[Ingredient(name="Геркулес", grams=80)])
+               for day in (5, 10)],
+        food_norms={"Завтрак:геркулес": {"first_g": 60, "second_g": 65}}, food_second_period_day=5,
+    )
+    assert present(trip)["shopping"][0]["grams"] == 910
+    trip.meals[0].day = 4
+    assert present(trip)["shopping"][0]["grams"] == 875
+
+
 def test_weighted_shared_load_and_no_maximum():
     t = small_trip(); t.gear = [Gear(id="x", name="Вещь", weight_g=10000), Gear(id="y", name="Вещь", weight_g=7000)]
     r = present(distribute(t)); assert r["summary"]["loads"] == {"a":10000,"b":7000}

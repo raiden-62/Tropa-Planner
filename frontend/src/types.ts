@@ -23,6 +23,7 @@ export type MealReserve = {
   meals: Meal[]; skipped_meals: { day: number; kind: Meal['kind'] }[]; food_packing: Record<string, FoodPacking>;
   assignments: Record<string, string>; locked_ids: string[]; handoffs: string[];
 };
+export type PortionNorm = { first_g?: number | null; second_g?: number | null };
 export type Gear = { id: string; name: string; category: typeof categories[number]; weight_g: number | null; owner: string; packed: boolean; equipment?: GearDetails;
   holder?: string; returned_on?: string | null; in_reserve?: boolean };
 export type TripStatus = 'preparation' | 'finalized' | 'ready' | 'archived';
@@ -42,6 +43,8 @@ export type Trip = {
   itinerary?: Itinerary;
   utc_offset_minutes?: number;
   meal_reserve?: MealReserve;
+  food_norms?: Record<string, PortionNorm>;
+  food_second_period_day?: number | null;
   carry_categories?: CarryCategory[];
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;
 } & TripFoodFields;
