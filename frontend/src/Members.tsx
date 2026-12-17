@@ -68,15 +68,15 @@ export default function Members({ data, disabled = false, onChange, onLeave }: P
       {trip.participants.map((p: QuestionnaireParticipant) => {
         const linked = roster?.members.find(member => member.participant_id === p.id);
         const own = p.id === access.participant_id;
-        const canFill = organizer || own;
+        const complete = own ? p.questionnaire_complete : !access.questionnaires_pending?.includes(p.id);
         const tags = [linked?.role === 'organizer' ? 'Организатор' : '', ...(linked?.duties.map(duty => dutyLabels[duty]) ?? [])].filter(Boolean);
         return <li key={p.id}>
           <div className="member-description"><strong>{p.name}{own && ' (вы)'}</strong>
             <span>{tags.length ? tags.join(' · ') : linked ? 'Участник' : p.role}</span>
-            {canFill && <span>{p.questionnaire_complete ? 'Анкета подтверждена' : 'Анкета ожидает подтверждения'}</span>}
+            {(organizer || own) && <span>{complete ? 'Анкета подтверждена' : 'Анкета ожидает подтверждения'}</span>}
           </div>
           <div className="member-actions">
-            {canFill && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'profile', participantId: p.id })}>{own ? 'Моя анкета' : 'Анкета'}</button>}
+            {own && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'profile', participantId: p.id })}>Моя анкета</button>}
             {organizer && linked && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'member', participantId: p.id })}>Права</button>}
             {(organizer || own) && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'remove', participantId: p.id })}>{own ? 'Выйти из похода' : 'Исключить'}</button>}
           </div>
@@ -135,7 +135,7 @@ function Questionnaire({ person, path, version, close, accept }: DialogProps & {
           </select></label>
           <label>Личный вес с водой, г<input type="number" min="0" max="100000" step="1" required value={draft.base_weight_g} onChange={event => update({ base_weight_g: Number(event.target.value) })} /></label>
         </div>
-        <p>Личный вес указан для справки. Коэффициент распределения общего груза {draft.gender === 'female' ? '0,7' : '1'}.</p>
+        <p>Анкету видят автор и ответственный за питание после отправки. Личный вес указан для справки.</p>
         <div><strong>Исключить категории продуктов</strong><div className="choice-chips">
           {foodTags.map(tag => <label className="choice" key={tag}><input type="checkbox" checked={draft.exclusions.includes(tag)} onChange={event => update({ exclusions: event.target.checked ? [...draft.exclusions, tag] : draft.exclusions.filter(item => item !== tag) })} />{tag}</label>)}
         </div></div>

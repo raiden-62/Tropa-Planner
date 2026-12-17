@@ -69,16 +69,12 @@ def require_permission(db: Session, member: Membership, section: Section):
 
 
 def can_view_other_questionnaires(db: Session, member: Membership) -> bool:
-    if member.role == "organizer":
-        return True
     settings = db.get(MemberAccess, (member.trip_id, member.user_id))
-    return settings is not None and bool({"food_lead", "medic"}.intersection(settings.duties))
+    return settings is not None and "food_lead" in settings.duties
 
 
 def preserve_redacted_profiles(db: Session, member: Membership, before: Trip, submitted: Trip):
     """Restore values that a shared-plan response purposely omitted."""
-    if can_view_other_questionnaires(db, member):
-        return
     participants = {person.id: person for person in before.participants}
     for person in submitted.participants:
         original = participants.get(person.id)
@@ -129,16 +125,16 @@ def envelope(trip: Trip, member: Membership, db: Session, projection=None):
     if member.role == "organizer":
         result["access"]["linked_participant_ids"] = list(db.scalars(select(Membership.participant_id).where(Membership.trip_id == member.trip_id)))
         result["access"]["questionnaires_pending"] = [p.id for p in trip.participants if not getattr(p, "questionnaire_complete", False)]
-    if not can_view_other_questionnaires(db, member):
-        # A saved-version projection may be shared between requests. Redact fresh containers.
-        participants = [person.copy() for person in base["trip"]["participants"]]
-        result["trip"] = {**base["trip"], "participants": participants}
-        for person in participants:
-            # The own profile is readable; other people's restrictions never leave the server.
-            if person["id"] != member.participant_id:
-                for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
-                    person.pop(field, None)
-                person["exclusions_hidden"] = True
+    can_read = can_view_other_questionnaires(db, member)
+    # A saved projection is shared between requests. Redact copies of its rows.
+    participants = [person.copy() for person in base["trip"]["participants"]]
+    result["trip"] = {**base["trip"], "participants": participants}
+    for person in participants:
+        if person["id"] != member.participant_id and not (can_read and person.get("questionnaire_complete")):
+            for field in PRIVATE_PROFILE_FIELDS | {"questionnaire_complete"}:
+                person.pop(field, None)
+            person["exclusions_hidden"] = True
+    if not can_read:
         warnings = result["summary"]["warnings"]
         diet_warnings = {issue["message"] for issue in issues if issue["code"] != "meal_heat_conflict"}
         if diet_warnings:

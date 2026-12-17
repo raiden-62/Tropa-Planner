@@ -81,12 +81,18 @@ def test_private_questionnaires_and_profile_write_access(tmp_path):
         assert result.status_code == 200
         assert result.json()["trip"]["participants"][1]["preference_comment"] == "Другая заметка"
         assert not organizer.get(path).json()["access"]["questionnaires_pending"]
+        assert "Другая заметка" not in organizer.get(path).text
+        assert organizer.put(f"{path}/members/b/questionnaire", json=secret).status_code == 403
 
         assert configure(organizer, path, "b", grants=("food",)).status_code == 200
         assert "Личная заметка" not in member.get(path).text
         assert configure(organizer, path, "b", duties=("food_lead",)).status_code == 200
         assert "Личная заметка" in member.get(path).text
         assert member.put(f"{path}/members/a/questionnaire", json=secret).status_code == 403
+        version = get_trip(organizer, path)["version"]
+        changed = organizer.put(f"{path}/members/a/questionnaire", json=questionnaire(version, private="Обновлённый черновик"))
+        assert not changed.json()["trip"]["participants"][0]["questionnaire_complete"]
+        assert "Обновлённый черновик" not in member.get(path).text
 
 
 def test_shared_sections_do_not_open_questionnaires_or_role_management(tmp_path):

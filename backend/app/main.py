@@ -14,7 +14,7 @@ from .domain import distribute, food_catalog, generate
 from .models import GenerateRequest, Trip
 from .db import LATEST_SCHEMA, Membership, MigrationBackup, Outing, SchemaMigration, TripRecord, User, migrate
 from .auth import database, identity, router as auth_router
-from .access import check_linked_participants, envelope, membership, permissions_for, plan_projection, require_permission
+from .access import check_linked_participants, envelope, membership, permissions_for, plan_projection, preserve_redacted_profiles, require_permission
 from .invitations import router as invitations_router
 from .members import router as members_router
 from .equipment_routes import router as equipment_router
@@ -162,8 +162,6 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
         require_active(before)
         if db.get(Outing, trip_id) and before.participants != trip.participants:
             # Redacted responses omit fields from other participants.
-            from .access import preserve_redacted_profiles
-
             preserve_redacted_profiles(db, member, before, trip)
             fields = {"load_factor", "load_category"}
             if [person.model_dump(exclude=fields) for person in before.participants] != [
@@ -191,6 +189,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
         before = Trip.model_validate(db.get(TripRecord, request.trip.id).payload)
         require_active(before)
         assert_version(before, request.trip.version)
+        preserve_redacted_profiles(db, member, before, request.trip)
         return envelope(generate(request.trip, request.variant), member, db)
 
     @app.post("/api/plan/distribute", tags=["Расчёты"])

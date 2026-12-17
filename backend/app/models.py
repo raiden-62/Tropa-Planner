@@ -30,6 +30,13 @@ class Participant(Model):
     preference_comment: str = Field(default="", max_length=1000)
     questionnaire_complete: bool = False
 
+    @model_validator(mode="before")
+    @classmethod
+    def discard_projection_marker(cls, data):
+        if isinstance(data, dict) and "exclusions_hidden" in data:
+            return {key: value for key, value in data.items() if key != "exclusions_hidden"}
+        return data
+
     @model_validator(mode="after")
     def validate_preferences(self):
         if self.load_category is None:

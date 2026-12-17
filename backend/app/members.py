@@ -223,8 +223,7 @@ def remove_member(trip_id: str, participant_id: str, data: RemoveMember, user: U
 @router.put("/members/{participant_id}/questionnaire")
 def update_questionnaire(trip_id: str, participant_id: str, data: QuestionnaireUpdate, user: User = Depends(identity), db: Session = Depends(database)):
     actor = membership(db, trip_id, user.id, group_only=True)
-    self_edit = actor.participant_id == participant_id
-    if not self_edit and actor.role != "organizer":
+    if actor.participant_id != participant_id:
         raise HTTPException(403, "Можно редактировать только свою анкету")
     before = get_trip(db, trip_id)
     require_active(before)
@@ -232,9 +231,24 @@ def update_questionnaire(trip_id: str, participant_id: str, data: QuestionnaireU
     after = before.model_copy(deep=True)
     participant = find_participant(after, participant_id)
     updates = data.model_dump(exclude={"version"})
-    revised = Participant.model_validate({**participant.model_dump(), **updates})
+    original = participant.model_dump()
+    if participant.questionnaire_complete and any(
+        updates[field] != original[field] for field in ("exclusions", "preferences", "preference_comment")
+    ):
+        updates["questionnaire_complete"] = False
+    revised = Participant.model_validate({**original, **updates})
     after.participants = [revised if p.id == participant_id else p for p in after.participants]
-    summary = "Участник обновил свою анкету" if self_edit else f"Организатор обновил анкету участника: {participant.name}"
-    persist_trip(db, before, after, user, "questionnaire_updated", summary)
+    persist_trip(db, before, after, user, "questionnaire_updated", "Участник обновил свою анкету")
+    from .outings import outing_records
+
+    for row in outing_records(db, trip_id):
+        outing = Trip.model_validate(row.payload)
+        if outing.status == "archived" or not any(person.id == participant_id for person in outing.participants):
+            continue
+        updated = outing.model_copy(deep=True)
+        current = find_participant(updated, participant_id)
+        for field in ("exclusions", "preferences", "preference_comment", "questionnaire_complete"):
+            setattr(current, field, getattr(revised, field))
+        persist_trip(db, outing, updated, user, "questionnaire_updated", "Участник обновил свою анкету")
     db.commit()
     return envelope(after, actor, db)
