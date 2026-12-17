@@ -32,7 +32,8 @@ describe('packing and shared-load rules', () => {
     const next = structuredClone(trip); next.participants.push({ ...next.participants[0], id: 'male', gender: 'male', load_factor: 1, base_weight_g: 12000 });
     expect(mealWeight(next.meals[0], next)).toBe(180);
   });
-  it('automatically derives female coefficient 0.7', () => expect(loadFactor(trip.participants[0])).toBe(0.7));
+  it('uses the saved category coefficient independently of gender', () =>
+    expect(loadFactor({ ...trip.participants[0], gender: 'male', load_factor: 0.6 })).toBe(0.6));
   it('excludes personal weight from distribution inputs', () => {
     const next = structuredClone(trip); next.participants[0].base_weight_g = 90000;
     expect(balanceKey(next)).toBe(balanceKey(trip));

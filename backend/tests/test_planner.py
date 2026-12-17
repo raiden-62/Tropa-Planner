@@ -24,10 +24,23 @@ def breakfast():
         Ingredient(id="meat", name="Мясо", grams=20, kcal_per_100=400, tags=["мясо"])])
 
 
-def test_automatic_coefficient():
+def test_legacy_participant_coefficient_is_preserved():
     assert Participant(name="Ж", gender="female").load_factor == .7
     assert Participant(name="Ж", gender="female", load_factor=2).load_factor == .7
     assert Participant(name="М", gender="male", load_factor=.7).load_factor == 1
+
+
+def test_manual_categories_set_targets_including_unassigned_cargo():
+    trip = Trip(
+        title="Тест", start_date="2027-07-01", end_date="2027-07-03",
+        participants=[Participant(id=key, name=key, gender="female", load_category=category)
+                      for key, category in [("a", "standard"), ("b", "light"), ("c", "lighter")]],
+        gear=[Gear(id="x", name="Вещь", weight_g=1200), Gear(id="y", name="Вещь", weight_g=1100)],
+        assignments={"gear_x": "a"}, locked_ids=["gear_x"],
+    )
+    report = present(trip)["summary"]
+    assert report["targets"] == {"a": 1000, "b": 700, "c": 600}
+    assert report["loads"]["a"] == 1200 and report["unassigned_g"] == 1100
 
 
 def test_weighted_shared_load_and_no_maximum():

@@ -70,6 +70,7 @@ def create_outing(trip_id: str, data: OutingInput, user: User = Depends(identity
     plan = Trip(
         id=new_id(), title=data.title, region=group.region, start_date=data.start_date, end_date=data.end_date,
         participants=[roster[key].model_copy(deep=True) for key in data.participant_ids],
+        carry_categories=group.carry_categories,
     )
     store_outing(db, trip_id, plan)
     record_event(db, trip_id, user, "outing_created", f"Создан выезд: {plan.title}")

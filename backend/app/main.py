@@ -162,7 +162,10 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             from .access import preserve_redacted_profiles
 
             preserve_redacted_profiles(db, member, before, trip)
-            if before.participants != trip.participants:
+            fields = {"load_factor", "load_category"}
+            if [person.model_dump(exclude=fields) for person in before.participants] != [
+                person.model_dump(exclude=fields) for person in trip.participants
+            ]:
                 raise HTTPException(422, "Состав выезда меняется через настройки выезда.")
         if not permissions_for(db, member) and before.equipment_offers == trip.equipment_offers:
             raise HTTPException(403, "Ваша роль не позволяет изменить этот раздел плана.")

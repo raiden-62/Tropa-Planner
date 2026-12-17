@@ -298,16 +298,14 @@ def present(trip: Trip, issues: list[dict] | None = None) -> dict:
     unknown_weights = [item["id"] for item in items if item["weight_g"] is None]
     weighed = [item for item in items if item["weight_g"] is not None]
     loads = {p.id: 0 for p in trip.participants}
-    locked = loads.copy()
-    locked_ids = set(trip.locked_ids)
     for item in weighed:
         person = trip.assignments.get(item["id"])
         if person in people:
             loads[person] += item["weight_g"]
-            if item["id"] in locked_ids:
-                locked[person] += item["weight_g"]
     valid = bool(trip.distribution_hash and items) and not unknown_weights and set(trip.assignments) == ids and trip.distribution_hash == fingerprint(trip, items)
-    goals = {} if unknown_weights else targets(trip, sum(i["weight_g"] for i in weighed), locked)
+    total = sum(i["weight_g"] for i in weighed)
+    factors = sum(p.load_factor for p in trip.participants)
+    goals = {p.id: total * p.load_factor / factors for p in trip.participants}
     if unknown_weights:
         warnings.append("Часть снаряжения без известного веса. Итоги неполные.")
     if not trip.meals:
@@ -327,6 +325,7 @@ def present(trip: Trip, issues: list[dict] | None = None) -> dict:
             "packed": sum(i["packed"] for i in items), "item_count": len(items),
             "kcal_per_person_day": rounded(Decimal(str(kcal["known"]))) if trip.meals and kcal["complete"] else None,
             "distribution_valid": valid, "loads": loads, "targets": {k: round(v) for k, v in goals.items()},
+            "unassigned_g": total - sum(loads.values()),
             "warnings": list(dict.fromkeys(warnings)),
         },
     }

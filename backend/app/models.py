@@ -24,14 +24,17 @@ class Participant(Model):
     base_weight_g: int = Field(default=6000, ge=0, le=100000)
     gender: Literal["male", "female", "unspecified"] = "unspecified"
     load_factor: float = Field(default=1, gt=0, le=3)
+    load_category: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     exclusions: list[Literal["мясо", "рыба", "молоко", "глютен", "орехи"]] = Field(default_factory=list, max_length=5)
     preferences: list[FoodPreference] = Field(default_factory=list, max_length=100)
     preference_comment: str = Field(default="", max_length=1000)
     questionnaire_complete: bool = False
 
     @model_validator(mode="after")
-    def automatic_load_factor(self):
-        self.load_factor = 0.7 if self.gender == "female" else 1.0
+    def validate_preferences(self):
+        if self.load_category is None:
+            # Preserve the effective weights of documents written before categories existed.
+            self.load_factor = 0.7 if self.gender == "female" else 1.0
         if len({(rule.kind, preference_key(rule.name)) for rule in self.preferences}) != len(self.preferences):
             raise ValueError("У продукта или блюда должна быть одна оценка")
         return self
@@ -102,6 +105,20 @@ class Gear(Model):
     equipment: GearDetails = Field(default_factory=GearDetails)
 
 
+class CarryCategory(Model):
+    id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=80)
+    factor: float = Field(ge=0.01, le=3)
+
+
+def default_carry_categories() -> list[CarryCategory]:
+    return [
+        CarryCategory(id="standard", name="М", factor=1),
+        CarryCategory(id="light", name="Ж1", factor=0.7),
+        CarryCategory(id="lighter", name="Ж2", factor=0.6),
+    ]
+
+
 class Trip(Model):
     schema_version: Literal[2] = 2
     id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
@@ -120,6 +137,7 @@ class Trip(Model):
     status: Literal["preparation", "finalized", "ready", "archived"] = "preparation"
     handoffs: list[str] = Field(default_factory=list, max_length=5000)
     participants: list[Participant] = Field(min_length=1, max_length=40)
+    carry_categories: list[CarryCategory] = Field(default_factory=default_carry_categories, min_length=1, max_length=20)
     meals: list[Meal] = Field(default_factory=list, max_length=480)
     products: list[Product] = Field(default_factory=list, max_length=200)
     recipes: list[Meal] = Field(default_factory=list, max_length=100)
@@ -174,6 +192,16 @@ class Trip(Model):
             raise ValueError("Продолжительность похода должна быть от 1 до 30 дней")
         if self.overnights is not None and self.overnights >= self.days:
             raise ValueError("Число ночёвок должно быть меньше длительности похода")
+        categories = {category.id: category.factor for category in self.carry_categories}
+        if len(categories) != len(self.carry_categories):
+            raise ValueError("Идентификаторы категорий должны быть уникальны")
+        for person in self.participants:
+            if person.load_category is None:
+                preferred = "light" if person.load_factor == 0.7 else "standard"
+                person.load_category = preferred if preferred in categories else self.carry_categories[0].id
+            if person.load_category not in categories:
+                raise ValueError("Выберите существующую категорию переноски участника")
+            person.load_factor = categories[person.load_category]
         for items in [self.participants, self.meals, self.gear]:
             ids = [item.id for item in items]
             if len(ids) != len(set(ids)):

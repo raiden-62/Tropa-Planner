@@ -5,9 +5,14 @@ import type { Itinerary } from './Itinerary';
 export const roles = ['Организатор', 'Завпит', 'Завснар', 'Ремонтник', 'Медик', 'Участник'] as const;
 export const categories = ['Лагерь', 'Кухня', 'Топливо', 'Ремнабор', 'Аптечка', 'Другое'] as const;
 export const foodTags = ['мясо', 'рыба', 'молоко', 'глютен', 'орехи'] as const;
+export type CarryCategory = { id: string; name: string; factor: number };
+export const defaultCarryCategories: CarryCategory[] = [
+  { id: 'standard', name: 'М', factor: 1 }, { id: 'light', name: 'Ж1', factor: 0.7 }, { id: 'lighter', name: 'Ж2', factor: 0.6 },
+];
 export type Participant = {
   id: string; name: string; role: typeof roles[number]; base_weight_g: number;
   gender: 'male' | 'female' | 'unspecified'; load_factor: number; exclusions?: (typeof foodTags[number])[]; exclusions_hidden?: boolean;
+  load_category?: string | null;
   preferences?: { kind: 'product' | 'meal'; name: string; rating: 'love' | 'eat' | 'dislike' | 'untried' | 'avoid' | 'allergy' }[];
   preference_comment?: string; questionnaire_complete?: boolean;
 };
@@ -29,6 +34,7 @@ export type Trip = {
   overnights?: number | null; season?: Season; conditions?: string; hot_meals?: HotMeals; route_url?: string | null;
   status?: TripStatus; handoffs?: string[];
   itinerary?: Itinerary;
+  carry_categories?: CarryCategory[];
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;
 } & TripFoodFields;
 export type Cargo = { id: string; name: string; category: string; weight_g: number | null; packed: boolean; kind: 'food' | 'gear'; product?: string; scope?: 'meal' | 'shared' | 'reserve'; content_g?: number; packaging_g?: number; uses?: { day: number; kind: string; meal: string; grams: number }[]; packer_id?: string | null; portioned?: boolean; handed_over?: boolean };

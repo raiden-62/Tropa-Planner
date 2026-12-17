@@ -53,15 +53,16 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
   </Modal>;
 }
 
-export function ParticipantEditor({ participant, close, submit }: { participant: Participant | null; close: () => void; submit: (p: Participant) => void }) {
-  const [p, set] = useState<Participant>(() => participant ? structuredClone(participant) : { id: uid(), name: '', role: 'Участник', base_weight_g: 6000, gender: 'unspecified', load_factor: 1, exclusions: [] });
+export function ParticipantEditor({ participant, carryCategories, close, submit }: { participant: Participant | null; carryCategories: NonNullable<Trip['carry_categories']>; close: () => void; submit: (p: Participant) => void }) {
+  const [p, set] = useState<Participant>(() => participant ? structuredClone(participant) : { id: uid(), name: '', role: 'Участник', base_weight_g: 6000, gender: 'unspecified', load_factor: carryCategories[0].factor, load_category: carryCategories[0].id, exclusions: [] });
   return <Modal title={participant ? 'Участник похода' : 'Добавить участника'} close={close}>
     <form onSubmit={e => { e.preventDefault(); submit(p); }}><div className="form-fields">
       <label>Имя<input autoFocus required maxLength={80} value={p.name} onChange={e => set({ ...p, name: e.target.value })} placeholder="Как зовут участника" /></label>
       <label>Обязанность в группе<select value={p.role} onChange={e => set({ ...p, role: e.target.value as Participant['role'] })}>{roles.map(r => <option key={r}>{r}</option>)}</select></label>
-      <label>Пол<select value={p.gender} onChange={e => { const gender = e.target.value as Participant['gender']; set({ ...p, gender, load_factor: gender === 'female' ? 0.7 : 1 }); }}><option value="unspecified">Не указан</option><option value="male">Мужчина</option><option value="female">Женщина</option></select></label>
-      <div className="coefficient-note"><span>Коэффициент общей нагрузки</span><strong>× {p.gender === 'female' ? '0,7' : '1'}</strong></div>
-      <p className="form-help">Для женщины автоматически 0,7, для остальных — 1. Порции у всех одинаковые.</p>
+      <label>Пол<select value={p.gender} onChange={e => set({ ...p, gender: e.target.value as Participant['gender'] })}><option value="unspecified">Не указан</option><option value="male">Мужчина</option><option value="female">Женщина</option></select></label>
+      <label>Категория переноски<select value={p.load_category ?? carryCategories[0].id} onChange={e => set({ ...p, load_category: e.target.value })}>
+        {carryCategories.map(category => <option key={category.id} value={category.id}>{category.name} · × {category.factor.toLocaleString('ru-RU')}</option>)}
+      </select></label>
       <label>Личные вещи и вода, кг<input type="number" min={0} max={100} step={0.1} required value={p.base_weight_g / 1000} onChange={e => set({ ...p, base_weight_g: Math.round(Number(e.target.value) * 1000) })} /></label>
       <p className="form-help">Личный вес показан для справки и не влияет на распределение общего груза.</p>
       <div><span className="field-label">Исключить из общего меню</span><div className="choice-chips">{foodTags.map(tag => <label key={tag} className={(p.exclusions || []).includes(tag) ? 'choice selected' : 'choice'}><input type="checkbox" checked={(p.exclusions || []).includes(tag)} onChange={e => set({ ...p, exclusions: e.target.checked ? [...(p.exclusions || []), tag] : (p.exclusions || []).filter(x => x !== tag) })} />{tag}</label>)}</div></div>

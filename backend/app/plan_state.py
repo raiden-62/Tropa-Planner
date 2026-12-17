@@ -15,7 +15,7 @@ STATUS_FIELDS = {"version", "status"}
 PREPARATION_ACTIONS = {"task_completed", "trip_status"}
 PLAN_SECTIONS = {
     "Условия похода": {"title", "region", "start_date", "end_date", "overnights", "season", "conditions", "notes", "hot_meals", "route_url", "itinerary"},
-    "Участники": {"participants"},
+    "Участники": {"participants", "carry_categories"},
     "Меню и каталог": {"meals", "skipped_meals", "recipes", "products", "nutrition_targets", "use_builtin_recipes"},
     "Закупка и фасовка": {"purchase_settings", "food_packing"},
     "Снаряжение и топливо": {"gear", "equipment_rules", "equipment_sets", "equipment_offers", "fuel_plan"},

@@ -109,7 +109,7 @@ def accept_invitation(data: AcceptInput, user: User = Depends(identity), db: Ses
     else:
         if len(trip.participants) >= 40:
             raise HTTPException(409, "В походе уже 40 участников")
-        participant = Participant(name=user.name)
+        participant = Participant(name=user.name, load_category=trip.carry_categories[0].id, load_factor=trip.carry_categories[0].factor)
         participant_id = participant.id
         trip.participants.append(participant)
         trip.distribution_hash = None

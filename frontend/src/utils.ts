@@ -6,7 +6,7 @@ export const weight = (grams: number | null | undefined) => grams == null ? 'В�
 export const daysCount = (trip: Pick<Trip, 'start_date' | 'end_date'>) => Math.round((Date.parse(trip.end_date) - Date.parse(trip.start_date)) / 86400000) + 1;
 export const productKey = foodProductKey;
 export const defaultShared = (name: string) => /^(соль|сахар|масло|сухое молоко|молоко сухое|специи|приправы|чай)$/.test(productKey(name)) || /^(масло|чай|специи|приправы) /.test(productKey(name));
-export const loadFactor = (p: Trip['participants'][number]) => p.gender === 'female' ? 0.7 : 1;
+export const loadFactor = (p: Trip['participants'][number]) => p.load_factor;
 export const mealWeight = (meal: Trip['meals'][number], trip: Trip) => meal.ingredients.reduce((sum, item) => sum + roundGrams(item.grams * eaterCount(trip, meal)), 0);
 export function getCargo(trip: Trip): Cargo[] {
   const food = new Map<string, Cargo>();

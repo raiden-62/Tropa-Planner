@@ -70,7 +70,7 @@ def test_private_questionnaires_and_profile_write_access(tmp_path):
         result = organizer.put(f"{path}/members/a/questionnaire", json=secret)
         assert result.status_code == 200, result.text
         assert result.json()["access"]["questionnaires_pending"] == ["b"]
-        assert result.json()["trip"]["participants"][0]["load_factor"] == 0.7
+        assert result.json()["trip"]["participants"][0]["load_factor"] == 1
         assert "Личная заметка" not in member.get(path).text
         assert "preferences" not in get_trip(member, path)["participants"][0]
         assert member.put(f"{path}/members/a/questionnaire", json=secret).status_code == 403
