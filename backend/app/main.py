@@ -31,6 +31,7 @@ from .expenses import router as expense_router
 from .medical import router as medical_router
 from .todos import router as todo_router
 from .personal_kit import router as personal_kit_router
+from .templates import TemplateInput, build_template
 
 
 def create_app(database_url: str | None = None, seed: bool = True, initial_trips_file: str | None = None, *, demo_mode: bool | None = None) -> FastAPI:
@@ -123,8 +124,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     def get_food_catalog(user: User = Depends(identity)):
         return food_catalog()
 
-    @app.post("/api/trips", status_code=201, tags=["Походы"])
-    def create_trip(trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
+    def save_new_trip(trip: Trip, user: User, db: Session):
         def existing_response():
             saved = db.get(TripRecord, trip.id)
             owner = db.get(Membership, (trip.id, user.id))
@@ -149,6 +149,18 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             db.rollback()
             return existing_response()
         return envelope(trip, member, db)
+
+    @app.post("/api/trips", status_code=201, tags=["Походы"])
+    def create_trip(trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
+        return save_new_trip(trip, user, db)
+
+    @app.post("/api/trips/{source_id}/copy", status_code=201, tags=["Походы"])
+    def copy_trip(source_id: str, data: TemplateInput, user: User = Depends(identity), db: Session = Depends(database)):
+        membership(db, source_id, user.id, edit=True)
+        if source_id == data.id:
+            raise HTTPException(422, "Выберите новый ID похода.")
+        source = Trip.model_validate(db.get(TripRecord, source_id).payload)
+        return save_new_trip(build_template(source, data, user.name), user, db)
 
     @app.get("/api/trips/{trip_id}", tags=["Походы"])
     def get_trip(trip_id: str, user: User = Depends(identity), db: Session = Depends(database)):

@@ -5,6 +5,7 @@ import { CarryCategories } from './CarryCategories';
 import { Medical } from './Medical';
 import { Todos } from './Todos';
 import { PersonalKit } from './PersonalKit';
+import { TripTemplate } from './TripTemplate';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Backpack, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleCheck, ClipboardList, Compass, CookingPot, Footprints, History, LayoutDashboard, Leaf, LockKeyhole, MapPin, Menu, Mountain, Pencil, Plus, RefreshCw, Scale, Search, Settings2, Sparkles, Tent, UnlockKeyhole, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -244,7 +245,10 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     <main className="main">
       <header className="topbar"><div className="breadcrumbs"><button className="icon-button mobile-menu" aria-label="Открыть навигацию" onClick={() => setMobileNav(true)}><Menu size={21} /></button><span className="breadcrumb-root">Мои походы</span><ChevronRight size={14} /><strong>{navigation.find(n => n.id === view)?.label}</strong></div><div className="topbar-end"><span className={`save-state ${dirty ? 'unsaved' : ''}`}><span />{dirty ? 'Есть изменения' : 'Всё сохранено'}</span><button className="button secondary" disabled={busy} onClick={() => { void refresh(); }}><RefreshCw size={15} />Обновить</button></div></header>
       <div className="page-content">
-        {view === 'overview' && trip && canEdit && !isOuting && !dirty && !busy && <OutingForm key={trip.id} trip={trip} onCreated={applySaved} />}
+        {view === 'overview' && trip && !isOuting && !dirty && !busy && <div className="toolbar">
+          {canEdit && <OutingForm key={trip.id} trip={trip} onCreated={applySaved} />}
+          {data?.access.role === 'organizer' && <TripTemplate key={`template-${trip.id}`} trip={trip} onCreated={applySaved} />}
+        </div>}
         {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="Закрыть сообщение"><X size={17} /></button></div>}
         {!trip ? <div className="loading-panel"><Mountain size={44} strokeWidth={1.2} /><h2>{error ? 'Не удалось загрузить походы' : loaded ? 'Начнём новый поход?' : 'Прокладываем тропу…'}</h2>{loaded && !error && <><p>Создайте поход или откройте ссылку-приглашение от организатора.</p><button className="button primary" onClick={() => setModal('new')}>Создать поход</button></>}{error && <button className="button primary" onClick={() => window.location.reload()}>Повторить подключение</button>}</div> : <>
           <div className="page-heading"><div><div className="eyebrow">ПЛАНИРУЕМ ВМЕСТЕ</div><h1>{view === 'overview' ? 'Хороший поход начинается здесь' : navigation.find(n => n.id === view)?.label}</h1><p>{({ overview: 'Один план для всей группы. От первой идеи до собранного рюкзака.', participants: 'Каждый важен. Учтём обязанности, привычки и комфортную нагрузку.', food: 'Вкусно, сытно и без лишнего веса. Меню на каждый день пути.', gear: 'Всё необходимое для маршрута — и ничего случайного.', balance: 'Общий груз, переносчики и целевые доли.', tasks: 'Покупки, фасовка и груз, назначенные участникам.', history: 'Предложения группы и изменения сохранённого плана.', route: 'Ходовые итоги считаются отдельно от переездов.', expenses: 'В баланс входят проведённые покупки.', medical: 'Черновик доступен автору.' })[view]}</p></div><div className="heading-actions"><button className="button secondary export-button" onClick={() => setModal('export')}><ArrowDownToLine size={16} /><span>Экспорт</span></button><EditButton allowed={active} className="button primary" onClick={save} disabled={!dirty || busy}><Check size={17} />{busy ? 'Подождите…' : 'Сохранить'}</EditButton></div></div>
