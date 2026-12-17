@@ -32,6 +32,33 @@ class Stage(BaseModel):
         return self
 
 
+class RouteObstacle(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+    id: str = Field(default_factory=lambda: uuid4().hex)
+    name: str = Field(min_length=1, max_length=120)
+    extent: Literal["local", "extended"] = "local"
+    grade: str = Field(default="", max_length=30)
+    count: int = Field(default=1, ge=1, le=500)
+    points_each: float | None = Field(default=None, ge=0, le=10000)
+
+
+class RouteAssessment(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+    methodology: str = Field(default="", max_length=120)
+    category: Literal["I", "II", "III", "IV", "V", "VI"] | None = None
+    autonomy_days: int | None = Field(default=None, ge=0, le=30)
+    regional_factor: float | None = Field(default=None, gt=0, le=100)
+    elevation_factor: float | None = Field(default=None, gt=0, le=100)
+    overall_score: float | None = Field(default=None, ge=0, le=100000)
+    obstacles: list[RouteObstacle] = Field(default_factory=list, max_length=80)
+
+    @model_validator(mode="after")
+    def unique_obstacles(self):
+        if len({item.id for item in self.obstacles}) != len(self.obstacles):
+            raise ValueError("Идентификаторы препятствий должны быть уникальны")
+        return self
+
+
 class Itinerary(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
 
@@ -39,6 +66,7 @@ class Itinerary(BaseModel):
     simplified_route: str = Field(default="", max_length=4000)
     map_scale: float = Field(default=1.05, gt=0, le=100)
     stages: list[Stage] = Field(default_factory=list, max_length=200)
+    assessment: RouteAssessment = Field(default_factory=RouteAssessment)
 
     @model_validator(mode="after")
     def unique_stages(self):
@@ -69,4 +97,6 @@ def itinerary_report(itinerary: Itinerary):
         "stages": [{key: float(value) if isinstance(value, Decimal) else value for key, value in stage.items()} for stage in stages],
         "all": totals(stages),
         "hiking": totals([stage for stage in stages if stage["hiking"]]),
+        "obstacle_points": sum(item.count * item.points_each for item in itinerary.assessment.obstacles if item.points_each is not None),
+        "obstacles_without_points": sum(item.points_each is None for item in itinerary.assessment.obstacles),
     }

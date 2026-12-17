@@ -21,7 +21,8 @@ function useSurvey() {
   return { sections, error };
 }
 
-const answered = (answer: SurveyAnswer | undefined) => !!(answer?.rating || answer?.text?.trim());
+const answered = (answer: SurveyAnswer | undefined, kind: 'text' | 'rating') =>
+  kind === 'rating' ? !!answer?.rating : !!answer?.text?.trim();
 
 export function FoodSurvey({ answers, update }: { answers: Record<string, SurveyAnswer>; update: (value: Record<string, SurveyAnswer>) => void }) {
   const { sections, error } = useSurvey();
@@ -32,12 +33,12 @@ export function FoodSurvey({ answers, update }: { answers: Record<string, Survey
 
   function setAnswer(id: string, patch: SurveyAnswer) {
     const next = { ...answers, [id]: { ...answers[id], ...patch } };
-    if (!answered(next[id])) delete next[id];
+    if (!next[id].rating && !next[id].text?.trim()) delete next[id];
     update(next);
   }
 
   function nextBlank() {
-    const first = sections.findIndex(current => current.questions.some(question => !answered(answers[question.id])));
+    const first = sections.findIndex(current => current.questions.some(question => !answered(answers[question.id], question.kind)));
     if (first < 0) return;
     setSelected(first);
     setUnansweredOnly(true);
@@ -47,7 +48,7 @@ export function FoodSurvey({ answers, update }: { answers: Record<string, Survey
     <h3>Пищевой опросник</h3>
     {error && <p role="alert">{error}</p>}
     {section && <>
-      <p>Ответов {allQuestions.filter(question => answered(answers[question.id])).length} из {allQuestions.length}</p>
+      <p>Ответов {allQuestions.filter(question => answered(answers[question.id], question.kind)).length} из {allQuestions.length}</p>
       <div className="toolbar">
         <label>Раздел <select value={selected} onChange={e => setSelected(Number(e.target.value))}>
           {sections.map((group, index) => <option key={group.title} value={index}>{group.title}</option>)}
@@ -56,7 +57,7 @@ export function FoodSurvey({ answers, update }: { answers: Record<string, Survey
         <button type="button" className="button secondary" onClick={nextBlank}>К следующему пропуску</button>
       </div>
       {section.guidance && <p>{section.guidance}</p>}
-      {section.questions.filter(question => !unansweredOnly || !answered(answers[question.id])).map(question => <div className="form-row" key={question.id}>
+      {section.questions.filter(question => !unansweredOnly || !answered(answers[question.id], question.kind)).map(question => <div className="form-row" key={question.id}>
         {question.kind === 'rating' && <label>{question.prompt} <select value={answers[question.id]?.rating ?? ''} onChange={e => {
           setAnswer(question.id, { rating: (e.target.value || null) as SurveyAnswer['rating'] });
         }}>
@@ -90,7 +91,7 @@ export function FoodSurveyReport({ participants }: { participants: Participant[]
             return <td key={rating}>{question.kind === 'text' ? '—' : rating === 'allergy' || rating === 'avoid'
               ? people.map(person => person.name).join(', ') || '—' : people.length}</td>;
           })}
-          <td>{responses.filter(row => !answered(row.answer)).length}</td>
+          <td>{responses.filter(row => !answered(row.answer, question.kind)).length}</td>
           <td>{responses.filter(row => row.answer?.text).map((row, index) => <div key={index}>{row.name} · {row.answer?.text}</div>)}</td>
         </tr>;
       })}</tbody></table></div>
