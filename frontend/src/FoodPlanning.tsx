@@ -3,12 +3,14 @@ import { FoodMealEditor, nutritionInputs } from './FoodMealEditor';
 import { Modal } from './Editors';
 import Packing from './Packing';
 import { FoodMatrix } from './FoodMatrix';
+import { ShortFoodGrid } from './ShortFoodGrid';
+import LoadBreakdown from './LoadBreakdown';
 import { Mixtures, type MixtureReport } from './Mixtures';
-import { defaultPurchase, eaterCount, emptyTargets, foodProductKey, nutritionFields, nutritionTotals, portionNorm, shoppingRows } from './food';
+import { defaultPurchase, eaterCount, emptyTargets, foodDayPeople, foodMealPeople, foodProductKey, nutritionFields, nutritionTotals, portionNorm, shoppingRows } from './food';
 import { mealKinds, nutrientKeys } from './foodTypes';
 import type { FoodCatalogData, NutritionTargets, Product, PurchaseSettings, ShoppingRow } from './foodTypes';
-import type { Cargo, Meal, Trip } from './types';
-import { daysCount, mealWeight, request, weight } from './utils';
+import { uid, type Cargo, type Meal, type Trip } from './types';
+import { daysCount, getCargo, mealWeight, request, weight } from './utils';
 import './food.css';
 
 type Props = {
@@ -25,7 +27,7 @@ type Props = {
 };
 
 const EMPTY_CATALOG: FoodCatalogData = { products: [], recipes: [] };
-type FoodView = 'menu' | 'shopping' | 'packing' | 'catalog' | 'norms';
+export type FoodView = 'menu' | 'shopping' | 'packing' | 'catalog' | 'norms' | 'load';
 type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; day?: number }
   | { kind: 'product'; product?: Product }
   | { kind: 'purchase'; row?: ShoppingRow }
@@ -35,11 +37,14 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
   const [view, setView] = useState<FoodView>('menu');
   const [selectedDay, setDay] = useState(1);
   const [matrix, setMatrix] = useState(true);
+  const [slot, setSlot] = useState<Meal['kind']>('Завтрак');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [catalog, setCatalog] = useState(EMPTY_CATALOG);
   const [error, setError] = useState('');
   const days = daysCount(trip);
   const day = Math.min(days, selectedDay);
+  const attendance = foodDayPeople(trip, day);
+  const personDays = Array.from({ length: days }, (_, index) => foodDayPeople(trip, index + 1).length).reduce((sum, count) => sum + count, 0);
 
   useEffect(() => {
     let active = true;
@@ -76,7 +81,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
   return <section className="food-planning">
     <div className="toolbar">
       <div className="segmented" aria-label="Разделы питания">
-        {([['menu', 'Меню'], ['shopping', 'Закупка'], ['packing', 'Раскладка'], ['norms', 'Нормы'], ['catalog', 'Каталог']] as const).map(([id, label]) =>
+        {([['menu', 'Меню'], ['packing', 'Фасовка'], ['shopping', 'Закупка'], ['load', days < 4 ? 'Кто несёт' : 'Нагрузка'], ['norms', 'Нормы'], ['catalog', 'Продукты и рецепты']] as const).map(([id, label]) =>
           <button key={id} className={view === id ? 'selected' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
       </div>
       {generate && <button className="button primary" onClick={generate}>Сравнить варианты</button>}
@@ -84,6 +89,40 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     {error && <p className="error-banner" role="alert">{error}</p>}
     {view === 'menu' && <>
       {!!trip.meal_reserve?.meals.length && <p>В резерве блюд: {trip.meal_reserve.meals.length}. Чтобы вернуть их в меню, расширьте даты похода.</p>}
+      <details className="panel workflow-panel">
+        <summary>Едоки по дням</summary>
+        <label>День <select aria-label="День питания" value={day} onChange={event => setDay(Number(event.target.value))}>
+          {Array.from({ length: days }, (_, index) => <option key={index + 1} value={index + 1}>День {index + 1} · {foodDayPeople(trip, index + 1).length} чел.</option>)}
+        </select></label>
+        <div className="choice-chips">{trip.participants.map(person => <label className="choice" key={person.id}>
+          <input type="checkbox" checked={attendance.includes(person.id)} disabled={!canEdit} onChange={event => {
+            const checked = event.target.checked;
+            edit(draft => {
+              const days = draft.food_attendance ??= {};
+              days[day] = checked ? [...attendance, person.id] : attendance.filter(id => id !== person.id);
+              if (days[day].length === draft.participants.length) delete days[day];
+            });
+          }} />{person.name}
+        </label>)}</div>
+      </details>
+      {days < 4 && <>
+        {canEdit && <div className="toolbar">
+          <label>День <select value={day} onChange={event => setDay(Number(event.target.value))}>
+            {Array.from({ length: days }, (_, index) => <option value={index + 1} key={index}>День {index + 1}</option>)}
+          </select></label>
+          <label>Приём <select value={slot} onChange={event => setSlot(event.target.value as Meal['kind'])}>
+            {mealKinds.map(kind => <option key={kind}>{kind}</option>)}
+          </select></label>
+          <button className="button primary" disabled={skipped(day, slot)} onClick={() => setDialog({ kind: 'meal', meal: null, slot, day })}>Добавить приём</button>
+        </div>}
+        <ShortFoodGrid trip={trip} products={products} canEdit={canEdit} canBalance={canBalance} edit={edit}
+          openMeal={meal => setDialog({ kind: 'meal', meal, slot: meal.kind, day: meal.day })}
+          addProduct={meal => {
+            if (meal.ingredients.length >= 30) return;
+            const ingredient = { id: uid(), name: '', grams: 80, tags: [], kcal_per_100: null, carry_mode: 'meal' as const, composition_known: false };
+            setDialog({ kind: 'meal', meal: { ...meal, ingredients: [...meal.ingredients, ingredient] }, slot: meal.kind, day: meal.day });
+          }} onAddExtra={() => setDialog({ kind: 'purchase' })} />
+      </>}
       {days >= 4 && <div className="toolbar"><button className="button secondary" onClick={() => setMatrix(!matrix)}>{matrix ? 'Список' : 'Таблица'}</button>
         <label>Начало второго периода <select disabled={!canEdit} value={trip.food_second_period_day ?? ''} onChange={event => {
           const value = event.target.value;
@@ -102,6 +141,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
         if (norm.first_g == null && norm.second_g == null) delete norms[key];
         else norms[key] = norm;
       }) : undefined} />}
+      <details open={days >= 4 ? !matrix : false} className="menu-day"><summary>Блюда и порции по дням</summary>
       {(days < 4 ? Array.from({ length: days }, (_, index) => index + 1) : [day]).map(menuDay => <section key={menuDay} className="menu-day">
       <h2>День {menuDay}</h2>
       <div className="food-grid">
@@ -113,7 +153,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
               <div><h3>{meal.title}</h3>
                 <p>{eaterCount(trip, meal)} чел. · {weight(mealWeight(meal, trip))} · {meal.requires_heat ?? meal.cooking_minutes > 0 ? `Нагрев, ${meal.cooking_minutes} мин` : 'Без нагрева'}</p>
                 <details><summary>Ингредиенты и едоки</summary>
-                  <p>{meal.eater_ids ? trip.participants.filter(person => meal.eater_ids?.includes(person.id)).map(person => person.name).join(', ') : 'Вся группа'}</p>
+                  <p>{trip.participants.filter(person => foodMealPeople(trip, meal).includes(person.id)).map(person => person.name).join(', ') || 'Нет едоков'}</p>
                   <ul>{meal.ingredients.map(item => <li key={item.id}>{item.name} · {weight(portionNorm(trip, meal, item))} на порцию
                     {item.weight_override_g != null && ` · вручную ${weight(item.weight_override_g)} · расчёт ${weight(portionNorm(trip, meal, item) * (item.eater_count_override ?? eaterCount(trip, meal)))}`}
                     {item.packing_note && ` · ${item.packing_note}`}
@@ -132,10 +172,13 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
         })}
       </div>
       </section>)}
+      </details>
       <section className="panel workflow-panel"><h2>Пищевая ценность</h2>
         <h3>День {day} · на всю группу</h3><NutritionValues trip={trip} meals={dailyMeals} mixtures={mixtures} />
         <h3>Весь поход · на всю группу</h3><NutritionValues trip={trip} meals={trip.meals} mixtures={mixtures} />
-        <h3>В среднем на человека в день</h3><NutritionValues trip={trip} meals={trip.meals} mixtures={mixtures} divisor={trip.participants.length * days} targets={trip.nutrition_targets} />
+        <h3>В среднем на человека в день</h3>{personDays
+          ? <NutritionValues trip={trip} meals={trip.meals} mixtures={mixtures} divisor={personDays} targets={trip.nutrition_targets} />
+          : <p>Нет состава.</p>}
         {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'targets' })}>Задать целевые диапазоны</button>}
       </section>
     </>}
@@ -169,6 +212,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       {days >= 4 && <FoodMatrix trip={trip} packing onSelect={setDay} />}
       <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay} splitPackage={splitPackage} />
     </>}
+    {view === 'load' && <LoadBreakdown trip={trip} cargo={getCargo(trip)} />}
     {view === 'norms' && <RecipeNorms recipes={recipes} edit={canEdit ? recipe => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind }) : undefined} />}
     {view === 'catalog' && <><Mixtures recipes={trip.food_mixtures ?? []} reports={mixtures} editable={canEdit}
       update={value => edit(draft => { draft.food_mixtures = value; }, false)} task={preparationTask} />
@@ -193,6 +237,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
     {canEdit && editMeal && <FoodMealEditor
       meal={editMeal.meal} kind={editMeal.slot} day={editMeal.day ?? 1}
       normFor={editMeal.kind === 'meal' ? (meal, item) => portionNorm(trip, meal, item) : undefined}
+      attendance={editMeal.kind === 'meal' ? foodDayPeople(trip, editMeal.day ?? 1) : undefined}
       participants={trip.participants} otherMeals={trip.meals} products={products} recipes={recipes} catalogMode={editMeal.kind === 'recipe'} close={close}
       submit={meal => {
         edit(draft => {

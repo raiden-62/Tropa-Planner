@@ -171,6 +171,9 @@ def update_shared_access(trip_id: str, data: SharedSettings, user: User = Depend
 
 
 def prune_participant(trip: Trip, participant_id: str, unassign: bool):
+    trip.food_attendance = {
+        day: [person for person in roster if person != participant_id] for day, roster in trip.food_attendance.items()
+    }
     carrier = any(person == participant_id for person in trip.assignments.values())
     purchases = [row for row in getattr(trip, "purchase_settings", {}).values() if row.buyer_id == participant_id]
     packing = [row for row in trip.food_packing.values() if getattr(row, "packer_id", None) == participant_id]

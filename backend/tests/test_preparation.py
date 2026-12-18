@@ -49,6 +49,25 @@ def test_shopping_reserve_and_unknown_nutrition_exact_acceptance_values():
     assert shopping_rows(trip)[0]["grams"] == 560
 
 
+def test_daily_attendance_drives_automatic_portions_and_person_day_totals():
+    first = breakfast()
+    first.ingredients[0].kcal_per_100 = 100
+    second = first.model_copy(deep=True, update={"id": "meal-b", "day": 2})
+    trip = new_trip(
+        participants=[Participant(id="a", name="А"), Participant(id="b", name="Б")],
+        food_attendance={1: ["a"], 2: []},
+        meals=[first, second],
+    )
+    assert [row["content_g"] for row in cargo(trip)] == [80, 0]
+    assert cargo(trip)[1]["weight_g"] == 0
+    totals = nutrition_summary(trip)
+    assert totals["person_days"] == 1
+    assert totals["per_person_day"]["kcal"]["known"] == 80
+    trip.meals[1].ingredients[0].eater_count_override = 2
+    assert [row["content_g"] for row in cargo(trip)] == [80, 160]
+    assert nutrition_summary(trip)["person_days"] == 1
+
+
 def test_tent_parts_and_configurable_fuel_do_not_double_count():
     tent = EquipmentSet(id="tent", name="Палатка", category="Лагерь", seats=2,
                         parts=[EquipmentPart(id=str(index), name=name, weight_g=grams, found=True) for index, (name, grams) in enumerate(

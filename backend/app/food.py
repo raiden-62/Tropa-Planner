@@ -1,7 +1,7 @@
 from collections import defaultdict
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
-from .food_models import PurchaseSettings, eater_count, ingredient_mass, key_for_product, metric_value, reserve_amount
+from .food_models import PurchaseSettings, day_people, eater_count, ingredient_mass, key_for_product, meal_people, metric_value, reserve_amount
 from .mixtures import mixture_report
 
 
@@ -33,10 +33,7 @@ def meal_issues(trip, mixtures=None):
     mixtures = derived_mixtures(trip) if mixtures is None else mixtures
     restricted = {person.id: person for person in trip.participants if has_food_restrictions(person)}
     for meal in trip.meals:
-        eaters = restricted.values() if meal.eater_ids is None else (
-            restricted[person_id] for person_id in meal.eater_ids if person_id in restricted
-        )
-        eaters = tuple(eaters)
+        eaters = tuple(restricted[person_id] for person_id in meal_people(trip, meal) if person_id in restricted)
         heated = meal.requires_heat if meal.requires_heat is not None else meal.cooking_minutes > 0
         if heated and (trip.hot_meals == "none" or trip.hot_meals == "breakfast_dinner" and meal.kind not in {"Завтрак", "Ужин"}):
             issues.append({
@@ -136,6 +133,8 @@ def nutrition_summary(trip, mixtures=None):
         for item in meal.ingredients:
             grams = portion_measure(meal, item, trip)
             mass += grams
+            if not grams:
+                continue
             mixture = mixtures.get(key_for_product(item.name))
             for key, (field, _) in NUTRIENTS.items():
                 value = mixture["nutrition"][field] if mixture else getattr(item, field)
@@ -147,13 +146,14 @@ def nutrition_summary(trip, mixtures=None):
         add_nutrition(days[meal.day], values)
         meals[meal.id] = {"grams": precise(mass), "eaters": eater_count(trip, meal), "values": nutrition_values(values)}
 
-    per_person_day = nutrition_values(totals, max(1, len(trip.participants) * trip.days))
+    person_days = sum(len(day_people(trip, day)) for day in range(1, trip.days + 1))
+    per_person_day = nutrition_values(totals, max(1, person_days))
     comparisons = {}
     for key, metric in per_person_day.items():
         limits = getattr(trip.nutrition_targets, key)
         if limits.minimum is None and limits.maximum is None:
             continue
-        if not trip.meals or not metric["complete"]:
+        if not trip.meals or not person_days or not metric["complete"]:
             result = "unknown"
         elif limits.minimum is not None and metric["known"] < limits.minimum:
             result = "below"
@@ -165,7 +165,7 @@ def nutrition_summary(trip, mixtures=None):
     return {
         "totals": nutrition_values(totals),
         "days": {day: nutrition_values(values) for day, values in sorted(days.items())},
-        "meals": meals, "per_person_day": per_person_day, "comparisons": comparisons,
+        "meals": meals, "per_person_day": per_person_day, "person_days": person_days, "comparisons": comparisons,
     }
 
 

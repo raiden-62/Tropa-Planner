@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from .access import permissions_for, preserve_redacted_profiles
 
 
-FOOD_FIELDS = {"meals", "products", "recipes", "purchase_settings", "nutrition_targets", "skipped_meals", "use_builtin_recipes", "food_norms", "food_second_period_day", "food_mixtures"}
+FOOD_FIELDS = {"meals", "products", "recipes", "purchase_settings", "nutrition_targets", "skipped_meals", "use_builtin_recipes", "food_norms", "food_second_period_day", "food_mixtures", "food_attendance"}
 GEAR_FIELDS = {"fuel_plan", "equipment_rules"}
 GEAR_CATEGORY_PERMISSIONS = {"Ремнабор": "repair", "Аптечка": "first_aid"}
 

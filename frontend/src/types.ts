@@ -54,6 +54,7 @@ export type Trip = {
   meal_reserve?: MealReserve;
   food_norms?: Record<string, PortionNorm>;
   food_second_period_day?: number | null;
+  food_attendance?: Record<number, string[]>;
   food_mixtures?: Mixture[];
   carry_categories?: CarryCategory[];
   equipment_offers?: EquipmentOffer[]; equipment_sets?: EquipmentSet[]; fuel_plan?: FuelPlan; equipment_rules?: EquipmentRules;

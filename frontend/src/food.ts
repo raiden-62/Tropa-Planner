@@ -4,7 +4,12 @@ import type { NutrientKey, NutritionTargets, PurchaseSettings, ShoppingRow } fro
 import type { MixtureReport } from './Mixtures';
 
 export const foodProductKey = (name: string) => name.toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ');
-export const eaterCount = (trip: Trip, meal: Meal) => meal.eater_ids?.length ?? trip.participants.length;
+export const foodDayPeople = (trip: Trip, day: number) => trip.food_attendance?.[day] ?? trip.participants.map(person => person.id);
+export function foodMealPeople(trip: Trip, meal: Meal) {
+  const attending = foodDayPeople(trip, meal.day);
+  return meal.eater_ids == null ? attending : meal.eater_ids.filter(id => attending.includes(id));
+}
+export const eaterCount = (trip: Trip, meal: Meal) => foodMealPeople(trip, meal).length;
 export const foodNormKey = (kind: Meal['kind'], product: string) => `${kind}:${foodProductKey(product)}`;
 export function portionNorm(trip: Trip, meal: Meal, item: Ingredient) {
   const norm = trip.food_norms?.[foodNormKey(meal.kind, item.name)];
@@ -73,11 +78,13 @@ export function nutritionTotals(trip: Trip, meals = trip.meals, mixtures: Record
   const result = { kcal: value(), protein: value(), fat: value(), carbs: value() };
   for (const meal of meals) {
     for (const ingredient of meal.ingredients) {
+      const grams = ingredientMass(trip, meal, ingredient);
+      if (!grams) continue;
       for (const key of nutrientKeys) {
         const values = mixtures[foodProductKey(ingredient.name)]?.nutrition ?? ingredient;
         const measure = values[nutritionFields[key].field];
         if (measure == null) result[key].unknown.add(ingredient.name);
-        else result[key].known += ingredientMass(trip, meal, ingredient) * measure / 100;
+        else result[key].known += grams * measure / 100;
       }
     }
   }
@@ -94,7 +101,7 @@ type PreferenceProfile = Participant & { preferences?: { kind: 'product' | 'meal
 export function dietWarnings(trip: Trip): string[] {
   const warnings = [];
   for (const meal of trip.meals) {
-    const diners = trip.participants.filter(person => !meal.eater_ids || meal.eater_ids.includes(person.id)) as PreferenceProfile[];
+    const diners = trip.participants.filter(person => foodMealPeople(trip, meal).includes(person.id)) as PreferenceProfile[];
     const hard = (person: PreferenceProfile) => (person.preferences ?? []).filter(item => item.rating === 'avoid' || item.rating === 'allergy');
     const conflict = diners.some(person => {
       const restrictions = hard(person);

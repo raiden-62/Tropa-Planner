@@ -4,7 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from .equipment import GearDetails, plan_equipment
 from .food import built_in_products, derived_mixtures, has_food_restrictions, meal_issues, nutrition_summary, shopping_rows
-from .food_models import ingredient_mass
+from .food_models import day_people, ingredient_mass
 from .models import Gear, Ingredient, Meal, Participant, Trip, food_id, product_key
 from .questionnaire import diet_conflict, preference_rating
 
@@ -51,7 +51,7 @@ def food_cargo(trip: Trip) -> list[dict]:
                 }
     for key, unit in units.items():
         packing = trip.food_packing.get(key)
-        unit["packaging_g"] = packing.packaging_g if packing else (5 if unit["scope"] == "meal" else 15)
+        unit["packaging_g"] = 0 if not unit["content_g"] else packing.packaging_g if packing else (5 if unit["scope"] == "meal" else 15)
         unit["packed"] = packing.packed if packing else False
         unit["packer_id"] = packing.packer_id if packing else None
         unit["portioned"] = packing.portioned if packing else False
@@ -231,6 +231,8 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
     usage: dict[str, int] = {}
     meals = []
     for day in range(1, trip.days + 1):
+        roster = day_people(trip, day)
+        daily = [person for person in trip.participants if person.id in roster]
         for index, kind in enumerate(MEAL_KINDS):
             if (day, kind) in skipped:
                 continue
@@ -238,7 +240,7 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
             available = [entry for entry in recipes if entry["kind"] == kind and (
                 can_heat or not (entry["requires_heat"] if entry["requires_heat"] is not None else entry["cooking_minutes"] > 0)
             )]
-            remaining = list(trip.participants)
+            remaining = daily[:]
             alternate = 0
             while remaining:
                 matches = [(entry, [person for person in remaining if person.id in allowed[entry["id"]]]) for entry in available]
@@ -250,7 +252,7 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
                 meal_id = f"d{day}_{index}" if alternate == 0 else f"d{day}_{index}_{alternate}"
                 meals.append(Meal(**{
                     **chosen, "id": meal_id, "day": day,
-                    "eater_ids": None if len(eaters) == len(trip.participants) else [person.id for person in eaters],
+                    "eater_ids": None if len(eaters) == len(daily) else [person.id for person in eaters],
                 }))
                 usage[chosen["id"]] = usage.get(chosen["id"], 0) + 1
                 remaining = [person for person in remaining if person.id not in ids]
@@ -324,7 +326,7 @@ def present(trip: Trip, issues: list[dict] | None = None, mixtures=None) -> dict
             "gear_g": sum(i["weight_g"] for i in weighed if i["kind"] == "gear"), "total_g": sum(i["weight_g"] for i in weighed),
             "unknown_weight_ids": unknown_weights,
             "packed": sum(i["packed"] for i in items), "item_count": len(items),
-            "kcal_per_person_day": rounded(Decimal(str(kcal["known"]))) if trip.meals and kcal["complete"] else None,
+            "kcal_per_person_day": rounded(Decimal(str(kcal["known"]))) if trip.meals and nutrition["person_days"] and kcal["complete"] else None,
             "distribution_valid": valid, "loads": loads, "targets": {k: round(v) for k, v in goals.items()},
             "unassigned_g": total - sum(loads.values()),
             "warnings": list(dict.fromkeys(warnings)),

@@ -12,6 +12,7 @@ type Props = {
   day: number;
   kind?: Meal['kind'];
   participants?: Participant[];
+  attendance?: readonly string[];
   otherMeals?: Meal[];
   products?: Product[];
   recipes?: Meal[];
@@ -26,7 +27,7 @@ const emptyIngredient = (): Ingredient => ({
   id: uid(), name: '', grams: 80, kcal_per_100: null, tags: [], carry_mode: 'meal', composition_known: false,
 });
 
-export function FoodMealEditor({ meal, day, kind = 'Завтрак', participants = [], otherMeals = [], products = [], recipes = [], catalogMode = false, normFor, close, submit, remove }: Props) {
+export function FoodMealEditor({ meal, day, kind = 'Завтрак', participants = [], attendance = participants.map(person => person.id), otherMeals = [], products = [], recipes = [], catalogMode = false, normFor, close, submit, remove }: Props) {
   const [draft, setDraft] = useState<Meal>(() => meal ? structuredClone(meal) : {
     id: uid(), day, kind, title: '', cooking_minutes: 10, requires_heat: true, ingredients: [emptyIngredient()],
     eater_ids: otherMeals.some(item => item.day === day && item.kind === kind)
@@ -67,7 +68,7 @@ export function FoodMealEditor({ meal, day, kind = 'Завтрак', participant
           {draft.eater_ids != null && <div className="choice-chips">{participants.map(person => <label key={person.id} className="choice"><input type="checkbox" checked={draft.eater_ids!.includes(person.id)} onChange={event => setDraft({ ...draft, eater_ids: event.target.checked ? [...draft.eater_ids!, person.id] : draft.eater_ids!.filter(id => id !== person.id) })} />{person.name}</label>)}</div>}
         </div>}
         <h3>Ингредиенты на одну порцию</h3>
-        {draft.ingredients.map(item => <IngredientForm key={item.id} item={item} products={products} norm={normFor?.(draft, item) ?? item.grams} actual={catalogMode ? null : draft.eater_ids?.length ?? participants.length} change={patch => changeIngredient(item.id, patch)} remove={draft.ingredients.length > 1 ? () => setDraft({ ...draft, ingredients: draft.ingredients.filter(ingredient => ingredient.id !== item.id) }) : undefined} />)}
+        {draft.ingredients.map(item => <IngredientForm key={item.id} item={item} products={products} norm={normFor?.(draft, item) ?? item.grams} actual={catalogMode ? null : attendance.filter(id => draft.eater_ids == null || draft.eater_ids.includes(id)).length} change={patch => changeIngredient(item.id, patch)} remove={draft.ingredients.length > 1 ? () => setDraft({ ...draft, ingredients: draft.ingredients.filter(ingredient => ingredient.id !== item.id) }) : undefined} />)}
         <button type="button" className="text-button" disabled={draft.ingredients.length >= 30} onClick={() => setDraft({ ...draft, ingredients: [...draft.ingredients, emptyIngredient()] })}><Plus size={15} />Ещё ингредиент</button>
         <div className="form-row">
           <label>Время приготовления, мин<input type="number" required min={0} max={180} value={draft.cooking_minutes} onChange={event => setDraft({ ...draft, cooking_minutes: Number(event.target.value) })} /></label>

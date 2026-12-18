@@ -75,8 +75,18 @@ def metric_value(value) -> Decimal:
     return Decimal(str(value))
 
 
+def day_people(trip, day: int) -> set[str]:
+    attendance = trip.food_attendance.get(day)
+    return {person.id for person in trip.participants} if attendance is None else set(attendance)
+
+
+def meal_people(trip, meal) -> set[str]:
+    attendance = day_people(trip, meal.day)
+    return attendance if meal.eater_ids is None else attendance.intersection(meal.eater_ids)
+
+
 def eater_count(trip, meal=None) -> int:
-    return len(trip.participants) if meal is None or meal.eater_ids is None else len(meal.eater_ids)
+    return len(trip.participants) if meal is None else len(meal_people(trip, meal))
 
 
 def ingredient_mass(trip, meal, item) -> Decimal:
@@ -115,6 +125,9 @@ def reserve_cargo_ids(trip) -> set[str]:
 
 def validate_food_plan(trip):
     participant_ids = {participant.id for participant in trip.participants}
+    for day, roster in trip.food_attendance.items():
+        if not 1 <= day <= 30 or len(set(roster)) != len(roster) or not participant_ids.issuperset(roster):
+            raise ValueError("Состав дня должен содержать уникальных участников выезда.")
     assigned: dict[tuple[int, str], set[str]] = {}
     skipped = {(slot.day, slot.kind) for slot in trip.skipped_meals}
     if len(skipped) != len(trip.skipped_meals) or any(day > trip.days for day, _ in skipped):

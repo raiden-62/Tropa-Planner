@@ -184,6 +184,7 @@ class Trip(Model):
     meals: list[Meal] = Field(default_factory=list, max_length=480)
     food_norms: dict[str, PortionNorm] = Field(default_factory=dict, max_length=1000)
     food_second_period_day: int | None = Field(default=None, ge=2, le=30)
+    food_attendance: dict[int, list[str]] = Field(default_factory=dict, max_length=30)
     food_mixtures: list[Mixture] = Field(default_factory=list, max_length=50)
     meal_reserve: MealReserve = Field(default_factory=MealReserve)
     products: list[Product] = Field(default_factory=list, max_length=200)

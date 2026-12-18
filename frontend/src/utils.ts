@@ -1,5 +1,5 @@
 import type { Cargo, Trip } from './types';
-import { dietWarnings, foodProductKey, ingredientMass, nutritionTotals, roundGrams, shoppingRows } from './food';
+import { dietWarnings, foodDayPeople, foodProductKey, ingredientMass, nutritionTotals, roundGrams, shoppingRows } from './food';
 
 export const kg = (grams: number, digits = 1) => (grams / 1000).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const weight = (grams: number | null | undefined) => grams == null ? 'Вес неизвестен' : grams < 1000 ? `${grams.toLocaleString('ru-RU', { maximumFractionDigits: 3 })} г` : `${kg(grams, 2)} кг`;
@@ -28,7 +28,7 @@ export function getCargo(trip: Trip): Cargo[] {
   }
   for (const unit of food.values()) {
     const packing = trip.food_packing[unit.id];
-    unit.packaging_g = packing?.packaging_g ?? (unit.scope === 'meal' ? 5 : 15);
+    unit.packaging_g = !unit.content_g ? 0 : packing?.packaging_g ?? (unit.scope === 'meal' ? 5 : 15);
     unit.packed = packing?.packed ?? false;
     unit.packer_id = packing?.packer_id ?? null;
     unit.portioned = packing?.portioned ?? false;
@@ -88,7 +88,8 @@ export function exportCSV(trip: Trip) {
 
 export function kcalPerDay(trip: Trip): number | null {
   const energy = nutritionTotals(trip).kcal;
-  return trip.meals.length && !energy.unknown.size ? Math.round(energy.known / trip.participants.length / daysCount(trip)) : null;
+  const people = Array.from({ length: daysCount(trip) }, (_, index) => foodDayPeople(trip, index + 1).length).reduce((sum, count) => sum + count, 0);
+  return trip.meals.length && people && !energy.unknown.size ? Math.round(energy.known / people) : null;
 }
 
 export function menuWarnings(trip: Trip): string[] {
