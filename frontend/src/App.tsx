@@ -15,7 +15,7 @@ import { GearConflictDialog } from './GearConflictDialog';
 import { rebaseGearEdits, trackGearEdits } from './gearConflict';
 import type { GearConflict, GearDraft } from './gearConflict';
 import type { CellEdit } from './gridModel';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, Backpack, CalendarDays, Check, ChevronDown, ChevronRight, CircleCheck, ClipboardList, Compass, CookingPot, Footprints, History, LayoutDashboard, Leaf, LockKeyhole, MapPin, Menu, Mountain, Pencil, Plus, RefreshCw, Scale, Settings2, Tent, UnlockKeyhole, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { GearEditor, ParticipantEditor, TripEditor } from './Editors';
@@ -77,8 +77,9 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const [gridDraft, setGridDraft] = useState<GearDraft | null>(null);
   const [gridInputActive, setGridInputActive] = useState(false);
   const [gridUndo, setGridUndo] = useState<{
-    before: Envelope; after: Envelope; wasDirty: boolean; previousDraft: GearDraft | null;
+    before: Envelope; after: Envelope; wasDirty: boolean; previousDraft: GearDraft | null; reverse: CellEdit[];
   } | null>(null);
+  const [savedGridUndo, setSavedGridUndo] = useState<{ planId: string; version: number; reverse: CellEdit[] } | null>(null);
   const [gearConflict, setGearConflict] = useState<{ latest: Envelope; conflicts: GearConflict[]; edits: CellEdit[] } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -162,7 +163,11 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     affectsBalance = affectsBalance && balanceKey(next) !== balanceKey(data.trip);
     if (affectsBalance) next.distribution_hash = null;
     const updated = { ...data, trip: next, summary: { ...data.summary, distribution_valid: affectsBalance ? false : data.summary.distribution_valid } };
-    setGridUndo(gearEdits ? { before: data, after: updated, wasDirty: dirty, previousDraft: gridDraft } : null);
+    setGridUndo(gearEdits ? {
+      before: data, after: updated, wasDirty: dirty, previousDraft: gridDraft,
+      reverse: trackGearEdits(data.trip, gearEdits).changes.map(({ rowId, columnId, original }) => ({ rowId, columnId, value: original })),
+    } : null);
+    setSavedGridUndo(null);
     setGridDraft(gearEdits && (!dirty || gridDraft?.tripId === data.trip.id)
       ? trackGearEdits(data.trip, gearEdits, dirty ? gridDraft : null) : null);
     setData(updated);
@@ -181,6 +186,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   function applySaved(result: Envelope, updateSidebar = true) {
     setData(result);
     setGridUndo(null);
+    setSavedGridUndo(null);
     setGridDraft(null);
     setDirty(false);
     setError('');
@@ -189,11 +195,13 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     if (updateSidebar && (!result.outings || result.outings.trip_id === result.trip.id)) updateList(result.trip);
   }
 
-  async function submitTrip(trip: Trip) {
+  async function submitTrip(trip: Trip, quiet = false, reverse?: CellEdit[]) {
     const payload = structuredClone(trip);
     for (const person of payload.participants) delete person.exclusions_hidden;
-    applySaved(await request<Envelope>(`/trips/${trip.id}`, 'PUT', payload));
-    setToast('Изменения сохранены');
+    const saved = await request<Envelope>(`/trips/${trip.id}`, 'PUT', payload);
+    applySaved(saved);
+    if (reverse?.length) setSavedGridUndo({ planId: saved.trip.id, version: saved.trip.version, reverse });
+    if (!quiet) setToast('Изменения сохранены');
   }
 
   async function saveRebasedGear(latest: Envelope, edits: CellEdit[]) {
@@ -221,10 +229,10 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     });
   }
 
-  function save() {
+  function save(quiet = false) {
     if (!trip || !active || busy || !dirty || gridInputActive) return;
     runSave(async () => {
-      try { await submitTrip(trip); }
+      try { await submitTrip(trip, quiet, gridUndo?.after === data ? gridUndo.reverse : undefined); }
       catch (issue) {
         if (!(issue instanceof APIError && issue.status === 409) || gridDraft?.tripId !== trip.id || !gridDraft.changes.length) {
           throw issue;
@@ -240,14 +248,41 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       }
     });
   }
+  const autoSaveGear = useEffectEvent(() => save(true));
+  useEffect(() => {
+    if (!active || !dirty || !gridDraft?.changes.length || gridDraft.tripId !== trip?.id ||
+      gridInputActive || busy || saveFailed || gearConflict || modal || expired || inviteToken) return;
+    const timer = window.setTimeout(autoSaveGear, 650);
+    return () => window.clearTimeout(timer);
+  }, [active, dirty, gridDraft, trip?.id, gridInputActive, busy, saveFailed, gearConflict, modal, expired, inviteToken]);
+
+  const canUndoGrid = active && !busy && (gridUndo?.after === data ||
+    !dirty && !!trip && savedGridUndo?.planId === trip.id && savedGridUndo.version === trip.version);
+
   function undoGrid() {
-    if (busy || !active || !gridUndo || gridUndo.after !== data) return;
-    setData(gridUndo.before);
-    setGridUndo(null);
-    setGridDraft(gridUndo.previousDraft);
-    setDirty(gridUndo.wasDirty);
-    setError('');
-    setSaveFailed(false);
+    if (!canUndoGrid) return;
+    if (gridUndo?.after === data) {
+      setData(gridUndo.before);
+      setGridUndo(null);
+      setGridDraft(gridUndo.previousDraft);
+      setDirty(gridUndo.wasDirty);
+      setError('');
+      setSaveFailed(false);
+    } else if (trip && savedGridUndo) {
+      runSave(async () => {
+        const draft = structuredClone(trip);
+        applyGearChanges(draft, savedGridUndo.reverse);
+        if (balanceKey(draft) !== balanceKey(trip)) draft.distribution_hash = null;
+        try { await submitTrip(draft, true); }
+        catch (issue) {
+          if (issue instanceof APIError && issue.status === 409) {
+            setSavedGridUndo(null);
+            throw new Error('План изменился после сохранения. Отмена недоступна.');
+          }
+          throw issue;
+        }
+      });
+    }
   }
   function receiveGear(row: Gear, done: boolean) {
     if (!trip || !active || dirty || busy) return;
@@ -337,7 +372,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
         </div>}
         {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="Закрыть сообщение"><X size={17} /></button></div>}
         {!trip ? <div className="loading-panel"><Mountain size={44} strokeWidth={1.2} /><h2>{error ? 'Не удалось загрузить походы' : loaded ? 'Начнём новый поход?' : 'Прокладываем тропу…'}</h2>{loaded && !error && <><p>Создайте поход или откройте ссылку-приглашение от организатора.</p><button className="button primary" onClick={() => setModal('new')}>Создать поход</button></>}{error && <button className="button primary" onClick={() => window.location.reload()}>Повторить подключение</button>}</div> : <>
-          <div className="page-heading"><div><div className="eyebrow">ПЛАНИРУЕМ ВМЕСТЕ</div><h1>{view === 'overview' ? 'Хороший поход начинается здесь' : navigation.find(n => n.id === view)?.label}</h1><p>{({ overview: 'Один план для всей группы. От первой идеи до собранного рюкзака.', participants: 'Каждый важен. Учтём обязанности, привычки и комфортную нагрузку.', food: 'Вкусно, сытно и без лишнего веса. Меню на каждый день пути.', gear: 'Всё необходимое для маршрута — и ничего случайного.', balance: 'Общий груз, переносчики и целевые доли.', tasks: 'Покупки, фасовка и груз, назначенные участникам.', history: 'Предложения группы и изменения сохранённого плана.', route: 'Ходовые итоги считаются отдельно от переездов.', expenses: 'В баланс входят проведённые покупки.', medical: 'Черновик доступен автору.', calendar: 'Выберите даты встреч, тренировок и выездов.' })[view]}</p></div><div className="heading-actions"><button className="button secondary export-button" onClick={() => setModal('export')}><ArrowDownToLine size={16} /><span>Экспорт</span></button><EditButton allowed={active} className="button primary" onClick={save} disabled={!dirty || busy || gridInputActive} title={gridInputActive ? 'Завершите ввод в ячейке' : undefined}><Check size={17} />{saving ? 'Сохраняем…' : saveFailed ? 'Повторить' : 'Сохранить'}</EditButton></div></div>
+          <div className="page-heading"><div><div className="eyebrow">ПЛАНИРУЕМ ВМЕСТЕ</div><h1>{view === 'overview' ? 'Хороший поход начинается здесь' : navigation.find(n => n.id === view)?.label}</h1><p>{({ overview: 'Один план для всей группы. От первой идеи до собранного рюкзака.', participants: 'Каждый важен. Учтём обязанности, привычки и комфортную нагрузку.', food: 'Вкусно, сытно и без лишнего веса. Меню на каждый день пути.', gear: 'Всё необходимое для маршрута — и ничего случайного.', balance: 'Общий груз, переносчики и целевые доли.', tasks: 'Покупки, фасовка и груз, назначенные участникам.', history: 'Предложения группы и изменения сохранённого плана.', route: 'Ходовые итоги считаются отдельно от переездов.', expenses: 'В баланс входят проведённые покупки.', medical: 'Черновик доступен автору.', calendar: 'Выберите даты встреч, тренировок и выездов.' })[view]}</p></div><div className="heading-actions"><button className="button secondary export-button" onClick={() => setModal('export')}><ArrowDownToLine size={16} /><span>Экспорт</span></button><EditButton allowed={active} className="button primary" onClick={() => save()} disabled={!dirty || busy || gridInputActive} title={gridInputActive ? 'Завершите ввод в ячейке' : undefined}><Check size={17} />{saving ? 'Сохраняем…' : saveFailed ? 'Повторить' : 'Сохранить'}</EditButton></div></div>
           <div className="access-notice" role="status">{!active ? 'Архивный поход доступен для просмотра.' : canEdit ? 'Вы организатор похода.' : 'Доступ к разделам и задачам зависит от вашей роли в походе.'}</div><fieldset className="workspace" disabled={busy}>
             {view === 'overview' && <>
               {data && <TripReadiness key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} onDelete={afterDeparture} />}
@@ -406,7 +441,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 canGear={category => !busy && canGear(category)} canBalance={canBalance && !busy} active={active && !busy}
                 dirty={dirty} filter={filter} search={search} onFilter={setFilter} onSearch={setSearch}
                 onEditorActive={setGridInputActive} onEdit={edits => edit(draft => applyGearChanges(draft, edits), true, edits)}
-                onUndo={gridUndo?.after === data && active && !busy ? undoGrid : undefined}
+                onUndo={canUndoGrid ? undoGrid : undefined}
                 onDetails={item => { setGear(item); setModal('gear'); }}
                 onAdd={categories.some(canGear) ? () => { setGear(null); setModal('gear'); } : undefined}
                 onSuggest={canEdit ? () => openProposal('generate') : undefined}

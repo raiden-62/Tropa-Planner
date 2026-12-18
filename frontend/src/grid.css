@@ -29,7 +29,7 @@
 
 .work-grid__viewport table {
   width: max-content;
-  min-width: 100%;
+  min-width: 0;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -56,20 +56,33 @@
   font-weight: 600;
 }
 
-.work-grid__viewport thead th:first-child,
-.work-grid__cell:first-child {
+.work-grid__pinned {
   position: sticky;
-  left: 0;
 }
 
-.work-grid__viewport thead th:first-child { z-index: 4; }
+.work-grid__viewport thead .work-grid__pinned { z-index: 4; }
+.work-grid__viewport thead th { padding-right: 15px; }
+.work-grid__resize {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.work-grid__resize:is(:hover, :focus-visible) { background: #b7d4c6; }
+.work-grid__formula { color: #52645d; }
 .work-grid__viewport .work-grid__cell {
   position: relative;
   background: white;
   color: #182d26;
 }
 
-.work-grid__viewport .work-grid__cell:first-child { position: sticky; z-index: 2; }
+.work-grid__viewport .work-grid__cell.work-grid__pinned { position: sticky; z-index: 2; }
+.work-grid__viewport .work-grid__cell.work-grid__computed { background: #f5f7fa; }
 .work-grid__cell > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .work-grid__cell--number { text-align: right; }
 .work-grid__viewport .work-grid__cell[aria-selected='true'] { background: #e2f2ea; }
@@ -170,5 +183,6 @@
   .work-grid__group button { min-height: 44px; }
   .work-grid__commands .button { min-height: 44px; }
   .work-grid__hint { display: none; }
+  .work-grid__resize { display: none; }
   .gear-workspace :is(.button, select, input[type='search']) { min-height: 44px; }
 }

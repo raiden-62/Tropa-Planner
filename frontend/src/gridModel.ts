@@ -9,6 +9,8 @@ export type GridColumn<Row> = {
   id: string;
   label: string;
   width: number;
+  pinned?: boolean;
+  computed?: boolean;
   value: (row: Row) => CellValue;
   display?: (value: CellValue, row: Row) => string;
   editor?: 'text' | 'number' | 'choice' | 'checkbox';

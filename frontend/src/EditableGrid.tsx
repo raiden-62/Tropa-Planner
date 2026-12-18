@@ -36,6 +36,8 @@ export function EditableGrid<Row extends GridRow>({
   const [selected, setSelected] = useState<Selection | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [issues, setIssues] = useState<GridIssue[]>([]);
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
+  const resizing = useRef<{ id: string; start: number; width: number } | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLTableSectionElement>(null);
   const cells = useRef(new Map<string, HTMLTableCellElement>());
@@ -46,6 +48,16 @@ export function EditableGrid<Row extends GridRow>({
   const descriptionId = useId();
   const editorId = useId();
   const rows = groups.flatMap(group => group.collapsed ? [] : group.rows);
+  const widths = columns.map(column => columnWidths[column.id] ?? column.width);
+  const pinned = new Map<string, number>();
+  let pinnedWidth = 0;
+  const explicitPins = columns.some(column => column.pinned);
+  columns.forEach((column, index) => {
+    if (explicitPins ? column.pinned : index === 0) {
+      pinned.set(column.id, pinnedWidth);
+      pinnedWidth += widths[index];
+    }
+  });
   const first = rows.length && columns.length ? address(rows[0], columns[0]) : undefined;
   const activeCell = cellPosition(rows, columns, selected?.focus) ? selected!.focus : first;
   const focusPosition = cellPosition(rows, columns, activeCell);
@@ -79,9 +91,8 @@ export function EditableGrid<Row extends GridRow>({
     if (bounds.top < top) viewport.scrollTop += bounds.top - top;
     else if (bounds.bottom > box.top + viewport.clientHeight) viewport.scrollTop += bounds.bottom - (box.top + viewport.clientHeight);
 
-    if (cell.columnId === columns[0].id) return;
-    const pinned = cells.current.get(cellKey({ rowId: cell.rowId, columnId: columns[0].id }))?.offsetWidth ?? 0;
-    const left = box.left + pinned;
+    if (pinned.has(cell.columnId)) return;
+    const left = box.left + pinnedWidth;
     const right = box.left + viewport.clientWidth;
     if (bounds.left < left) viewport.scrollLeft += bounds.left - left;
     else if (bounds.right > right) viewport.scrollLeft += bounds.right - right;
@@ -222,6 +233,10 @@ export function EditableGrid<Row extends GridRow>({
     select(cell, event.shiftKey);
   }
 
+  function resize(id: string, width: number) {
+    setColumnWidths(previous => ({ ...previous, [id]: Math.max(80, Math.min(600, width)) }));
+  }
+
   function editorForm(mobile: boolean) {
     if (!editor || !editorPosition) return null;
     const column = columns[editorPosition.column];
@@ -281,9 +296,30 @@ export function EditableGrid<Row extends GridRow>({
     </ul>}
     <div className="work-grid__viewport" ref={container} tabIndex={-1}>
       <table role="grid" aria-label={label} aria-describedby={hasEditableCells ? descriptionId : undefined}
+        style={{ width: widths.reduce((total, width) => total + width, 0) }}
         aria-multiselectable="true" onCopy={copy} onPaste={paste} onPointerUp={() => { mouseAnchor.current = null; }}>
-        <colgroup>{columns.map(column => <col key={column.id} style={{ width: column.width }} />)}</colgroup>
-        <thead ref={header}><tr>{columns.map(column => <th scope="col" key={column.id}>{column.label}</th>)}</tr></thead>
+        <colgroup>{columns.map((column, index) => <col key={column.id} style={{ width: widths[index] }} />)}</colgroup>
+        <thead ref={header}><tr>{columns.map((column, index) => <th scope="col" key={column.id}
+          className={pinned.has(column.id) ? 'work-grid__pinned' : undefined} style={{ left: pinned.get(column.id) }}>
+          {column.label}{column.computed && <span className="work-grid__formula" aria-label="Расчётное поле"> ƒ</span>}
+          <button type="button" className="work-grid__resize" aria-label={`Ширина столбца «${column.label}»`}
+            onPointerDown={event => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              resizing.current = { id: column.id, start: event.clientX, width: widths[index] };
+            }}
+            onPointerMove={event => {
+              const drag = resizing.current;
+              if (drag?.id === column.id) resize(column.id, drag.width + event.clientX - drag.start);
+            }}
+            onLostPointerCapture={() => { resizing.current = null; }}
+            onKeyDown={event => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+              event.preventDefault();
+              resize(column.id, widths[index] + (event.key === 'ArrowLeft' ? -12 : 12));
+            }} />
+        </th>)}</tr></thead>
         <tbody>
           {groups.map(group => <Fragment key={group.id}>
             {group.label && <tr className="work-grid__group"><th colSpan={columns.length} scope="rowgroup">
@@ -301,7 +337,8 @@ export function EditableGrid<Row extends GridRow>({
               return <td key={column.id} role="gridcell" tabIndex={focused ? 0 : -1} aria-selected={inRange}
                 aria-readonly={!editable(column, row)} aria-invalid={marked.has(key) || undefined}
                 aria-label={`${rowLabel(row)}, ${column.label}, ${value || 'не указано'}`}
-                className={`work-grid__cell${column.editor === 'number' ? ' work-grid__cell--number' : ''}`}
+                style={{ left: pinned.get(column.id) }}
+                className={`work-grid__cell${column.editor === 'number' ? ' work-grid__cell--number' : ''}${pinned.has(column.id) ? ' work-grid__pinned' : ''}${column.computed ? ' work-grid__computed' : ''}`}
                 ref={node => { if (node) cells.current.set(key, node); else cells.current.delete(key); }}
                 onKeyDown={handleKeys} onPointerDown={event => point(event, cell)}
                 onPointerEnter={event => {
