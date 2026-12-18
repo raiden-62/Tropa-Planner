@@ -1,4 +1,4 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, PointerEvent } from 'react';
 import {
   address, cellKey, cellPosition, editable, planGridEdit, readTSV, writeTSV,
@@ -16,6 +16,7 @@ type Props<Row> = {
   rowLabel: (row: Row) => string;
   onToggleGroup?: (id: string) => void;
   onSelectRow?: (id: string) => void;
+  onEditorActive?: (active: boolean) => void;
   onChange: (edits: CellEdit[]) => void;
   onUndo?: () => void;
   emptyText: string;
@@ -30,7 +31,7 @@ function cellText<Row>(column: GridColumn<Row>, row: Row) {
 }
 
 export function EditableGrid<Row extends GridRow>({
-  label, groups, columns, rowLabel, onToggleGroup, onSelectRow, onChange, onUndo, emptyText, summary,
+  label, groups, columns, rowLabel, onToggleGroup, onSelectRow, onEditorActive, onChange, onUndo, emptyText, summary,
 }: Props<Row>) {
   const [selected, setSelected] = useState<Selection | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -54,7 +55,18 @@ export function EditableGrid<Row extends GridRow>({
     left: Math.min(focusPosition.column, anchorPosition.column), right: Math.max(focusPosition.column, anchorPosition.column),
   } : null;
   const editorPosition = cellPosition(rows, columns, editor?.cell);
+  const editorOpen = !!editorPosition;
   const hasEditableCells = rows.some(row => columns.some(column => editable(column, row)));
+
+  useEffect(() => {
+    if (!editorOpen) return;
+    onEditorActive?.(true);
+    return () => onEditorActive?.(false);
+  }, [editorOpen, onEditorActive]);
+
+  useEffect(() => {
+    if (editor && !editorOpen) setEditor(null);
+  }, [editor, editorOpen]);
 
   function focusCell(cell: CellAddress) {
     const element = cells.current.get(cellKey(cell));
@@ -79,7 +91,9 @@ export function EditableGrid<Row extends GridRow>({
     if (nextFocus.current) {
       const cell = nextFocus.current;
       nextFocus.current = null;
-      focusCell(cell);
+      if (cells.current.has(cellKey(cell))) focusCell(cell);
+      else if (activeCell) focusCell(activeCell);
+      else container.current?.focus({ preventScroll: true });
     }
   });
 
@@ -265,7 +279,7 @@ export function EditableGrid<Row extends GridRow>({
       })}
       {issues.length > 12 && <li>Ещё ошибок: {issues.length - 12}</li>}
     </ul>}
-    <div className="work-grid__viewport" ref={container}>
+    <div className="work-grid__viewport" ref={container} tabIndex={-1}>
       <table role="grid" aria-label={label} aria-describedby={hasEditableCells ? descriptionId : undefined}
         aria-multiselectable="true" onCopy={copy} onPaste={paste} onPointerUp={() => { mouseAnchor.current = null; }}>
         <colgroup>{columns.map(column => <col key={column.id} style={{ width: column.width }} />)}</colgroup>

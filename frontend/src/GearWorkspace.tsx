@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { EditableGrid } from './EditableGrid';
-import { gearColumns } from './gearGridModel';
+import { gearColumns, gearRows } from './gearGridModel';
 import type { GearGridRow } from './gearGridModel';
 import type { CellEdit } from './gridModel';
 import LoadBreakdown from './LoadBreakdown';
@@ -20,6 +20,7 @@ type Props = {
   onFilter: (filter: string) => void;
   onSearch: (search: string) => void;
   onEdit: (edits: CellEdit[]) => void;
+  onEditorActive: (active: boolean) => void;
   onUndo?: () => void;
   onDetails: (gear: Gear) => void;
   onAdd?: () => void;
@@ -42,7 +43,7 @@ function sumGear(rows: readonly GearGridRow[]) {
 
 export function GearWorkspace({
   trip, cargo, participantId, canGear, canBalance, active, dirty, filter, search, onFilter, onSearch,
-  onEdit, onUndo, onDetails, onAdd, onSuggest, onReceive,
+  onEdit, onEditorActive, onUndo, onDetails, onAdd, onSuggest, onReceive,
 }: Props) {
   const [view, setView] = useState<typeof views[number]>('В походе');
   const [sort, setSort] = useState('name');
@@ -50,11 +51,7 @@ export function GearWorkspace({
   const [hidden, setHidden] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const handoffs = new Set(trip.handoffs);
-  const allRows = trip.gear.map(row => ({
-    ...row, carrier: trip.assignments[`gear_${row.id}`] ?? '',
-    received: !row.returned_on && handoffs.has(`gear_${row.id}`),
-  }));
+  const allRows = gearRows(trip);
   const current = allRows.filter(row => !row.in_reserve);
   const tabRows = allRows.filter(row => {
     if (view === 'Резерв') return row.in_reserve;
@@ -133,7 +130,7 @@ export function GearWorkspace({
     </div>}
     <EditableGrid label={`Общее снаряжение · ${view}`} groups={groups} columns={columns} rowLabel={row => row.name}
       onToggleGroup={id => setCollapsed(previous => previous.includes(id) ? previous.filter(key => key !== id) : [...previous, id])}
-      onSelectRow={setSelectedId} onChange={onEdit} onUndo={onUndo}
+      onSelectRow={setSelectedId} onEditorActive={onEditorActive} onChange={onEdit} onUndo={onUndo}
       emptyText={query || filter !== 'Все' ? 'По этому фильтру вещей нет.' : 'В этом списке пока нет вещей.'}
       summary={<>
         <span>Показано {filtered.length} из {tabRows.length}</span>

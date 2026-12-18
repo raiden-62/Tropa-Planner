@@ -3,7 +3,7 @@ import type { CellEdit, GridColumn, GridOption } from './gridModel';
 import type { Gear, Participant, Trip } from './types';
 
 export type GearGridRow = Gear & { carrier: string; received: boolean };
-type Rights = { gear: (category: Gear['category']) => boolean; distribution: boolean };
+export type GearGridRights = { gear: (category: Gear['category']) => boolean; distribution: boolean };
 
 export const generatedGear = (gear: Gear) =>
   !!(gear.equipment?.set_id || gear.equipment?.offer_id || gear.equipment?.source === 'Расчёт топлива');
@@ -40,7 +40,15 @@ function participantOptions(people: readonly Participant[]): GridOption[] {
   });
 }
 
-export function gearColumns(people: readonly Participant[], rights: Rights): GridColumn<GearGridRow>[] {
+export function gearRows(trip: Trip): GearGridRow[] {
+  const handoffs = new Set(trip.handoffs);
+  return trip.gear.map(row => ({
+    ...row, carrier: trip.assignments[`gear_${row.id}`] ?? '',
+    received: !row.returned_on && handoffs.has(`gear_${row.id}`),
+  }));
+}
+
+export function gearColumns(people: readonly Participant[], rights: GearGridRights): GridColumn<GearGridRow>[] {
   const participants = participantOptions(people);
   const names = new Map(participants.map(option => [option.value, option.label]));
   const namesAsText = () => [...new Set(people.map(person => person.name))].map(name => ({ value: name, label: name }));
