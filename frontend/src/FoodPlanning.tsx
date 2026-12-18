@@ -36,7 +36,8 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
 export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
   const [view, setView] = useState<FoodView>('menu');
   const [selectedDay, setDay] = useState(1);
-  const [matrix, setMatrix] = useState(true);
+  const [matrix, setMatrix] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
+  const [matrixProduct, setMatrixProduct] = useState('');
   const [slot, setSlot] = useState<Meal['kind']>('Завтрак');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [catalog, setCatalog] = useState(EMPTY_CATALOG);
@@ -87,6 +88,28 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       {generate && <button className="button primary" onClick={generate}>Сравнить варианты</button>}
     </div>
     {error && <p className="error-banner" role="alert">{error}</p>}
+    {days >= 4 && (view === 'menu' || view === 'packing') && <div className="toolbar">
+      <button className="button secondary" onClick={() => setMatrix(!matrix)}>{matrix ? 'Список' : 'Таблица'}</button>
+      <label>День <select aria-label="День раскладки" value={day} onChange={event => setDay(Number(event.target.value))}>
+        {Array.from({ length: days }, (_, index) => <option value={index + 1} key={index}>День {index + 1}</option>)}
+      </select></label>
+      {view === 'menu' && canEdit && <><label>Приём <select value={slot} onChange={event => setSlot(event.target.value as Meal['kind'])}>
+        {mealKinds.map(kind => <option key={kind}>{kind}</option>)}
+      </select></label><button className="button primary" disabled={skipped(day, slot)}
+        onClick={() => setDialog({ kind: 'meal', meal: null, slot, day })}>Добавить приём</button></>}
+    </div>}
+    {days >= 4 && matrix && (view === 'menu' || view === 'packing') &&
+      <FoodMatrix trip={trip} packing={view === 'packing'} canEdit={canEdit} canBalance={canBalance} edit={edit} mixtures={mixtures}
+        onSelect={(next, product) => { setDay(next); setMatrixProduct(product); }}
+        onOpen={(next, product, kind) => {
+          setDay(next);
+          setMatrixProduct(product);
+          if (view === 'menu') {
+            const meal = trip.meals.find(row => row.day === next && row.kind === kind &&
+              row.ingredients.some(item => foodProductKey(item.name) === foodProductKey(product)));
+            if (meal && canEdit) setDialog({ kind: 'meal', meal, slot: meal.kind, day: next });
+          }
+        }} />}
     {view === 'menu' && <>
       {!!trip.meal_reserve?.meals.length && <p>В резерве блюд: {trip.meal_reserve.meals.length}. Чтобы вернуть их в меню, расширьте даты похода.</p>}
       <details className="panel workflow-panel">
@@ -123,7 +146,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
             setDialog({ kind: 'meal', meal: { ...meal, ingredients: [...meal.ingredients, ingredient] }, slot: meal.kind, day: meal.day });
           }} onAddExtra={() => setDialog({ kind: 'purchase' })} />
       </>}
-      {days >= 4 && <div className="toolbar"><button className="button secondary" onClick={() => setMatrix(!matrix)}>{matrix ? 'Список' : 'Таблица'}</button>
+      {days >= 4 && <div className="toolbar">
         <label>Начало второго периода <select disabled={!canEdit} value={trip.food_second_period_day ?? ''} onChange={event => {
           const value = event.target.value;
           edit(draft => { draft.food_second_period_day = value ? Number(value) : null; });
@@ -132,15 +155,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
           {Array.from({ length: Math.max(days, trip.food_second_period_day ?? 0) - 1 }, (_, index) => index + 2).map(index =>
             <option key={index} value={index}>День {index}{index > days ? ' · в резерве' : ''}</option>)}
         </select></label>
-        <div className="day-tabs" aria-label="Дни похода">{Array.from({ length: days }, (_, i) =>
-          <button key={i} className={day === i + 1 ? 'active' : ''} onClick={() => setDay(i + 1)}>День {i + 1}</button>)}</div>
       </div>}
-      {days >= 4 && matrix && <FoodMatrix trip={trip} onSelect={setDay} updateNorm={canEdit ? (key, patch) => edit(draft => {
-        const norms = draft.food_norms ??= {};
-        const norm = { ...norms[key], ...patch };
-        if (norm.first_g == null && norm.second_g == null) delete norms[key];
-        else norms[key] = norm;
-      }) : undefined} />}
       <details open={days >= 4 ? !matrix : false} className="menu-day"><summary>Блюда и порции по дням</summary>
       {(days < 4 ? Array.from({ length: days }, (_, index) => index + 1) : [day]).map(menuDay => <section key={menuDay} className="menu-day">
       <h2>День {menuDay}</h2>
@@ -209,8 +224,8 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate
       </table></div> : <p>Добавьте блюда или укажите отдельный резерв продукта.</p>}
     </section>}
     {view === 'packing' && <>
-      {days >= 4 && <FoodMatrix trip={trip} packing onSelect={setDay} />}
-      <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay} splitPackage={splitPackage} />
+      <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay}
+        product={days >= 4 && matrix ? matrixProduct : ''} onClearProduct={() => setMatrixProduct('')} splitPackage={splitPackage} />
     </>}
     {view === 'load' && <LoadBreakdown trip={trip} cargo={getCargo(trip)} />}
     {view === 'norms' && <RecipeNorms recipes={recipes} edit={canEdit ? recipe => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind }) : undefined} />}

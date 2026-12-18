@@ -63,7 +63,7 @@ export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openM
     { id: 'grams', label: 'Вес, г', width: 105, editor: 'number', value: row => row.grams,
       canEdit: () => canEdit, display: (value, row) => `${gramsText(Number(value))}${row.item?.weight_override_g != null || row.reserveKey ? ' ✎' : ''}`,
       inputText: value => String(value), parse: (text, row) => {
-        const value = gridNumber(text, 0, row.reserveKey ? 50_000_000 : 200_000);
+        const value = gridNumber(text.replace(/\s*✎$/, ''), 0, row.reserveKey ? 50_000_000 : 200_000);
         if (row.reserveKey && (value === 0 || value === null)) throw new Error('Измените или удалите допы в закупке.');
         return value;
       } },

@@ -75,6 +75,20 @@
 }
 .work-grid__resize:is(:hover, :focus-visible) { background: #b7d4c6; }
 .work-grid__formula { color: #52645d; }
+.work-grid__viewport .work-grid__divider { border-left: 2px solid #7da896; }
+.work-grid__toggle {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #176344;
+  font: inherit;
+  cursor: pointer;
+}
+.work-grid__toggle[aria-pressed='true'] { background: #e2f2ea; }
 .work-grid__viewport .work-grid__cell {
   position: relative;
   background: white;
@@ -184,5 +198,6 @@
   .work-grid__commands .button { min-height: 44px; }
   .work-grid__hint { display: none; }
   .work-grid__resize { display: none; }
+  .work-grid__toggle { min-height: 44px; }
   .gear-workspace :is(.button, select, input[type='search']) { min-height: 44px; }
 }

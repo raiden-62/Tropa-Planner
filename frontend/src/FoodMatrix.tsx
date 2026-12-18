@@ -1,55 +1,148 @@
-import { foodNormKey, foodProductKey, ingredientMass } from './food';
+import { EditableGrid } from './EditableGrid';
+import { foodDayPeople } from './food';
 import { mealKinds } from './foodTypes';
-import type { Meal, PortionNorm, Trip } from './types';
-import { daysCount, getCargo, weight } from './utils';
+import { canTurnOn, foodMatrixRows, matrixSubtotals, setMatrixProduct, unassignedMass } from './foodMatrixModel';
+import type { MatrixProduct } from './foodMatrixModel';
+import { gridNumber } from './gridModel';
+import type { CellEdit, GridColumn } from './gridModel';
+import type { MixtureReport } from './Mixtures';
+import type { Meal, Trip } from './types';
+import { daysCount, weight } from './utils';
 
-type Cell = { grams: number; meals: Set<string>; names: Set<string> };
+type Summary = { id: string; name: string; byDay: (number | null)[]; total: number | null };
+type MatrixRow = MatrixProduct | Summary;
+const isProduct = (row: MatrixRow): row is MatrixProduct => 'cells' in row;
+const decimal = (n: unknown) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+const total = (row: MatrixRow) => isProduct(row) ? [...row.cells.values()].reduce((sum, cell) => sum + cell.grams, 0) : row.total;
+const parseToggle = (text: string) => {
+  const state = text.trim().toLowerCase();
+  if (['✓', 'да', '1'].includes(state)) return true;
+  if (['', '—', 'нет', '0'].includes(state)) return false;
+  throw new Error('Укажите «Да» или «Нет».');
+};
 
-export function FoodMatrix({ trip, packing, onSelect, updateNorm }: {
-  trip: Trip; packing?: boolean; onSelect: (day: number) => void; updateNorm?: (key: string, patch: PortionNorm) => void;
+export function FoodMatrix({ trip, packing, onSelect, onOpen, edit, canEdit, canBalance, mixtures }: {
+  trip: Trip; packing: boolean; onSelect: (day: number, product: string) => void;
+  onOpen: (day: number, name: string, kind: Meal['kind']) => void;
+  edit: (change: (draft: Trip) => void) => void; canEdit: boolean; canBalance: boolean; mixtures: Record<string, MixtureReport>;
 }) {
-  const rows = new Map<string, { name: string; kind: Meal['kind']; cells: Map<number, Cell> }>();
-  const days = Array.from({ length: daysCount(trip) }, (_, index) => index + 1);
-  const names = new Map(trip.participants.map(person => [person.id, person.name]));
-  const cargo = packing ? new Map(getCargo(trip).map(item => [item.id, item])) : null;
-  for (const meal of trip.meals) {
-    for (const item of meal.ingredients) {
-      const product = foodProductKey(item.name);
-      const key = foodNormKey(meal.kind, item.name);
-      const row = rows.get(key) ?? { name: item.name, kind: meal.kind, cells: new Map<number, Cell>() };
-      const cell = row.cells.get(meal.day) ?? { grams: 0, meals: new Set<string>(), names: new Set<string>() };
-      cell.grams += ingredientMass(trip, meal, item);
-      cell.meals.add(meal.title);
-      if (cargo) {
-        const id = item.carry_mode === 'shared' ? `stock_${product}` : `food_${meal.id}:${item.id}`;
-        if (cargo.has(id)) cell.names.add(names.get(trip.assignments[id]) ?? 'Без назначения');
+  const days = daysCount(trip);
+  const dayNumbers = Array.from({ length: days }, (_, index) => index + 1);
+  const products = foodMatrixRows(trip);
+  const byId = new Map(products.map(row => [row.id, row]));
+  const people = trip.participants.map((person, index) => ({
+    value: person.id, label: trip.participants.filter(other => other.name === person.name).length > 1 ? `${person.name} · №${index + 1}` : person.name,
+  }));
+  const groups = mealKinds.flatMap(kind => {
+    const rows: MatrixRow[] = products.filter(row => row.kind === kind);
+    if (!rows.length) return [];
+    if (!packing) rows.push(...matrixSubtotals(trip, days, kind, mixtures).map(row => ({ ...row, id: `${kind}:${row.name}` })));
+    return [{ id: kind, label: kind, rows }];
+  });
+  const when = (day: number) => new Date(Date.parse(trip.start_date) + (day - 1) * 86_400_000)
+    .toLocaleDateString('ru-RU', { timeZone: 'UTC', day: '2-digit', month: '2-digit' });
+
+  const columns: GridColumn<MatrixRow>[] = [
+    { id: 'name', label: 'Продукт', width: 215, pinned: true, value: row => row.name },
+    ...(['first_g', 'second_g'] as const).map((field, index): GridColumn<MatrixRow> => ({
+      id: field, label: `Н${index + 1}, г`, width: 96, editor: 'number',
+      value: row => isProduct(row) ? trip.food_norms?.[row.id]?.[field] ?? null : null,
+      canEdit: row => !packing && canEdit && isProduct(row), parse: text => gridNumber(text, 0.001, 5000),
+    })),
+    ...(['group1', 'group2'] as const).map((field, index): GridColumn<MatrixRow> => ({
+      id: field, label: `Группа ${index + 1}, г`, width: 112, computed: true,
+      value: row => {
+        if (!isProduct(row)) return null;
+        const day = index === 0 ? 1 : trip.food_second_period_day;
+        const rule = trip.food_norms?.[row.id];
+        const norm = (index === 0 ? rule?.first_g : rule?.second_g ?? rule?.first_g) ?? row.sample.grams;
+        return day ? norm * foodDayPeople(trip, day).length : null;
+      },
+    })),
+    ...dayNumbers.map((day): GridColumn<MatrixRow> => ({
+      id: `day-${day}`, label: `${when(day)} · Н${trip.food_second_period_day && day >= trip.food_second_period_day ? 2 : 1}`,
+      width: 102, divider: day === trip.food_second_period_day,
+      editor: packing ? 'choice' : 'checkbox', quickToggle: !packing,
+      value: row => {
+        if (!isProduct(row)) return row.byDay[day - 1];
+        const cell = row.cells.get(day);
+        if (!packing) return !!cell;
+        if (!cell) return null;
+        const ids = [...cell.packages.keys()];
+        return ids.length === 1 ? trip.assignments[ids[0]] ?? '' : '';
+      },
+      display: (value, row) => {
+        if (!isProduct(row)) return value === null ? '' : decimal(value);
+        const cell = row.cells.get(day);
+        if (!cell) return '';
+        if (!packing) return '✓';
+        const ids = [...cell.packages.keys()];
+        const carriers = new Set(ids.flatMap(id => trip.assignments[id] ? [trip.assignments[id]] : []));
+        const person = people.find(row => row.value === value);
+        const label = ids.length > 1 ? `${carriers.size} чел.` : person?.label ?? 'Назначить';
+        return `${label} · ${decimal(cell.grams)} г`;
+      },
+      options: () => [{ label: 'Без назначения', value: '' }, ...people],
+      canEdit: row => isProduct(row) && (packing
+        ? canBalance && row.cells.get(day)?.packages.size === 1
+        : canEdit && (row.cells.has(day) || canTurnOn(trip, row, day))),
+      parse: (text, row) => {
+        if (!packing) return parseToggle(text);
+        const textValue = text.trim();
+        if (!textValue || textValue === 'Без назначения') return '';
+        const label = textValue.replace(/ · [\d\s,]+ г$/, '');
+        if (label === 'Назначить') return '';
+        const person = people.find(candidate => candidate.value === label || candidate.label === label);
+        if (!person || !isProduct(row)) throw new Error('Выберите переносчика из состава выезда.');
+        return person.value;
+      },
+      activate: row => { if (isProduct(row)) onOpen(day, row.name, row.kind); },
+    })),
+    { id: 'total', label: 'Всего, г', width: 110, computed: true, value: total,
+      display: value => value === null ? '' : decimal(value) },
+  ];
+  if (packing) columns.push({
+    id: 'unassigned', label: 'Без назначения', width: 130, computed: true,
+    value: row => isProduct(row) ? unassignedMass(row, trip.assignments) : null,
+  });
+
+  function apply(edits: CellEdit[]) {
+    const commands = edits.map(change => ({ change, row: byId.get(change.rowId), day: Number(change.columnId.slice(4)) }));
+    const assigned = new Map<string, string>();
+    if (packing) {
+      for (const { change, row, day } of commands) {
+        const id = row?.cells.get(day)?.packages.keys().next().value;
+        if (id === undefined) continue;
+        const carrier = String(change.value ?? '');
+        if (assigned.has(id) && assigned.get(id) !== carrier) throw new Error('В диапазоне указаны разные переносчики для одной общей упаковки.');
+        assigned.set(id, carrier);
       }
-      row.cells.set(meal.day, cell);
-      rows.set(key, row);
     }
+    const removesAssignments = !packing && commands.some(({ row, change, day }) =>
+      change.value === false && [...(row?.cells.get(day)?.packages.keys() ?? [])].some(id => trip.assignments[id]));
+    if (removesAssignments && !window.confirm('В выбранном диапазоне есть назначенные упаковки. Убрать продукты из этих дней?')) return;
+    edit(draft => {
+      if (packing) {
+        for (const [id, carrier] of assigned) {
+          if (carrier) draft.assignments[id] = carrier;
+          else delete draft.assignments[id];
+        }
+      } else {
+        for (const { change, row, day } of commands) {
+          if (!row) continue;
+          if (change.columnId === 'first_g' || change.columnId === 'second_g') {
+            const norms = draft.food_norms ??= {};
+            const norm = { ...norms[row.id], [change.columnId]: change.value === null ? null : Number(change.value) };
+            if (norm.first_g == null && norm.second_g == null) delete norms[row.id];
+            else norms[row.id] = norm;
+          } else setMatrixProduct(draft, row, day, change.value === true);
+        }
+      }
+    });
   }
-  const products = [...rows.values()].sort((a, b) => mealKinds.indexOf(a.kind) - mealKinds.indexOf(b.kind) || a.name.localeCompare(b.name, 'ru'));
-  const total = (day?: number) => products.reduce((sum, row) => sum + (day ? row.cells.get(day)?.grams ?? 0 : [...row.cells.values()].reduce((grams, cell) => grams + cell.grams, 0)), 0);
-  return <section className="panel workflow-panel">
-    <h2>{packing ? 'Фасовка по дням' : 'Меню по дням'}</h2>
-    {!products.length ? <p>Добавьте блюда в меню, чтобы заполнить таблицу.</p> : <div className="table-scroll food-matrix"><table>
-      <thead><tr><th>Продукт</th>{!packing && <><th>Норма 1, г</th><th>Норма 2, г</th></>}{days.map(day => <th key={day}><button className="text-button" onClick={() => onSelect(day)}>День {day}</button></th>)}<th>Всего</th></tr></thead>
-      <tbody>{products.map(row => {
-        const key = foodNormKey(row.kind, row.name);
-        const norm = trip.food_norms?.[key];
-        return <tr key={key}><th scope="row">{row.name}<small>{row.kind}</small></th>
-        {!packing && (['first_g', 'second_g'] as const).map((field, index) => <td key={field}>{updateNorm
-          ? <input aria-label={`Норма ${index + 1}: ${row.name}, ${row.kind}`} type="number" step="any" min={0.001} max={5000}
-            value={norm?.[field] ?? ''} placeholder={index ? 'Как в первой' : 'Из меню'} onChange={e => {
-              if (e.currentTarget.validity.valid) updateNorm(key, { [field]: e.target.value === '' ? null : e.target.valueAsNumber });
-            }} />
-          : norm?.[field] ?? (index ? 'Как в первой' : 'Из меню')}</td>)}
-        {days.map(day => { const cell = row.cells.get(day); return <td key={day}>{cell ? <button className="text-button" title={[...cell.meals].join(', ')} onClick={() => onSelect(day)}>
-          {weight(cell.grams)}{packing && <small>{[...cell.names].join(', ')}</small>}
-        </button> : '—'}</td>; })}
-        <td>{weight([...row.cells.values()].reduce((sum, cell) => sum + cell.grams, 0))}</td>
-      </tr>; })}</tbody>
-      <tfoot><tr><th>Итого</th>{!packing && <td colSpan={2} />}{days.map(day => <td key={day}>{weight(total(day))}</td>)}<td>{weight(total())}</td></tr></tfoot>
-    </table></div>}
-  </section>;
+
+  return <EditableGrid label={packing ? 'Фасовка по дням' : 'Меню по дням'} columns={columns} groups={groups} rowLabel={row => row.name}
+    emptyText="Добавьте блюда в меню, чтобы заполнить таблицу." onChange={apply}
+    onSelectCell={cell => { if (cell.columnId.startsWith('day-')) onSelect(Number(cell.columnId.slice(4)), byId.get(cell.rowId)?.name ?? ''); }}
+    summary={<strong>Вес продуктов · {weight(products.reduce((sum, row) => sum + (total(row) ?? 0), 0))}</strong>} />;
 }

@@ -11,6 +11,9 @@ export type GridColumn<Row> = {
   width: number;
   pinned?: boolean;
   computed?: boolean;
+  divider?: boolean;
+  quickToggle?: boolean;
+  activate?: (row: Row) => void;
   value: (row: Row) => CellValue;
   display?: (value: CellValue, row: Row) => string;
   inputText?: (value: CellValue, row: Row) => string;

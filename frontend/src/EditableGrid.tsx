@@ -16,6 +16,7 @@ type Props<Row> = {
   rowLabel: (row: Row) => string;
   onToggleGroup?: (id: string) => void;
   onSelectRow?: (id: string) => void;
+  onSelectCell?: (cell: CellAddress) => void;
   onEditorActive?: (active: boolean) => void;
   onChange: (edits: CellEdit[]) => void;
   onUndo?: () => void;
@@ -31,7 +32,7 @@ function cellText<Row>(column: GridColumn<Row>, row: Row) {
 }
 
 export function EditableGrid<Row extends GridRow>({
-  label, groups, columns, rowLabel, onToggleGroup, onSelectRow, onEditorActive, onChange, onUndo, emptyText, summary,
+  label, groups, columns, rowLabel, onToggleGroup, onSelectRow, onSelectCell, onEditorActive, onChange, onUndo, emptyText, summary,
 }: Props<Row>) {
   const [selected, setSelected] = useState<Selection | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -121,6 +122,7 @@ export function EditableGrid<Row extends GridRow>({
   function select(cell: CellAddress, extend = false) {
     setSelected({ anchor: extend ? selected?.anchor ?? activeCell ?? cell : cell, focus: cell });
     onSelectRow?.(cell.rowId);
+    onSelectCell?.(cell);
     focusCell(cell);
   }
 
@@ -128,7 +130,13 @@ export function EditableGrid<Row extends GridRow>({
     const result = planGridEdit(rows, columns, start, values);
     setIssues(result.issues);
     if (result.issues.length) return false;
-    if (result.edits.length) onChange(result.edits);
+    if (result.edits.length) {
+      try { onChange(result.edits); }
+      catch (issue) {
+        setIssues([{ cell: start, message: issue instanceof Error ? issue.message : 'Изменение не применено.' }]);
+        return false;
+      }
+    }
     return true;
   }
 
@@ -155,6 +163,7 @@ export function EditableGrid<Row extends GridRow>({
     setEditor(null);
     setSelected({ anchor: cell, focus: cell });
     onSelectRow?.(cell.rowId);
+    onSelectCell?.(cell);
     nextFocus.current = cell;
   }
 
@@ -195,7 +204,8 @@ export function EditableGrid<Row extends GridRow>({
       if (target) { event.preventDefault(); select(target); }
     } else if (event.key === 'Enter' || event.key === 'F2' || (event.key === ' ' && columns[column].editor === 'checkbox')) {
       event.preventDefault();
-      startEditor(activeCell);
+      if (event.key === 'Enter' && columns[column].activate) columns[column].activate?.(rows[row]);
+      else startEditor(activeCell);
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && range && hasEditableCells) {
       event.preventDefault();
       submit(address(rows[range.top], columns[range.left]), Array.from({ length: range.bottom - range.top + 1 },
@@ -301,7 +311,7 @@ export function EditableGrid<Row extends GridRow>({
         aria-multiselectable="true" onCopy={copy} onPaste={paste} onPointerUp={() => { mouseAnchor.current = null; }}>
         <colgroup>{columns.map((column, index) => <col key={column.id} style={{ width: widths[index] }} />)}</colgroup>
         <thead ref={header}><tr>{columns.map((column, index) => <th scope="col" key={column.id}
-          className={pinned.has(column.id) ? 'work-grid__pinned' : undefined} style={{ left: pinned.get(column.id) }}>
+          className={`${pinned.has(column.id) ? 'work-grid__pinned' : ''}${column.divider ? ' work-grid__divider' : ''}`} style={{ left: pinned.get(column.id) }}>
           {column.label}{column.computed && <span className="work-grid__formula" aria-label="Расчётное поле"> ƒ</span>}
           <button type="button" className="work-grid__resize" aria-label={`Ширина столбца «${column.label}»`}
             onPointerDown={event => {
@@ -339,13 +349,14 @@ export function EditableGrid<Row extends GridRow>({
                 aria-readonly={!editable(column, row)} aria-invalid={marked.has(key) || undefined}
                 aria-label={`${rowLabel(row)}, ${column.label}, ${value || 'не указано'}`}
                 style={{ left: pinned.get(column.id) }}
-                className={`work-grid__cell${column.editor === 'number' ? ' work-grid__cell--number' : ''}${pinned.has(column.id) ? ' work-grid__pinned' : ''}${column.computed ? ' work-grid__computed' : ''}`}
+                className={`work-grid__cell${column.editor === 'number' ? ' work-grid__cell--number' : ''}${pinned.has(column.id) ? ' work-grid__pinned' : ''}${column.computed ? ' work-grid__computed' : ''}${column.divider ? ' work-grid__divider' : ''}`}
                 ref={node => { if (node) cells.current.set(key, node); else cells.current.delete(key); }}
                 onKeyDown={handleKeys} onPointerDown={event => point(event, cell)}
                 onPointerEnter={event => {
                   if (mouseAnchor.current && event.buttons === 1 && !editor) {
                     setSelected({ anchor: mouseAnchor.current, focus: cell });
                     onSelectRow?.(cell.rowId);
+                    onSelectCell?.(cell);
                     focusCell(cell);
                   }
                 }}
@@ -357,7 +368,13 @@ export function EditableGrid<Row extends GridRow>({
                   }
                 }}
                 onDoubleClick={() => { if (!editor) startEditor(cell); }}>
-                {editor && openCellKey === key && !editor.mobile ? editorForm(false) : <span title={value || undefined}>{value || '—'}</span>}
+                {editor && openCellKey === key && !editor.mobile ? editorForm(false)
+                  : column.quickToggle && editable(column, row) ? <button className="work-grid__toggle" type="button" tabIndex={-1}
+                    aria-label={`${rowLabel(row)}, ${column.label}`} aria-pressed={column.value(row) === true}
+                    onClick={event => { event.stopPropagation(); select(cell); startEditor(cell); }}>
+                    {value || '—'}
+                  </button>
+                    : <span title={value || undefined}>{value || '—'}</span>}
               </td>;
             })}</tr>)}
           </Fragment>)}
