@@ -18,7 +18,7 @@ export type GridColumn<Row> = {
   display?: (value: CellValue, row: Row) => string;
   tooltip?: (row: Row) => string;
   inputText?: (value: CellValue, row: Row) => string;
-  editor?: 'text' | 'number' | 'choice' | 'checkbox';
+  editor?: 'text' | 'number' | 'choice' | 'checkbox' | 'multiline';
   canEdit?: (row: Row) => boolean;
   parse?: (text: string, row: Row) => CellValue;
   options?: (row: Row) => readonly GridOption[];

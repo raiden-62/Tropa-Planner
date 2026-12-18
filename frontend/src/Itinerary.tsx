@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { EditableGrid } from './EditableGrid';
+import { gridDate, gridNumber } from './gridModel';
+import type { CellEdit, GridColumn } from './gridModel';
 import { uid, type Trip } from './types';
 
 type Stage = {
@@ -16,14 +20,22 @@ export type Itinerary = { main_route: string; simplified_route: string; map_scal
 const empty: Itinerary = { main_route: '', simplified_route: '', map_scale: 1.05, stages: [] };
 const numberText = (value: number | null) => value === null ? '—' : value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 const emptyAssessment: RouteAssessment = { methodology: '', category: null, autonomy_days: null, regional_factor: null, elevation_factor: null, overall_score: null, obstacles: [] };
+const stageTexts = [['schedule', 'Нитка этапа'], ['obstacles', 'Препятствия'], ['alternative', 'Упрощение']] as const;
+const textField = (text: string, limit: number, required = false) => {
+  const value = text.trim();
+  if (required && !value) throw new Error('Введите название этапа.');
+  if (value.length > limit) throw new Error(`Введите до ${limit} символов.`);
+  return value;
+};
+const shortDate = (date: string | null) => date ? date.split('-').reverse().join('.') : '';
 
 function Classification({ value, editable, update }: { value: RouteAssessment; editable: boolean; update: (value: RouteAssessment) => void }) {
   const score = value.obstacles.reduce((total, row) => total + (row.points_each ?? 0) * row.count, 0);
   const updateObstacle = (id: string, patch: Partial<RouteObstacle>) => update({
     ...value, obstacles: value.obstacles.map(row => row.id === id ? { ...row, ...patch } : row),
   });
-  return <details className="panel padded">
-    <summary>Категория маршрута</summary>
+  return <section className="panel padded">
+    <h2>Категория маршрута</h2>
     <p>Категорию и итог по выбранной методике указывает организатор.</p>
     <div className="toolbar">
       <label>Версия методики <input value={value.methodology} maxLength={120} readOnly={!editable} onChange={e => update({ ...value, methodology: e.target.value })} /></label>
@@ -59,43 +71,117 @@ function Classification({ value, editable, update }: { value: RouteAssessment; e
     {editable && <button className="button secondary" disabled={value.obstacles.length >= 80} onClick={() => update({
       ...value, obstacles: [...value.obstacles, { id: uid(), name: 'Препятствие', extent: 'local', grade: '', count: 1, points_each: null }],
     })}>Добавить препятствие</button>}
-  </details>;
+  </section>;
 }
 
-export function ItineraryEditor({ trip, editable, update }: { trip: Trip; editable: boolean; update: (itinerary: Itinerary) => void }) {
+export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
+  trip: Trip; editable: boolean; update: (itinerary: Itinerary) => void; onEditorActive?: (active: boolean) => void;
+}) {
+  const [view, setView] = useState<'schedule' | 'map' | 'category'>('schedule');
+  const narrow = window.matchMedia('(max-width: 767px)').matches;
+  const [listed, setListed] = useState(narrow);
+  const [branch, setBranch] = useState<'main_route' | 'simplified_route'>('main_route');
+  const [selected, setSelected] = useState('');
   const route = trip.itinerary ?? empty;
   const updateStage = (index: number, patch: Partial<Stage>) =>
     update({ ...route, stages: route.stages.map((stage, i) => i === index ? { ...stage, ...patch } : stage) });
 
-  function move(index: number, offset: number) {
+  function move(index: number, next: number) {
+    if (index < 0 || next < 0 || next >= route.stages.length || index === next) return;
     const stages = route.stages.slice();
-    [stages[index], stages[index + offset]] = [stages[index + offset], stages[index]];
+    const [stage] = stages.splice(index, 1);
+    stages.splice(next, 0, stage);
     update({ ...route, stages });
   }
 
   const rows = route.stages.map(stage => {
     const distance = stage.distance_source === 'map' ? stage.map_cm === null ? null : stage.map_cm * route.map_scale : stage.distance_km;
-    const km = distance === null ? null : Math.round((distance + Number.EPSILON) * 10) / 10;
+    const km = distance === null ? null : Math.round(Number((distance * 10).toPrecision(14))) / 10;
     return { ...stage, km, equivalent: km === null || stage.ascent_m === null ? null : km + stage.ascent_m / 100 };
   });
   const totals = (items: typeof rows) => {
     const sum = (key: 'km' | 'equivalent' | 'ascent_m' | 'descent_m') => numberText(items.reduce((total, item) => total + (item[key] ?? 0), 0));
-    const incomplete = items.filter(item => [item.km, item.ascent_m, item.descent_m].includes(null)).length;
+    const incomplete = items.filter(item => [item.km, item.equivalent, item.ascent_m, item.descent_m].includes(null)).length;
     return `${sum('km')} км · ${sum('equivalent')} экв. км · ↑ ${sum('ascent_m')} м · ↓ ${sum('descent_m')} м${incomplete ? ` · неполных этапов: ${incomplete}` : ''}`;
   };
 
-  return <section className="panel padded">
-    <h2>График маршрута</h2>
-    {trip.route_url && <a href={trip.route_url} target="_blank" rel="noreferrer">Открыть карту</a>}
+  const columns: GridColumn<typeof rows[number]>[] = [
+    { id: 'title', label: 'Этап', width: 215, pinned: true, value: row => row.title, parse: text => textField(text, 300, true) },
+    ...([['start_date', 'Дата'], ['end_date', 'До']] as const).map(([field, label]): GridColumn<typeof rows[number]> => ({
+      id: field, label, width: 125, pinned: field === 'start_date' && !narrow, value: row => row[field],
+      parse: gridDate, display: value => shortDate(value as string | null),
+    })),
+    { id: 'weekday', label: 'День', width: 70, computed: true, value: row => row.start_date ?
+      new Date(row.start_date).toLocaleDateString('ru-RU', { weekday: 'short', timeZone: 'UTC' }) : null },
+    { id: 'schedule', label: 'Нитка этапа', width: 192, editor: 'multiline', value: row => row.schedule, parse: text => textField(text, 2000) },
+    { id: 'map_cm', label: 'По карте, см', width: 117, editor: 'number', value: row => row.map_cm,
+      canEdit: row => editable && row.distance_source === 'map', parse: text => gridNumber(text, 0, 10000) },
+    { id: 'distance_km', label: 'Км', width: 97, editor: 'number', value: row => row.distance_source === 'map' ? row.km : row.distance_km,
+      canEdit: row => editable && row.distance_source === 'km', parse: text => gridNumber(text, 0, 10000),
+      tooltip: row => row.distance_source === 'map' && row.map_cm != null ? `${row.map_cm} см × ${route.map_scale} км/см` : 'Расстояние, указанное вручную' },
+    ...([['ascent_m', 'Подъём, м'], ['descent_m', 'Спуск, м']] as const).map(([field, label]): GridColumn<typeof rows[number]> => ({
+      id: field, label, width: 110, editor: 'number', value: row => row[field], parse: text => gridNumber(text, 0, 100000, true),
+    })),
+    { id: 'equivalent', label: 'Экв. км', width: 104, computed: true, value: row => row.equivalent,
+      tooltip: row => row.equivalent === null ? 'Заполните расстояние и подъём.' : `${numberText(row.km)} км + ${row.ascent_m} м ÷ 100` },
+    ...stageTexts.slice(1).map(([field, label]): GridColumn<typeof rows[number]> => ({
+      id: field, label, width: 192, editor: 'multiline', value: row => row[field], parse: text => textField(text, 2000),
+    })),
+  ];
+  if (!editable) for (const column of columns) column.canEdit = () => false;
+
+  function apply(edits: CellEdit[]) {
+    const changes = new Map<string, Partial<Stage>>();
+    for (const { rowId, columnId, value } of edits) {
+      const patch = changes.get(rowId) ?? {};
+      Object.assign(patch, { [columnId]: value });
+      changes.set(rowId, patch);
+    }
+    const stages = route.stages.map(stage => ({ ...stage, ...changes.get(stage.id) }));
+    const invalid = stages.find(stage => changes.has(stage.id) && stage.start_date && stage.end_date && stage.end_date < stage.start_date);
+    if (invalid) throw new Error(`${invalid.title} · дата окончания раньше даты начала.`);
+    update({ ...route, stages });
+  }
+
+  return <section className="itinerary-workspace">
+    <div className="segmented" aria-label="Вид маршрута">
+      {([['schedule', 'График'], ['map', 'Схема'], ['category', 'Категория']] as const).map(([id, label]) =>
+        <button key={id} aria-pressed={view === id} className={view === id ? 'selected' : ''} onClick={() => setView(id)}>{label}</button>)}
+    </div>
+    {view === 'map' && <section className="panel padded">
+      {trip.route_url ? <a href={trip.route_url} target="_blank" rel="noreferrer">Открыть карту</a> : <p>Добавьте ссылку на карту в настройках похода.</p>}
+      {route.main_route && <p>{route.main_route}</p>}
+      {route.simplified_route && <p>Упрощённая нитка · {route.simplified_route}</p>}
+    </section>}
+    {view === 'category' && <Classification value={route.assessment ?? emptyAssessment} editable={editable} update={assessment => update({ ...route, assessment })} />}
+    {view === 'schedule' && <>
     <div className="toolbar">
-      <label>Основная нитка <textarea value={route.main_route} maxLength={4000} readOnly={!editable} onChange={e => update({ ...route, main_route: e.target.value })} /></label>
-      <label>Упрощённая нитка <textarea value={route.simplified_route} maxLength={4000} readOnly={!editable} onChange={e => update({ ...route, simplified_route: e.target.value })} /></label>
+      <label>Нитка <select value={branch} onChange={event => setBranch(event.target.value as typeof branch)}>
+        <option value="main_route">Основная</option><option value="simplified_route">Упрощённая</option>
+      </select></label>
+      <label>Описание <textarea value={route[branch]} maxLength={4000} readOnly={!editable} onChange={e => update({ ...route, [branch]: e.target.value })} /></label>
       <label>Км на сантиметр карты <input type="number" step="any" min={0.001} max={100} value={route.map_scale} disabled={!editable} onChange={e => {
         if (e.currentTarget.validity.valid && e.target.valueAsNumber > 0) update({ ...route, map_scale: e.target.valueAsNumber });
       }} /></label>
+      <button className="button secondary" onClick={() => setListed(!listed)}>{listed ? 'Таблица' : 'Хронология'}</button>
+      {editable && <button className="button primary" disabled={rows.length >= 200} onClick={() => {
+        const id = uid();
+        update({ ...route, stages: [...route.stages, { id, title: 'Новый этап', hiking: true, distance_source: 'km',
+          start_date: trip.start_date, end_date: null, start_time: null, end_time: null, distance_km: null,
+          map_cm: null, ascent_m: null, descent_m: null, schedule: '', obstacles: '', alternative: '' }] });
+        setSelected(id);
+      }}>Добавить этап</button>}
     </div>
-    {rows.map((stage, index) => <details className="panel padded" key={stage.id}>
-      <summary>{index + 1}. {stage.title || 'Этап'} · {stage.hiking ? 'Ходовой' : 'Транспорт'} · {numberText(stage.km)} км</summary>
+    {!listed && <EditableGrid label="График маршрута" columns={columns} groups={[{ id: 'stages', rows }]}
+      rowLabel={row => row.title} onChange={apply} onSelectRow={setSelected} onEditorActive={onEditorActive}
+      emptyText="Добавьте первый этап маршрута." summary={<><span>Все этапы · {totals(rows)}</span>
+        <span>Ходовые · {totals(rows.filter(row => row.hiking))}</span></>} />}
+    {rows.map((stage, index) => (listed || stage.id === selected) && <details className="panel padded" key={stage.id} open={!listed || undefined}
+      onDragOver={event => { if (editable && event.dataTransfer.types.includes('application/tropa-stage')) event.preventDefault(); }}
+      onDrop={event => { if (editable) { event.preventDefault(); move(route.stages.findIndex(row => row.id === event.dataTransfer.getData('application/tropa-stage')), index); } }}>
+      <summary draggable={editable} onDragStart={event => { event.dataTransfer.setData('application/tropa-stage', stage.id); }}>
+        {shortDate(stage.start_date)} · {stage.title || 'Этап'} · {stage.hiking ? 'Ходовой' : 'Транспорт'} · {numberText(stage.km)} км
+      </summary>
       <div className="toolbar">
         <label>Этап <input value={stage.title} maxLength={300} readOnly={!editable} onChange={e => updateStage(index, { title: e.target.value })} /></label>
         <label><input type="checkbox" checked={stage.hiking} disabled={!editable} onChange={e => updateStage(index, { hiking: e.target.checked })} /> Ходовой этап</label>
@@ -116,18 +202,12 @@ export function ItineraryEditor({ trip, editable, update }: { trip: Trip; editab
         {['Расписание', 'Препятствия', 'Упрощение'][position]} <textarea value={stage[field]} maxLength={2000} readOnly={!editable} onChange={e => updateStage(index, { [field]: e.target.value })} />
       </label>)}</div>
       {editable && <div className="toolbar">
-        <button className="button secondary" disabled={index === 0} onClick={() => move(index, -1)}>Выше</button>
-        <button className="button secondary" disabled={index === rows.length - 1} onClick={() => move(index, 1)}>Ниже</button>
+        <button className="button secondary" disabled={index === 0} onClick={() => move(index, index - 1)}>Выше</button>
+        <button className="button secondary" disabled={index === rows.length - 1} onClick={() => move(index, index + 1)}>Ниже</button>
         <button className="button secondary" onClick={() => { if (window.confirm('Удалить этап?')) update({ ...route, stages: route.stages.filter(item => item.id !== stage.id) }); }}>Удалить</button>
       </div>}
     </details>)}
-    <p>Все этапы · {totals(rows)}</p>
-    <p>Ходовые этапы · {totals(rows.filter(row => row.hiking))}</p>
-    <Classification value={route.assessment ?? emptyAssessment} editable={editable} update={assessment => update({ ...route, assessment })} />
-    {editable && <button className="button primary" disabled={rows.length >= 200} onClick={() => update({
-      ...route, stages: [...route.stages, { id: uid(), title: 'Новый этап', hiking: true, distance_source: 'km',
-        start_date: trip.start_date, end_date: null, start_time: null, end_time: null, distance_km: null,
-        map_cm: null, ascent_m: null, descent_m: null, schedule: '', obstacles: '', alternative: '' }],
-    })}>Добавить этап</button>}
+    {listed && <><p>Все этапы · {totals(rows)}</p><p>Ходовые этапы · {totals(rows.filter(row => row.hiking))}</p></>}
+    </>}
   </section>;
 }

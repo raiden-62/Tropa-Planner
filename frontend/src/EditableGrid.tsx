@@ -43,7 +43,7 @@ export function EditableGrid<Row extends GridRow>({
   const header = useRef<HTMLTableSectionElement>(null);
   const cells = useRef(new Map<string, HTMLTableCellElement>());
   const mouseAnchor = useRef<CellAddress | null>(null);
-  const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null);
   const nextFocus = useRef<CellAddress | null>(null);
   const mobileDialog = useRef<HTMLDialogElement>(null);
   const descriptionId = useId();
@@ -115,7 +115,9 @@ export function EditableGrid<Row extends GridRow>({
     const dialog = mobileDialog.current;
     if (dialog && !dialog.open) dialog.showModal();
     inputRef.current?.focus();
-    if (inputRef.current instanceof HTMLInputElement) inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
+    if (inputRef.current instanceof HTMLInputElement || inputRef.current instanceof HTMLTextAreaElement) {
+      inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
+    }
     return () => { if (dialog?.open) dialog.close(); };
   }, [openCellKey]);
 
@@ -253,7 +255,7 @@ export function EditableGrid<Row extends GridRow>({
     const column = columns[editorPosition.column];
     const row = rows[editorPosition.row];
     const title = `${rowLabel(row)} · ${column.label}`;
-    return <form className="work-grid__editor" onPointerDown={event => event.stopPropagation()} onSubmit={event => {
+    return <form className={`work-grid__editor${column.editor === 'multiline' ? ' work-grid__editor--multiline' : ''}`} onPointerDown={event => event.stopPropagation()} onSubmit={event => {
       event.preventDefault();
       confirmEditor(offsetCell(editorPosition.row + (mobile ? 0 : 1), editorPosition.column));
     }} onKeyDown={event => {
@@ -264,6 +266,9 @@ export function EditableGrid<Row extends GridRow>({
       } else if (event.key === 'Tab' && !mobile) {
         event.preventDefault();
         confirmEditor(tabCell(editorPosition.row, editorPosition.column, event.shiftKey));
+      } else if (event.key === 'Enter' && column.editor === 'multiline' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        confirmEditor(offsetCell(editorPosition.row + (mobile ? 0 : event.shiftKey ? -1 : 1), editorPosition.column));
       }
       event.stopPropagation();
     }}>
@@ -273,6 +278,8 @@ export function EditableGrid<Row extends GridRow>({
           onChange={event => setEditor({ ...editor, text: event.target.value })}>
           {column.options?.(row).map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
         </select>
+        : column.editor === 'multiline' ? <textarea ref={node => { inputRef.current = node; }} id={`${editorId}-field`}
+          value={editor.text} onChange={event => setEditor({ ...editor, text: event.target.value })} />
         : <input ref={node => { inputRef.current = node; }} id={`${editorId}-field`} type="text"
           inputMode={column.editor === 'number' ? 'decimal' : 'text'} value={editor.text}
           onChange={event => setEditor({ ...editor, text: event.target.value })}

@@ -139,6 +139,8 @@
 }
 
 .work-grid__editor :is(input, select) { flex: 1; width: 100%; min-width: 0; min-height: 0; padding: 0 4px; }
+.work-grid__editor--multiline { min-height: 84px; z-index: 1; }
+.work-grid__editor--multiline textarea { flex: 1; min-width: 0; padding: 4px; resize: none; }
 .work-grid__confirm { border: 0; background: var(--grid-focus); color: white; border-radius: 4px; padding: 0 8px; cursor: pointer; }
 .work-grid__summary { border-bottom: 1px solid var(--grid-border); }
 .work-grid__viewport .work-grid__empty { padding: 10px; white-space: normal; }
