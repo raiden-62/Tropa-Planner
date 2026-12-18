@@ -56,9 +56,10 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const [dirty, setDirty] = useState(false);
   const [sectionPending, setSectionPending] = useState(false);
   const [gridDraft, setGridDraft] = useState<GearDraft | null>(null);
+  const [autoGridSave, setAutoGridSave] = useState(false);
   const [gridInputActive, setGridInputActive] = useState(false);
   const [gridUndo, setGridUndo] = useState<{
-    before: Envelope; after: Envelope; wasDirty: boolean; previousDraft: GearDraft | null; reverse: CellEdit[];
+    before: Envelope; after: Envelope; wasDirty: boolean; previousDraft: GearDraft | null; previousAuto: boolean; reverse: CellEdit[];
   } | null>(null);
   const [savedGridUndo, setSavedGridUndo] = useState<{ planId: string; version: number; reverse: CellEdit[] } | null>(null);
   const [gearConflict, setGearConflict] = useState<{ latest: Envelope; conflicts: GearConflict[]; edits: CellEdit[] } | null>(null);
@@ -119,7 +120,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const distributionValid = !!(trip?.distribution_hash && data?.summary.distribution_valid && assignedAll);
   const warnings = trip ? dirty && canEdit ? menuWarnings(trip) : data?.summary.warnings ?? [] : [];
 
-  function edit(change: (draft: Trip) => void, affectsBalance = true, gearEdits?: CellEdit[]) {
+  function edit(change: (draft: Trip) => void, affectsBalance = true, gearEdits?: CellEdit[], automatic = false) {
     if (!data || !active || busy) return;
     const next = structuredClone(data.trip); change(next);
     const factors = new Map((next.carry_categories ?? defaultCarryCategories).map(row => [row.id, row.factor]));
@@ -141,15 +142,17 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     if (affectsBalance) next.distribution_hash = null;
     const updated = { ...data, trip: next, summary: { ...data.summary, distribution_valid: affectsBalance ? false : data.summary.distribution_valid } };
     setGridUndo(gearEdits ? {
-      before: data, after: updated, wasDirty: dirty, previousDraft: gridDraft,
+      before: data, after: updated, wasDirty: dirty, previousDraft: gridDraft, previousAuto: autoGridSave,
       reverse: reverseGearEdits(data.trip, next, gearEdits),
     } : null);
     setSavedGridUndo(null);
     setGridDraft(gearEdits && (!dirty || gridDraft?.tripId === data.trip.id)
       ? trackGearEdits(data.trip, gearEdits, dirty ? gridDraft : null) : null);
+    setAutoGridSave(automatic && (!dirty || autoGridSave));
     setData(updated);
     setDirty(true); setError('');
   }
+  const saveGridChange = (change: (draft: Trip) => void, affectsBalance = true) => edit(change, affectsBalance, undefined, true);
   async function run(task: () => Promise<void>) {
     setBusy(true); setError('');
     try { await task(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие'); } finally { setBusy(false); }
@@ -170,6 +173,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     setGridUndo(null);
     setSavedGridUndo(null);
     setGridDraft(null);
+    setAutoGridSave(false);
     setDirty(false);
     setError('');
     setSaveFailed(false);
@@ -230,13 +234,14 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       }
     });
   }
-  const autoSaveGear = useEffectEvent(() => save(true));
+  const autoSave = useEffectEvent(() => save(true));
   useEffect(() => {
-    if (!active || !dirty || !gridDraft?.changes.length || gridDraft.tripId !== trip?.id ||
+    const gearDraft = !!gridDraft?.changes.length && gridDraft.tripId === trip?.id;
+    if (!active || !dirty || !(gearDraft || autoGridSave) ||
       gridInputActive || busy || saveFailed || gearConflict || modal || expired || inviteToken) return;
-    const timer = window.setTimeout(autoSaveGear, 650);
+    const timer = window.setTimeout(autoSave, 650);
     return () => window.clearTimeout(timer);
-  }, [active, dirty, gridDraft, trip?.id, gridInputActive, busy, saveFailed, gearConflict, modal, expired, inviteToken]);
+  }, [active, dirty, gridDraft, autoGridSave, trip, gridInputActive, busy, saveFailed, gearConflict, modal, expired, inviteToken]);
 
   const canUndoGrid = active && !busy && (gridUndo?.after === data ||
     !dirty && !!trip && savedGridUndo?.planId === trip.id && savedGridUndo.version === trip.version);
@@ -247,6 +252,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       setData(gridUndo.before);
       setGridUndo(null);
       setGridDraft(gridUndo.previousDraft);
+      setAutoGridSave(gridUndo.previousAuto);
       setDirty(gridUndo.wasDirty);
       setError('');
       setSaveFailed(false);
@@ -321,7 +327,8 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     await run(async () => {
       const list = await request<TripBrief[]>('/trips'); setTrips(list);
       const id = list.some(t => t.id === groupId) ? trip!.id : list[0]?.id;
-      setData(id ? await request<Envelope>(`/trips/${id}`) : null); setDirty(false);
+      if (id) applySaved(await request<Envelope>(`/trips/${id}`), false);
+      else { setData(null); setDirty(false); setAutoGridSave(false); setGridDraft(null); }
     });
   }
   function logout() {
@@ -446,7 +453,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 <Invitations key={trip.id} trip={trip} disabled={dirty || busy || !canEdit} />}
             </>}
             {view === 'route' && <ItineraryEditor key={trip.id} trip={trip} editable={!!canEdit} onEditorActive={setGridInputActive}
-              update={itinerary => edit(draft => { draft.itinerary = itinerary; }, false)} />}
+              update={(itinerary, automatic) => edit(draft => { draft.itinerary = itinerary; }, false, undefined, automatic)} />}
             {view === 'calendar' && data && (isOuting
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'calendar')}>Открыть календарь похода</button></div>
               : <TripCalendar key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} openOuting={switchTrip} />)}
@@ -459,7 +466,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               : <Members key={trip.id} view="preferences" data={data} disabled={dirty || busy} onChange={applySaved} onLeave={afterDeparture} />)}
             {(view === 'food' || view === 'catalog' || view === 'norms') && <FoodPlanning key={`${trip.id}-${view}`}
               initialView={view === 'food' ? viewFilter ? 'packing' : 'menu' : view} initialUnassigned={viewFilter === 'Без назначения'}
-              trip={trip} edit={edit} canEdit={may('food')} canBalance={canBalance}
+              trip={trip} edit={edit} editGrid={saveGridChange} onEditorActive={setGridInputActive} canEdit={may('food')} canBalance={canBalance}
               generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked}
               mixtures={data?.mixtures} preparationTask={canEdit && !dirty && !busy ? async title => {
                 applySaved(await request<Envelope>(`/trips/${trip.id}/todos`, 'POST', { version: trip.version, title }));
@@ -486,7 +493,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {(view === 'repair' || view === 'first-aid') && <EquipmentPlanning key={`${trip.id}-${view}`} trip={trip}
               kitCategory={view === 'repair' ? 'Ремнабор' : 'Аптечка'} edit={edit} participantId={data?.access.participant_id} canOffer={false}
               canManageGear={may('equipment')} canManageRepair={may('repair')} canManageFirstAid={may('first_aid')} canConfirm={!!canEdit}
-              onEditorActive={setGridInputActive} />}
+              onEditorActive={setGridInputActive} editGrid={saveGridChange} />}
             {view === 'gear' && <>
               <GearWorkspace key={trip.id} trip={trip} cargo={items} participantId={data?.access.participant_id}
                 canGear={category => !busy && canGear(category)} canBalance={canBalance && !busy} active={active && !busy}

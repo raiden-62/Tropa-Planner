@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { EditableGrid } from './EditableGrid';
 import { foodDayPeople } from './food';
 import { mealKinds } from './foodTypes';
@@ -21,12 +22,15 @@ const parseToggle = (text: string) => {
   throw new Error('Укажите «Да» или «Нет».');
 };
 
-export function FoodMatrix({ trip, packing, onSelect, onOpen, edit, canEdit, canBalance, mixtures }: {
+export function FoodMatrix({ trip, packing, onSelect, onOpen, edit, canEdit, canBalance, mixtures, onEditorActive }: {
   trip: Trip; packing: boolean; onSelect: (day: number, product: string) => void;
   onOpen: (day: number, name: string, kind: Meal['kind']) => void;
   edit: (change: (draft: Trip) => void) => void; canEdit: boolean; canBalance: boolean; mixtures: Record<string, MixtureReport>;
+  onEditorActive: (active: boolean) => void;
 }) {
   const days = daysCount(trip);
+  const [showNorms, setShowNorms] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const dayNumbers = Array.from({ length: days }, (_, index) => index + 1);
   const products = foodMatrixRows(trip);
   const byId = new Map(products.map(row => [row.id, row]));
@@ -37,7 +41,7 @@ export function FoodMatrix({ trip, packing, onSelect, onOpen, edit, canEdit, can
     const rows: MatrixRow[] = products.filter(row => row.kind === kind);
     if (!rows.length) return [];
     if (!packing) rows.push(...matrixSubtotals(trip, days, kind, mixtures).map(row => ({ ...row, id: `${kind}:${row.name}` })));
-    return [{ id: kind, label: kind, rows }];
+    return [{ id: kind, label: kind, rows, collapsed: collapsed.includes(kind) }];
   });
   const when = (day: number) => new Date(Date.parse(trip.start_date) + (day - 1) * 86_400_000)
     .toLocaleDateString('ru-RU', { timeZone: 'UTC', day: '2-digit', month: '2-digit' });
@@ -60,8 +64,8 @@ export function FoodMatrix({ trip, packing, onSelect, onOpen, edit, canEdit, can
       },
     })),
     ...dayNumbers.map((day): GridColumn<MatrixRow> => ({
-      id: `day-${day}`, label: `${when(day)} · Н${trip.food_second_period_day && day >= trip.food_second_period_day ? 2 : 1}`,
-      width: 102, divider: day === trip.food_second_period_day,
+      id: `day-${day}`, label: `День ${day} · ${when(day)} · Н${trip.food_second_period_day && day >= trip.food_second_period_day ? 2 : 1}`,
+      width: 144, divider: day === trip.food_second_period_day,
       editor: packing ? 'choice' : 'checkbox', quickToggle: !packing,
       value: row => {
         if (!isProduct(row)) return row.byDay[day - 1];
@@ -141,8 +145,13 @@ export function FoodMatrix({ trip, packing, onSelect, onOpen, edit, canEdit, can
     });
   }
 
-  return <EditableGrid label={packing ? 'Фасовка по дням' : 'Меню по дням'} columns={columns} groups={groups} rowLabel={row => row.name}
-    emptyText="Добавьте блюда в меню, чтобы заполнить таблицу." onChange={apply}
+  const shown = showNorms ? columns : columns.filter(column => !['first_g', 'second_g', 'group1', 'group2'].includes(column.id));
+  return <>
+    <button className="button secondary" aria-expanded={showNorms} onClick={() => setShowNorms(!showNorms)}>{showNorms ? 'Свернуть нормы' : 'Показать нормы'}</button>
+    <EditableGrid label={packing ? 'Фасовка по дням' : 'Меню по дням'} columns={shown} groups={groups} rowLabel={row => row.name}
+    emptyText="Добавьте блюда в меню, чтобы заполнить таблицу." onChange={apply} onEditorActive={onEditorActive}
+    onToggleGroup={id => setCollapsed(previous => previous.includes(id) ? previous.filter(key => key !== id) : [...previous, id])}
     onSelectCell={cell => { if (cell.columnId.startsWith('day-')) onSelect(Number(cell.columnId.slice(4)), byId.get(cell.rowId)?.name ?? ''); }}
-    summary={<strong>Вес продуктов · {weight(products.reduce((sum, row) => sum + (total(row) ?? 0), 0))}</strong>} />;
+    summary={<strong>Вес продуктов · {weight(products.reduce((sum, row) => sum + (total(row) ?? 0), 0))}</strong>} />
+  </>;
 }

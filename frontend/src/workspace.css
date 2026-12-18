@@ -70,7 +70,7 @@
   .workspace-shell .mobile-menu { display: inline-flex !important; height: 44px; width: 44px; flex: 0 0 44px; }
   .workspace-shell .topbar { height: auto; min-height: 48px; flex-wrap: wrap; padding-inline: 8px; gap: 0 8px; }
   .workspace-shell .breadcrumbs { flex: 1 1 130px; }
-  .workspace-shell .breadcrumbs :is(.breadcrumb-trip, .breadcrumb-outing, svg:not(.mobile-menu svg)) { display: none; }
+  .workspace-shell .breadcrumbs :is(.breadcrumb-trip, .breadcrumb-outing), .workspace-shell .breadcrumbs > svg { display: none; }
   .workspace-shell .breadcrumbs strong { white-space: normal; }
   .workspace-shell .topbar-end { margin-left: auto; }
   .workspace-shell .topbar-end select { height: 44px; max-width: 140px; }

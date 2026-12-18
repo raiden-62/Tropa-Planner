@@ -17,6 +17,8 @@ import './food.css';
 type Props = {
   trip: Trip;
   edit: (change: (draft: Trip) => void, affectsBalance?: boolean) => void;
+  editGrid: Props['edit'];
+  onEditorActive: (active: boolean) => void;
   canEdit: boolean;
   canBalance: boolean;
   initialView?: FoodView;
@@ -36,7 +38,7 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
   | { kind: 'purchase'; row?: ShoppingRow }
   | { kind: 'targets' };
 
-export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialView = 'menu', initialUnassigned = false, generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
+export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, canEdit, canBalance, initialView = 'menu', initialUnassigned = false, generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
   const [view, setView] = useState<FoodView>(initialView);
   const [catalogView, setCatalogView] = useState<'products' | 'recipes' | 'mixtures'>('products');
   const [selectedDay, setDay] = useState(1);
@@ -103,7 +105,8 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
         onClick={() => setDialog({ kind: 'meal', meal: null, slot, day })}>Добавить приём</button></>}
     </div>}
     {days >= 4 && matrix && (view === 'menu' || view === 'packing') &&
-      <FoodMatrix trip={trip} packing={view === 'packing'} canEdit={canEdit} canBalance={canBalance} edit={edit} mixtures={mixtures}
+      <FoodMatrix trip={trip} packing={view === 'packing'} canEdit={canEdit} canBalance={canBalance} edit={editGrid} mixtures={mixtures}
+        onEditorActive={onEditorActive}
         onSelect={(next, product) => { setDay(next); setMatrixProduct(product); }}
         onOpen={(next, product, kind) => {
           setDay(next);
@@ -142,7 +145,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
           </select></label>
           <button className="button primary" disabled={skipped(day, slot)} onClick={() => setDialog({ kind: 'meal', meal: null, slot, day })}>Добавить приём</button>
         </div>}
-        <ShortFoodGrid trip={trip} products={products} canEdit={canEdit} canBalance={canBalance} edit={edit}
+        <ShortFoodGrid trip={trip} products={products} canEdit={canEdit} canBalance={canBalance} edit={editGrid} onEditorActive={onEditorActive}
           openMeal={meal => setDialog({ kind: 'meal', meal, slot: meal.kind, day: meal.day })}
           addProduct={meal => {
             if (meal.ingredients.length >= 30) return;
@@ -236,7 +239,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
     {view === 'norms' && <RecipeNorms recipes={recipes}
       edit={canEdit ? recipe => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind }) : undefined}
       add={canEdit ? kind => setDialog({ kind: 'recipe', meal: null, slot: kind }) : undefined}
-      update={canEdit ? changed => edit(draft => {
+      onEditorActive={onEditorActive} update={canEdit ? changed => editGrid(draft => {
         const ids = new Set(changed.map(recipe => recipe.id));
         const next = [...(draft.recipes ?? []).filter(recipe => !ids.has(recipe.id)), ...changed];
         if (next.length > 100) throw new Error('В походе можно хранить до 100 вариантов.');
@@ -250,7 +253,7 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
       {catalogView === 'products' && <ProductCatalog products={products} mixtureKeys={new Set(blendProducts.map(product => foodProductKey(product.name)))}
         add={canEdit ? () => setDialog({ kind: 'product' }) : undefined}
         edit={canEdit ? product => setDialog({ kind: 'product', product }) : undefined}
-        update={canEdit ? changed => edit(draft => {
+        onEditorActive={onEditorActive} update={canEdit ? changed => editGrid(draft => {
           const keys = new Set(changed.map(product => foodProductKey(product.name)));
           const next = [...(draft.products ?? []).filter(product => !keys.has(foodProductKey(product.name))), ...changed];
           if (next.length > 200) throw new Error('В походе можно хранить до 200 продуктов.');

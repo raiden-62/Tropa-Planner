@@ -1,50 +1,36 @@
 import { useState } from 'react';
 import { EditableGrid } from './EditableGrid';
-import { eaterCount, foodNormKey, foodProductKey, ingredientMass, portionNorm } from './food';
+import { foodNormKey, foodProductKey } from './food';
 import type { Product } from './foodTypes';
 import { gridNumber } from './gridModel';
 import type { CellEdit, GridColumn } from './gridModel';
-import type { Ingredient, Meal, Trip } from './types';
-import { daysCount, getCargo } from './utils';
+import { shortMenuRows } from './shortFoodModel';
+import type { ShortFoodRow as Row } from './shortFoodModel';
+import type { Meal, Trip } from './types';
+import { daysCount } from './utils';
 
-type Row = {
-  id: string; meal?: Meal; item?: Ingredient; product: string; norm: number | null; eaters: number | null;
-  grams: number; carrier: string; note: string; cargoId: string; reserveKey?: string;
-};
 const gramsText = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
 const displayDay = (start: string, day: number) =>
   new Date(Date.parse(start) + (day - 1) * 86_400_000).toLocaleDateString('ru-RU', { timeZone: 'UTC', day: '2-digit', month: '2-digit' });
 
-export function shortMenuRows(trip: Trip) {
-  const rows: Row[] = trip.meals.flatMap(meal => meal.ingredients.map(item => {
-    const cargoId = item.carry_mode === 'shared' ? `stock_${foodProductKey(item.name)}` : `food_${meal.id}:${item.id}`;
-    return {
-      id: `${meal.id}:${item.id}`, meal, item, product: item.name, norm: portionNorm(trip, meal, item),
-      eaters: item.eater_count_override ?? eaterCount(trip, meal), grams: ingredientMass(trip, meal, item),
-      carrier: trip.assignments[cargoId] ?? '', note: item.packing_note ?? '', cargoId,
-    };
-  }));
-  const extras: Row[] = getCargo(trip).filter(item => item.scope === 'reserve').map(item => ({
-    id: item.id, product: item.product ?? item.name, norm: null, eaters: null, grams: item.content_g ?? 0,
-    carrier: trip.assignments[item.id] ?? '', note: 'Резерв', cargoId: item.id, reserveKey: item.id.slice('reserve_'.length),
-  }));
-  return { rows, extras };
-}
-
-export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openMeal, addProduct, onAddExtra }: {
+export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openMeal, addProduct, onAddExtra, onEditorActive }: {
   trip: Trip; products: Product[]; canEdit: boolean; canBalance: boolean;
   edit: (change: (draft: Trip) => void) => void; openMeal: (meal: Meal) => void; addProduct: (meal: Meal) => void; onAddExtra: () => void;
+  onEditorActive: (active: boolean) => void;
 }) {
   const [selected, setSelected] = useState('');
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const { rows, extras } = shortMenuRows(trip);
   const allRows = [...rows, ...extras];
   const active = allRows.find(row => row.id === selected) ?? rows[0];
-  const people = trip.participants.map(person => ({ value: person.id, label: person.name }));
+  const people = trip.participants.map((person, index) => ({ value: person.id,
+    label: trip.participants.filter(other => other.name === person.name).length > 1 ? `${person.name} · №${index + 1}` : person.name,
+  }));
+  const narrow = window.matchMedia('(max-width: 767px)').matches;
   const catalog = new Map(products.map(product => [foodProductKey(product.name), product]));
   const columns: GridColumn<Row>[] = [
-    { id: 'meal', label: 'Приём пищи', width: 125, pinned: true, value: row => row.meal?.kind ?? 'На выезд' },
-    { id: 'product', label: 'Продукт', width: 205, pinned: true, value: row => row.product,
+    { id: 'meal', label: 'Приём пищи', width: 125, pinned: !narrow, value: row => row.meal?.kind ?? 'На выезд' },
+    { id: 'product', label: 'Продукт', width: narrow ? 145 : 205, pinned: true, value: row => row.product,
       canEdit: row => canEdit && !!row.item, options: () => products.map(product => ({ value: product.name, label: product.name })),
       parse: text => {
         const value = text.trim();
@@ -62,8 +48,9 @@ export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openM
       canEdit: row => canEdit && !!row.item, parse: text => gridNumber(text, 0, 40, true) },
     { id: 'grams', label: 'Вес, г', width: 105, editor: 'number', value: row => row.grams,
       canEdit: () => canEdit, display: (value, row) => `${gramsText(Number(value))}${row.item?.weight_override_g != null || row.reserveKey ? ' ✎' : ''}`,
+      tooltip: row => row.norm === null || row.eaters === null ? 'Резерв на выезд' : `${gramsText(row.norm)} г × ${row.eaters} = ${gramsText(row.norm * row.eaters)} г`,
       inputText: value => String(value), parse: (text, row) => {
-        const value = gridNumber(text.replace(/\s*✎$/, ''), 0, row.reserveKey ? 50_000_000 : 200_000);
+        const value = gridNumber(text.replace(/\s*✎$/, ''), 0, row.reserveKey ? 10_000_000 : 200_000);
         if (row.reserveKey && (value === 0 || value === null)) throw new Error('Измените или удалите допы в закупке.');
         return value;
       } },
@@ -96,6 +83,7 @@ export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openM
     const sources = new Map(allRows.map(row => [row.id, row]));
     edit(draft => {
       const byId = new Map(draft.meals.map(meal => [meal.id, meal]));
+      const carriers = new Map<string, string>();
       for (const change of edits) {
         const source = sources.get(change.rowId);
         if (!source) continue;
@@ -103,8 +91,9 @@ export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openM
         const value = change.value;
         if (change.columnId === 'carrier') {
           const id = item?.carry_mode === 'shared' ? `stock_${foodProductKey(item.name)}` : source.cargoId;
-          if (value) draft.assignments[id] = String(value);
-          else delete draft.assignments[id];
+          const carrier = String(value ?? '');
+          if (carriers.has(id) && carriers.get(id) !== carrier) throw new Error('В диапазоне указаны разные переносчики общей упаковки.');
+          carriers.set(id, carrier);
         } else if (source.reserveKey && change.columnId === 'grams' && draft.purchase_settings?.[source.reserveKey]) {
           draft.purchase_settings[source.reserveKey].reserve_g = Number(value);
         } else if (item) {
@@ -120,6 +109,10 @@ export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openM
           else if (change.columnId === 'note') item.packing_note = String(value);
         }
       }
+      for (const [id, carrier] of carriers) {
+        if (carrier) draft.assignments[id] = carrier;
+        else delete draft.assignments[id];
+      }
     });
   }
 
@@ -131,7 +124,7 @@ export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openM
     </div>}
     <EditableGrid label="Короткая раскладка" groups={groups} columns={columns} rowLabel={row => row.product}
       onToggleGroup={id => setCollapsed(previous => previous.includes(id) ? previous.filter(key => key !== id) : [...previous, id])}
-      onSelectRow={setSelected} onChange={apply} emptyText="Добавьте приём пищи."
+      onSelectRow={setSelected} onChange={apply} onEditorActive={onEditorActive} emptyText="Добавьте приём пищи."
       summary={<>
         <strong>Итого {gramsText(allRows.reduce((sum, row) => sum + row.grams, 0))} г</strong>
         <span>Без назначения {gramsText(allRows.reduce((sum, row) => sum + (row.carrier ? 0 : row.grams), 0))} г</span>

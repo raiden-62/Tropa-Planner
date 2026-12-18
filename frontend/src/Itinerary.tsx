@@ -75,7 +75,7 @@ function Classification({ value, editable, update }: { value: RouteAssessment; e
 }
 
 export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
-  trip: Trip; editable: boolean; update: (itinerary: Itinerary) => void; onEditorActive?: (active: boolean) => void;
+  trip: Trip; editable: boolean; update: (itinerary: Itinerary, automatic?: boolean) => void; onEditorActive?: (active: boolean) => void;
 }) {
   const [view, setView] = useState<'schedule' | 'map' | 'category'>('schedule');
   const narrow = window.matchMedia('(max-width: 767px)').matches;
@@ -140,7 +140,7 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
     const stages = route.stages.map(stage => ({ ...stage, ...changes.get(stage.id) }));
     const invalid = stages.find(stage => changes.has(stage.id) && stage.start_date && stage.end_date && stage.end_date < stage.start_date);
     if (invalid) throw new Error(`${invalid.title} · дата окончания раньше даты начала.`);
-    update({ ...route, stages });
+    update({ ...route, stages }, true);
   }
 
   return <section className="itinerary-workspace">

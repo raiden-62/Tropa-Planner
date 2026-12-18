@@ -12,8 +12,9 @@ import type { Ingredient, Meal } from './types';
 const grams = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 const recipeMass = (meal: Meal) => meal.ingredients.reduce((sum, item) => sum + item.grams, 0);
 
-export function RecipeNorms({ recipes, edit, add, update }: {
+export function RecipeNorms({ recipes, edit, add, update, onEditorActive }: {
   recipes: Meal[]; edit?: (meal: Meal) => void; add?: (kind: Meal['kind']) => void; update?: (meals: Meal[]) => void;
+  onEditorActive: (active: boolean) => void;
 }) {
   const [kind, setKind] = useState<Meal['kind']>('Завтрак');
   const [chosen, setChosen] = useState('');
@@ -72,7 +73,7 @@ export function RecipeNorms({ recipes, edit, add, update }: {
       {add && <button className="button primary" onClick={() => add(kind)}>Добавить вариант</button>}
     </div>
     <EditableGrid label="Нормы по вариантам" columns={columns} groups={allRows.length ? [{ id: 'norms', rows: allRows }] : []}
-      rowLabel={row => row.name} onChange={apply} onSelectCell={cell => { if (cell.columnId !== 'name') setChosen(cell.columnId); }}
+      rowLabel={row => row.name} onChange={apply} onEditorActive={onEditorActive} onSelectCell={cell => { if (cell.columnId !== 'name') setChosen(cell.columnId); }}
       emptyText="Для этого приёма вариантов пока нет."
       summary={<><span>Средняя норма · {variants.length ? `${grams(average(variants))} г` : '—'}</span>
         <span>Сумма средних за день · {grams(daily)} г{mealKinds.some(slot => !recipes.some(recipe => recipe.kind === slot)) && ' · Итог неполный'}</span></>} />
@@ -80,8 +81,9 @@ export function RecipeNorms({ recipes, edit, add, update }: {
 }
 
 type ProductRow = Product & { id: string; derived: boolean };
-export function ProductCatalog({ products, mixtureKeys, edit, add, update }: {
+export function ProductCatalog({ products, mixtureKeys, edit, add, update, onEditorActive }: {
   products: Product[]; mixtureKeys: Set<string>; edit?: (product: Product) => void; add?: () => void; update?: (products: Product[]) => void;
+  onEditorActive: (active: boolean) => void;
 }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
@@ -103,7 +105,7 @@ export function ProductCatalog({ products, mixtureKeys, edit, add, update }: {
       {add && <button className="button primary" onClick={add}>Добавить продукт</button>}
     </div>
     <EditableGrid label="Пищевая ценность на 100 г" columns={columns} groups={visible.length ? [{ id: 'products', rows: visible }] : []}
-      rowLabel={row => row.name} onSelectRow={setSelected} emptyText="Продуктов не найдено." onChange={edits => {
+      rowLabel={row => row.name} onSelectRow={setSelected} onEditorActive={onEditorActive} emptyText="Продуктов не найдено." onChange={edits => {
         const next = new Map<string, Product>();
         for (const { rowId, columnId, value } of edits) {
           const { id: _id, derived: _derived, ...product } = rows.find(row => row.id === rowId)!;

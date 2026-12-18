@@ -120,7 +120,7 @@ export function planGridEdit<Row extends GridRow>(
 
 export function gridNumber(text: string, min: number, max: number, integer = false): number | null {
   if (!text.trim()) return null;
-  const normalized = text.trim().replace(',', '.');
+  const normalized = text.trim().replace(/[ \u00a0\u202f]+(?=\d{3}(?:[ \u00a0\u202f.,]|$))/g, '').replace(',', '.');
   if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) throw new Error('Введите число.');
   const number = Number(normalized);
   if (number < min || number > max || (integer && !Number.isInteger(number))) {

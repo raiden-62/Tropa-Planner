@@ -257,11 +257,12 @@ type Props = {
   participantId?: string; canOffer: boolean; canManageGear: boolean; canManageRepair: boolean; canManageFirstAid: boolean; canConfirm: boolean;
   kitCategory?: 'Ремнабор' | 'Аптечка';
   onEditorActive?: (active: boolean) => void;
+  editGrid?: Props['edit'];
 };
 type Panel = 'offers' | 'sets' | 'fuel' | 'check';
 type Editor = { kind: 'offer'; value: EquipmentOffer } | { kind: 'set'; value: EquipmentSet } | { kind: 'details'; value: Gear } | { kind: 'rules' } | { kind: 'fuel' };
 
-export default function EquipmentPlanning({ trip, report, edit, participantId, canOffer, canManageGear, canManageRepair, canManageFirstAid, canConfirm, kitCategory, onEditorActive }: Props) {
+export default function EquipmentPlanning({ trip, report, edit, participantId, canOffer, canManageGear, canManageRepair, canManageFirstAid, canConfirm, kitCategory, onEditorActive, editGrid }: Props) {
   const [panel, setPanel] = useState<Panel>(kitCategory ? 'sets' : 'check');
   const [editor, setEditor] = useState<Editor>();
   const [preview, setPreview] = useState<{ report: EquipmentReport; fuel_units: Gear[] | null; source: Trip }>();
@@ -286,8 +287,8 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
     } });
   }
 
-  function saveSet(group: EquipmentSet) {
-    edit(draft => {
+  function saveSet(group: EquipmentSet, save = edit) {
+    save(draft => {
       const existing = (draft.equipment_sets ?? []).find(row => row.id === group.id);
       draft.equipment_sets = existing ? (draft.equipment_sets ?? []).map(row => row.id === group.id ? group : row) : [...(draft.equipment_sets ?? []), group];
       const next = setRows(group, draft.gear);
@@ -308,7 +309,7 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
     if (parts.reduce((sum, part) => sum + part.quantity, 0) > 100 || setRows(updated, []).length + outside > 500) {
       throw new Error('Слишком много переносимых частей для комплекта или для плана похода.');
     }
-    saveSet(updated);
+    saveSet(updated, editGrid);
   }
 
   function clearUnits(draft: Trip, filter: (row: Gear) => boolean) {
