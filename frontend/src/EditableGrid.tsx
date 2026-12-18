@@ -144,7 +144,8 @@ export function EditableGrid<Row extends GridRow>({
     }
     setIssues([]);
     setSelected({ anchor: cell, focus: cell });
-    const value = column.editor === 'choice' ? String(column.value(row) ?? '') : cellText(column, row);
+    const raw = column.value(row);
+    const value = column.inputText?.(raw, row) ?? (column.editor === 'choice' ? String(raw ?? '') : cellText(column, row));
     setEditor({ cell, text: initial ?? value, mobile: window.matchMedia('(max-width: 767px)').matches });
   }
 

@@ -1,4 +1,4 @@
-import { gridNumber } from './gridModel';
+import { gridDate, gridNumber } from './gridModel';
 import type { CellEdit, GridColumn, GridOption } from './gridModel';
 import type { Gear, Participant, Trip } from './types';
 
@@ -20,17 +20,6 @@ function yesNo(text: string) {
   if (['да', '1', '✓'].includes(value)) return true;
   if (['нет', '0', ''].includes(value)) return false;
   throw new Error('Введите «Да» или «Нет».');
-}
-
-function dateValue(text: string) {
-  const value = text.trim();
-  if (!value) return null;
-  const date = value.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000') || Number.isNaN(Date.parse(date)) ||
-    new Date(date).toISOString().slice(0, 10) !== date) {
-    throw new Error('Введите дату в формате ДД.ММ.ГГГГ.');
-  }
-  return date;
 }
 
 function participantOptions(people: readonly Participant[]): GridOption[] {
@@ -89,7 +78,7 @@ export function gearColumns(people: readonly Participant[], rights: GearGridRigh
     { id: 'holder', label: 'Где сейчас', width: 150, value: row => row.holder ?? '', options: namesAsText,
       canEdit: row => manage(row) && !row.returned_on, parse: text => label(text, 80) },
     { id: 'returned', label: 'Дата возврата', width: 132, value: row => row.returned_on ?? null, canEdit: manage,
-      display: value => value ? String(value).split('-').reverse().join('.') : '', parse: dateValue },
+      display: value => value ? String(value).split('-').reverse().join('.') : '', parse: gridDate },
     { id: 'packed', label: 'В рюкзаке', width: 110, editor: 'checkbox', value: row => row.packed, parse: yesNo,
       canEdit: row => !row.in_reserve && (rights.distribution || manage(row)) },
   ];

@@ -10,6 +10,27 @@ def test_cost_split_conserves_kopecks_and_breaks_ties_by_id():
     assert split_cost(10000, {key: Decimal(1) for key in ["p2", "p1", "p3"]}) == {"p1": 3334, "p2": 3333, "p3": 3333}
 
 
+def test_batch_keeps_every_row_unchanged_on_conflict_and_replays_acknowledged_edits(tmp_path):
+    with TestClient(create_app(f"sqlite:///{tmp_path / 'trip.db'}", demo_mode=True)) as client:
+        client.headers["Origin"] = "http://testserver"
+        login = client.post("/api/auth/demo", json={"account": "organizer"})
+        client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+        path = "/api/trips/demo-login-khibiny-training/expenses"
+        batch = [{"id": key * 32, "version": 0, "title": title, "payer": "p0", "amount": amount, "shares": {"p0": "1", "p1": "1"}}
+                 for key, title, amount in [("a", "Масло", 100), ("b", "Рис", 250)]]
+        result = client.post(f"{path}/batch", json={"changes": batch})
+        assert result.status_code == 200, result.text
+        assert result.json()["posted"] == 350
+        assert client.post(f"{path}/batch", json={"changes": batch}).json() == result.json()
+        changes = [{**batch[0], "version": 1, "amount": 200}, {**batch[1], "version": 0, "amount": 350}]
+        assert client.post(f"{path}/batch", json={"changes": changes}).status_code == 409
+        assert client.get(path).json() == result.json()
+        changes[1]["version"] = 1
+        saved = client.post(f"{path}/batch", json={"changes": changes})
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["posted"] == 550
+
+
 def test_draft_posted_and_group_totals_are_isolated_by_outing(tmp_path):
     with TestClient(create_app(f"sqlite:///{tmp_path / 'trip.db'}", demo_mode=True)) as client:
         client.headers["Origin"] = "http://testserver"

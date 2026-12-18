@@ -1,0 +1,8 @@
+.expense-workspace { min-width: 0; }
+.expense-workspace__totals { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.expense-workspace__phone { display: none; }
+@media (max-width: 767px) {
+  .expense-workspace__desktop, .expense-workspace__desktop-actions { display: none; }
+  .expense-workspace__phone { display: revert; }
+  .expense-workspace__phone .button { min-height: 44px; }
+}

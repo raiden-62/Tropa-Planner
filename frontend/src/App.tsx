@@ -74,6 +74,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const [trips, setTrips] = useState<TripBrief[]>([]);
   const [view, setView] = useState<View>('overview');
   const [dirty, setDirty] = useState(false);
+  const [sectionPending, setSectionPending] = useState(false);
   const [gridDraft, setGridDraft] = useState<GearDraft | null>(null);
   const [gridInputActive, setGridInputActive] = useState(false);
   const [gridUndo, setGridUndo] = useState<{
@@ -115,7 +116,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     return () => { active = false; };
   }, []);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 4500); return () => clearTimeout(t); } }, [toast]);
-  useEffect(() => { const fn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); }; window.addEventListener('beforeunload', fn); return () => window.removeEventListener('beforeunload', fn); }, [dirty]);
+  useEffect(() => { const fn = (e: BeforeUnloadEvent) => { if (dirty || sectionPending) e.preventDefault(); }; window.addEventListener('beforeunload', fn); return () => window.removeEventListener('beforeunload', fn); }, [dirty, sectionPending]);
   useEffect(() => {
     const expire = () => setExpired(true);
     const hash = () => { if (window.location.hash.startsWith('#invite=')) setInviteToken(window.location.hash.slice(8)); };
@@ -178,7 +179,11 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     try { await task(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие'); } finally { setBusy(false); }
   }
   const close = () => { if (!busy) setModal(null); };
-  const navigate = (v: View) => { setView(v); setMobileNav(false); };
+  const navigate = (v: View) => {
+    if (v !== view && sectionPending && !window.confirm('В этом разделе есть несохранённые правки. Перейти без сохранения?')) return;
+    setView(v);
+    setMobileNav(false);
+  };
   const updateList = (t: Trip) => setTrips(old => [
     { id: t.id, title: t.title, region: t.region, start_date: t.start_date, status: t.status },
     ...old.filter(x => x.id !== t.id),
@@ -293,7 +298,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     });
   }
   function switchTrip(id: string, nextView: View = 'overview') {
-    if (dirty && !window.confirm('Есть несохранённые изменения. Перейти к другому походу без их сохранения?')) return;
+    if ((dirty || sectionPending) && !window.confirm('Есть несохранённые изменения. Перейти к другому походу без их сохранения?')) return;
     void run(async () => { const result = await request<Envelope>(`/trips/${id}`); applySaved(result, false); setSavedAt(null); setSelectedPerson('all'); setView(nextView); });
   }
   function togglePacked(item: Cargo) {
@@ -343,7 +348,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     });
   }
   function logout() {
-    if (dirty && !window.confirm('Выйти без сохранения правок? Сначала можно скачать их через экспорт.')) return;
+    if ((dirty || sectionPending) && !window.confirm('Выйти без сохранения правок?')) return;
     void run(async () => { try { await request('/auth/logout', 'POST'); } catch (e) { if (!(e instanceof APIError) || e.status !== 401) throw e; } signedOut(); });
   }
 
@@ -412,7 +417,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {view === 'participants' && data && <Tickets key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}
             {view === 'participants' && canEdit && groupId && isOuting && !dirty && !busy &&
               <OutingRoster key={trip.id} trip={trip} groupId={groupId} onSaved={applySaved} />}
-            {view === 'expenses' && data && <Expenses key={trip.id} data={data} />}
+            {view === 'expenses' && data && <Expenses key={trip.id} data={data} onPending={setSectionPending} />}
             {view === 'medical' && data && (isOuting
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId)}>Открыть основной поход</button></div>
               : <Medical key={trip.id} data={data} />)}

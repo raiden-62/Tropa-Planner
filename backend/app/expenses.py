@@ -4,7 +4,7 @@ from fractions import Fraction
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import Field
+from pydantic import Field, field_validator
 from sqlalchemy import JSON, Column, ForeignKey, Integer, String, delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -36,6 +36,21 @@ class ExpenseInput(Model):
     amount: int | None = Field(default=None, gt=0, le=100_000_000_00)
     payer: str | None = Field(default=None, max_length=80)
     shares: dict[str, Share] = Field(default_factory=dict, max_length=40)
+
+
+class ExpenseChange(ExpenseInput):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class ExpenseBatch(Model):
+    changes: list[ExpenseChange] = Field(min_length=1, max_length=500)
+
+    @field_validator("changes")
+    @classmethod
+    def unique_expenses(cls, changes):
+        if len({item.id for item in changes}) != len(changes):
+            raise ValueError("Указывайте каждый расход в пакете только один раз.")
+        return changes
 
 
 def split_cost(amount: int, shares: dict[str, Decimal]) -> dict[str, int]:
@@ -116,14 +131,27 @@ def list_expenses(plan_id: str, all_outings: bool = False, user: User = Depends(
 
 @router.put("/{expense_id}")
 def save_expense(plan_id: str, expense_id: str, data: ExpenseInput, user: User = Depends(identity), db: Session = Depends(database)):
-    member, people = edit_context(db, plan_id, user)
     if len(expense_id) != 32 or any(ch not in "0123456789abcdef" for ch in expense_id):
         raise HTTPException(422, "Неверный ID расхода.")
+    return save_expense_changes(plan_id, [(expense_id, data)], user, db, replayable=False)
+
+
+@router.post("/batch")
+def save_expense_batch(plan_id: str, data: ExpenseBatch, user: User = Depends(identity), db: Session = Depends(database)):
+    return save_expense_changes(plan_id, [(change.id, change) for change in data.changes], user, db, replayable=True)
+
+
+def prepare_expense(db, plan_id, member, people, user, expense_id, data, replayable):
     row = db.get(ExpenseRecord, (plan_id, expense_id))
     previous = row.payload if row else {}
     if row and row.author_id != user.id and member.role != "organizer":
         raise HTTPException(403, "Можно изменять только свои расходы.")
+    payload = data.model_dump(mode="json", exclude={"version", "id"})
     if data.version != (row.version if row else 0):
+        if replayable and row and row.version == data.version + 1 and payload == {
+            key: value for key, value in previous.items() if key != "names"
+        }:
+            return None
         raise HTTPException(409, CONFLICT)
     if member.role != "organizer" and data.payer not in {None, member.participant_id, previous.get("payer")}:
         raise HTTPException(403, "Укажите себя как плательщика.")
@@ -134,21 +162,33 @@ def save_expense(plan_id: str, expense_id: str, data: ExpenseInput, user: User =
     # Keep historical display names after roster changes.
     involved = set(data.shares) | ({data.payer} if data.payer else set())
     names = {person: people.get(person, previous.get("names", {}).get(person, person)) for person in involved}
-    payload = {**data.model_dump(mode="json", exclude={"version"}), "names": names}
+    return row, {**payload, "names": names}
+
+
+def save_expense_changes(plan_id, changes, user, db, *, replayable):
+    member, people = edit_context(db, plan_id, user)
+    prepared = []
+    for expense_id, data in sorted(changes, key=lambda change: change[0]):
+        write = prepare_expense(db, plan_id, member, people, user, expense_id, data, replayable)
+        if write is not None:
+            prepared.append((expense_id, data.version, *write))
     try:
-        if row is None:
-            db.add(ExpenseRecord(plan_id=plan_id, id=expense_id, author_id=user.id, version=1, payload=payload))
-        else:
-            result = db.execute(update(ExpenseRecord).where(
-                ExpenseRecord.plan_id == plan_id, ExpenseRecord.id == expense_id, ExpenseRecord.version == data.version,
-            ).values(payload=payload, version=data.version + 1))
-            if result.rowcount != 1:
-                raise HTTPException(409, CONFLICT)
-        record_event(db, plan_id, user, "expense_saved", "Сохранён расход")
+        for expense_id, version, row, payload in prepared:
+            if row is None:
+                db.add(ExpenseRecord(plan_id=plan_id, id=expense_id, author_id=user.id, version=1, payload=payload))
+            else:
+                result = db.execute(update(ExpenseRecord).where(
+                    ExpenseRecord.plan_id == plan_id, ExpenseRecord.id == expense_id, ExpenseRecord.version == version,
+                ).values(payload=payload, version=version + 1))
+                if result.rowcount != 1:
+                    raise HTTPException(409, CONFLICT)
+            record_event(db, plan_id, user, "expense_saved", "Сохранён расход")
         db.commit()
-    except IntegrityError:
+    except (HTTPException, IntegrityError) as issue:
         db.rollback()
-        raise HTTPException(409, CONFLICT)
+        if isinstance(issue, HTTPException):
+            raise
+        raise HTTPException(409, CONFLICT) from issue
     return list_expenses(plan_id, False, user, db)
 
 

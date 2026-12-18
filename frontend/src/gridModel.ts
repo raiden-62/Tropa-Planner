@@ -13,6 +13,7 @@ export type GridColumn<Row> = {
   computed?: boolean;
   value: (row: Row) => CellValue;
   display?: (value: CellValue, row: Row) => string;
+  inputText?: (value: CellValue, row: Row) => string;
   editor?: 'text' | 'number' | 'choice' | 'checkbox';
   canEdit?: (row: Row) => boolean;
   parse?: (text: string, row: Row) => CellValue;
@@ -119,4 +120,15 @@ export function gridNumber(text: string, min: number, max: number, integer = fal
     throw new Error(`Введите ${integer ? 'целое число ' : 'число '}от ${min} до ${max}.`);
   }
   return number;
+}
+
+export function gridDate(text: string): string | null {
+  const value = text.trim();
+  if (!value) return null;
+  const date = value.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000') || Number.isNaN(Date.parse(date)) ||
+    new Date(date).toISOString().slice(0, 10) !== date) {
+    throw new Error('Введите дату в формате ДД.ММ.ГГГГ.');
+  }
+  return date;
 }

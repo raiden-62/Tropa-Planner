@@ -1,124 +1,204 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { EditableGrid } from './EditableGrid';
+import { Modal } from './Editors';
+import {
+  applyExpenseGridEdits, expenseColumns, expenseRowId, money, previewLedger, readKopecks, readShare,
+} from './expenseGrid';
+import type { Expense, ExpenseChange, Ledger } from './expenseGrid';
 import { uid, type Envelope } from './types';
 import { request } from './utils';
+import './expenses.css';
 
-type Expense = {
-  id: string; version: number; plan_id: string; title: string; date: string | null;
-  amount: number | null; payer: string | null; shares: Record<string, string>; names: Record<string, string>;
-  can_edit: boolean; posted: boolean; charges: Record<string, number>;
-};
-type Ledger = {
-  entries: Expense[]; people: Record<string, string>; can_add: boolean; recorded: number; posted: number; draft: number;
-  balances: Record<string, { name: string; paid: number; charged: number; balance: number }>;
-};
-const rubles = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' });
-const money = (kopecks: number | null) => kopecks === null ? '—' : rubles.format(kopecks / 100);
+type Props = { data: Envelope; onPending: (pending: boolean) => void };
+const timestamp = (date: Date) => date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
-export function Expenses({ data }: { data: Envelope }) {
+export function Expenses({ data, onPending }: Props) {
   const [all, setAll] = useState(false);
+  const [tab, setTab] = useState<'purchases' | 'balances'>('purchases');
+  const [charges, setCharges] = useState(false);
+  const [phoneGrid, setPhoneGrid] = useState(false);
   const [ledger, setLedger] = useState<Ledger | null>(null);
+  const [pending, setPending] = useState<ExpenseChange[]>([]);
+  const [undo, setUndo] = useState<ExpenseChange[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState<Expense | null>(null);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
   const path = `/trips/${data.trip.id}/expenses`;
   const organizer = data.access.role === 'organizer';
   const ownId = data.access.participant_id;
   const canEdit = ledger?.can_add === true && !all && !data.outings?.archived;
+  const unsaved = pending.length > 0 || !!draft || editing;
 
   useEffect(() => {
     let active = true;
     request<Ledger>(`${path}?all_outings=${all}`).then(result => { if (active) setLedger(result); })
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
-  }, [path, all]);
+  }, [path, all, retry]);
 
-  async function save(form: FormData) {
-    if (!draft || !ledger) return;
-    const entered = String(form.get('amount') ?? '').trim().replace(',', '.');
-    if (entered && !/^\d+(\.\d{1,2})?$/.test(entered)) {
-      setError('Введите сумму в рублях с точностью до двух знаков.');
-      return;
-    }
+  useEffect(() => {
+    onPending(unsaved);
+    return () => onPending(false);
+  }, [onPending, unsaved]);
+
+  async function saveGrid() {
+    if (!pending.length || !canEdit || busy || editing) return;
     setBusy(true);
+    setError('');
+    try {
+      const saved = await request<Ledger>(`${path}/batch`, 'POST', { changes: pending });
+      setLedger(saved);
+      setPending([]);
+      setUndo(null);
+      setSavedAt(new Date());
+    } catch (issue) { setError((issue as Error).message); } finally { setBusy(false); }
+  }
+
+  const autoSave = useEffectEvent(saveGrid);
+  useEffect(() => {
+    if (!pending.length || !canEdit || busy || editing || error) return;
+    const timer = window.setTimeout(autoSave, 650);
+    return () => window.clearTimeout(timer);
+  }, [pending, canEdit, busy, editing, error]);
+
+  async function saveForm(form: FormData) {
+    if (!draft || !ledger || busy || !canEdit) return;
     setError('');
     try {
       const shares = { ...draft.shares };
       for (const id of Object.keys(ledger.people)) {
-        const amount = String(form.get(`share-${id}`) ?? '').trim().replace(',', '.');
-        if (amount) shares[id] = amount;
-        else delete shares[id];
+        const share = readShare(String(form.get(`share-${id}`) ?? ''));
+        if (share === null) delete shares[id];
+        else shares[id] = share;
       }
+      const amount = readKopecks(String(form.get('amount') ?? ''));
+      setBusy(true);
       const saved = await request<Ledger>(`${path}/${draft.id}`, 'PUT', {
         version: draft.version, title: form.get('title'), date: form.get('date') || null,
-        amount: entered ? Math.round(Number(entered) * 100) : null, payer: form.get('payer') || null, shares,
+        amount, payer: form.get('payer') || null, shares,
       });
       setLedger(saved);
+      setSavedAt(new Date());
       setDraft(null);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (issue) { setError((issue as Error).message); } finally { setBusy(false); }
   }
 
-  async function remove(row: Expense) {
-    if (!window.confirm('Удалить расход?')) return;
+  async function remove(row: Expense, fromCard = false) {
+    if (busy || (!fromCard && unsaved) || !window.confirm(`Удалить расход «${row.title || 'Без названия'}»?`)) return;
     setBusy(true);
     setError('');
     try {
       await request(`${path}/${row.id}?version=${row.version}`, 'DELETE');
+      setDraft(null);
       setLedger(await request<Ledger>(path));
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+      setSavedAt(new Date());
+    } catch (issue) { setError((issue as Error).message); } finally { setBusy(false); }
   }
 
-  const persons = ledger?.people ?? {};
-  return <section className="panel padded">
+  const preview = ledger && previewLedger(ledger, pending);
+  const people = ledger?.people ?? {};
+  const names = { ...Object.assign({}, ...(ledger?.entries.map(row => row.names) ?? [])), ...people } as Record<string, string>;
+  const outingNames = new Map(data.outings?.entries.map(row => [row.id, row.id === data.outings?.trip_id ? 'Основной маршрут' : row.title]));
+  const rows = preview?.entries ?? [];
+  const selected = rows.find(row => expenseRowId(row) === selectedId) ?? rows[0];
+  const groups = [{ id: 'posted', label: 'Проведено' }, { id: 'draft', label: 'Черновики' }].flatMap(group => {
+    const items = rows.filter(row => row.posted === (group.id === 'posted')).map(row => ({ ...row, id: expenseRowId(row) }));
+    return items.length ? [{ ...group, rows: items }] : [];
+  });
+  const columns = expenseColumns(people, names, outingNames, { canEdit: canEdit && !busy, organizer, ownId, charges });
+
+  return <section className="expense-workspace">
     <div className="toolbar">
-      <h2>Расходы</h2>
-      <label><input type="checkbox" checked={all} disabled={!!draft || busy} onChange={e => { setAll(e.target.checked); setLedger(null); setError(''); }} /> По всем выездам</label>
-      {canEdit && !draft && <button className="button primary" disabled={busy} onClick={() => setDraft({
-        id: uid(), plan_id: data.trip.id, version: 0, title: '', date: null, amount: null, payer: ownId in persons ? ownId : null,
+      <div className="segmented" aria-label="Вкладки расходов">
+        <button aria-pressed={tab === 'purchases'} className={tab === 'purchases' ? 'selected' : ''} disabled={editing} onClick={() => setTab('purchases')}>Покупки</button>
+        <button aria-pressed={tab === 'balances'} className={tab === 'balances' ? 'selected' : ''} disabled={editing} onClick={() => setTab('balances')}>Балансы</button>
+      </div>
+      <label><input type="checkbox" checked={all} disabled={unsaved || busy} onChange={event => {
+        setAll(event.target.checked); setLedger(null); setError(''); setSelectedId('');
+      }} /> По всем выездам</label>
+      {canEdit && !draft && <button className="button primary" disabled={busy || unsaved} onClick={() => setDraft({
+        id: uid(), plan_id: data.trip.id, version: 0, title: '', date: null, amount: null, payer: ownId in people ? ownId : null,
         names: {}, shares: {}, charges: {}, posted: false, can_edit: true,
       })}>Добавить расход</button>}
     </div>
-    {error && <p role="alert">{error}</p>}
-    {draft && <form key={draft.id} onSubmit={e => { e.preventDefault(); void save(new FormData(e.currentTarget)); }}>
-      <fieldset disabled={busy}>
-        <legend>{draft.version ? 'Изменить расход' : 'Новый расход'}</legend>
-        <div className="toolbar">
+    {!draft && error && <div className="error-banner" role="alert">
+      <span>{error}</span>
+      {!ledger && <button className="button secondary" onClick={() => { setError(''); setRetry(value => value + 1); }}>Повторить загрузку</button>}
+      {!!pending.length && <button className="button secondary" onClick={() => { void saveGrid(); }}>Повторить сохранение</button>}
+    </div>}
+    {preview && <p className="expense-workspace__totals" aria-live="polite">
+      <span>Введено {money(preview.recorded)}</span><strong>Проведено {money(preview.posted)}</strong><span>Черновики {money(preview.draft)}</span>
+      <span>{busy ? 'Сохраняем…' : pending.length ? error ? 'Не сохранено' : 'Есть изменения'
+        : savedAt ? `Сохранено в ${timestamp(savedAt)}` : ''}</span>
+    </p>}
+    {preview && tab === 'purchases' && <>
+      <div className="toolbar">
+        <label><select aria-label="Единицы расчёта" value={charges ? 'money' : 'shares'} disabled={editing}
+          onChange={event => setCharges(event.target.value === 'money')}>
+          <option value="shares">Доли</option><option value="money">Начислено, ₽</option>
+        </select></label>
+        <button className="button secondary expense-workspace__phone" onClick={() => setPhoneGrid(old => !old)}>{phoneGrid ? 'Журнал' : 'Таблица'}</button>
+        {canEdit && selected?.can_edit && <div className="expense-workspace__desktop-actions">
+          <button className="button secondary" disabled={busy || unsaved} onClick={() => { setError(''); setDraft(selected); }}>Карточка покупки</button>{' '}
+          <button className="button secondary" disabled={busy || unsaved} onClick={() => { void remove(selected); }}>Удалить покупку</button>
+        </div>}
+      </div>
+      <div className={phoneGrid ? '' : 'expense-workspace__desktop'}>
+        <EditableGrid label="Покупки" groups={groups} columns={columns} rowLabel={row => row.title || 'Черновик'}
+          onSelectRow={setSelectedId} onEditorActive={setEditing} emptyText="Расходов пока нет."
+          onUndo={undo && !busy ? () => { setPending(undo); setUndo(null); setError(''); } : undefined}
+          onChange={edits => {
+            if (!ledger || busy || !canEdit) return;
+            setUndo(pending);
+            setPending(applyExpenseGridEdits(ledger, pending, edits));
+            setError('');
+          }} />
+      </div>
+      {!phoneGrid && <ul className="expense-workspace__phone workflow-list" aria-label="Журнал покупок">
+        {rows.map(row => <li key={expenseRowId(row)}>
+          <div><strong>{row.title || 'Черновик'}</strong><small>{row.date ?? 'Без даты'} · {money(row.amount)} · {row.posted ? 'Проведено' : 'Черновик'}</small></div>
+          {canEdit && row.can_edit && <button className="button secondary" disabled={busy || unsaved}
+            onClick={() => { setError(''); setDraft(row); }}>Открыть</button>}
+        </li>)}
+      </ul>}
+    </>}
+    {preview && tab === 'balances' && <div className="table-scroll"><table>
+      <thead><tr><th>Участник</th><th>Оплата</th><th>Начислено</th><th>Баланс</th></tr></thead>
+      <tbody>{Object.entries(preview.balances).map(([id, row]) => <tr key={id}><td>{row.name}</td>
+        <td>{money(row.paid)}</td><td>{money(row.charged)}</td><td>
+          {row.balance > 0 ? 'Получить ' : row.balance < 0 ? 'Доплатить ' : ''}{money(Math.abs(row.balance))}
+        </td></tr>)}</tbody>
+    </table></div>}
+    {draft && <Modal title={draft.version ? 'Покупка' : 'Новая покупка'} close={() => { if (!busy) { setDraft(null); setError(''); } }}>
+      <form onSubmit={event => { event.preventDefault(); void saveForm(new FormData(event.currentTarget)); }}>
+        <fieldset className="form-fields" disabled={busy}>
           <label>Наименование <input name="title" defaultValue={draft.title} maxLength={160} /></label>
           <label>Дата <input name="date" type="date" defaultValue={draft.date ?? ''} /></label>
           <label>Сумма, ₽ <input name="amount" inputMode="decimal" defaultValue={draft.amount === null ? '' : String(draft.amount / 100).replace('.', ',')} /></label>
           <label>Плательщик <select name="payer" defaultValue={draft.payer ?? ''}>
             <option value="">Не указан</option>
-            {Object.entries({ ...draft.names, ...persons }).filter(([id]) => (organizer && id in persons) || id === ownId || id === draft.payer)
+            {Object.entries({ ...draft.names, ...people }).filter(([id]) => (organizer && id in people) || id === ownId || id === draft.payer)
               .map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>
-        </div>
-        <div className="toolbar">
-          <button type="button" className="button secondary" onClick={e => {
-            const form = e.currentTarget.form;
-            for (const id of Object.keys(persons)) {
+          <button type="button" className="button secondary" onClick={event => {
+            const form = event.currentTarget.form;
+            for (const id of Object.keys(people)) {
               const input = form?.elements.namedItem(`share-${id}`);
               if (input instanceof HTMLInputElement) input.value = '1';
             }
           }}>Поровну на всех</button>
-          {Object.entries(persons).map(([id, name]) => <label key={id}>{name} <input name={`share-${id}`} inputMode="decimal" placeholder="Доля" defaultValue={draft.shares[id] ?? ''} /></label>)}
+          {Object.entries(people).map(([id, name]) => <label key={id}>{name} <input name={`share-${id}`} inputMode="decimal" placeholder="Доля" defaultValue={draft.shares[id] ?? ''} /></label>)}
+          {error && <p role="alert">{error}</p>}
+        </fieldset>
+        <div className="modal-actions">
+          {draft.version > 0 && <button className="button secondary" type="button" disabled={busy} onClick={() => { void remove(draft, true); }}>Удалить</button>}
+          <button className="button primary" disabled={busy}>Сохранить</button>
         </div>
-        <div className="toolbar"><button className="button primary">Сохранить</button><button type="button" className="button secondary" onClick={() => setDraft(null)}>Отмена</button></div>
-      </fieldset>
-    </form>}
-    {ledger && <>
-      <p>Введено {money(ledger.recorded)} · Проведено {money(ledger.posted)} · Черновики {money(ledger.draft)}</p>
-      <div className="table-scroll"><table><thead><tr><th>Дата</th><th>Наименование</th><th>Плательщик</th><th>Сумма</th><th>Начисления</th><th>Состояние</th>{canEdit && <th>Действия</th>}</tr></thead>
-        <tbody>{ledger.entries.map(row => <tr key={`${row.plan_id}/${row.id}`}>
-          <td>{row.date ?? '—'}</td><td>{row.title || 'Без названия'}{all && <small> · {data.outings?.entries.find(entry => entry.id === row.plan_id)?.title}</small>}</td>
-          <td>{row.payer ? persons[row.payer] ?? row.names[row.payer] : '—'}</td><td>{money(row.amount)}</td>
-          <td>{Object.entries(row.charges).map(([id, charge]) => <div key={id}>{persons[id] ?? row.names[id]} · {money(charge)}</div>)}</td>
-          <td>{row.posted ? 'Проведено' : 'Черновик'}</td>
-          {canEdit && <td>{row.can_edit && !draft && <><button className="button secondary" disabled={busy} onClick={() => setDraft(row)}>Изменить</button>{' '}<button className="button secondary" disabled={busy} onClick={() => void remove(row)}>Удалить</button></>}</td>}
-        </tr>)}</tbody></table></div>
-      {!ledger.entries.length && <p>Расходов пока нет.</p>}
-      {!!Object.keys(ledger.balances).length && <><h3>Балансы</h3><div className="table-scroll"><table><thead><tr><th>Участник</th><th>Заплатил</th><th>Начислено</th><th>Баланс</th></tr></thead>
-        <tbody>{Object.entries(ledger.balances).map(([id, row]) => <tr key={id}><td>{row.name}</td><td>{money(row.paid)}</td><td>{money(row.charged)}</td><td>
-          {row.balance > 0 ? 'Получить ' : row.balance < 0 ? 'Доплатить ' : ''}{money(Math.abs(row.balance))}
-        </td></tr>)}</tbody></table></div></>}
-    </>}
+      </form>
+    </Modal>}
   </section>;
 }
