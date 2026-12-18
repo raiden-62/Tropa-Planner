@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyExpenseGridEdits, expenseColumns, previewLedger, readKopecks } from './expenseGrid';
+import { applyExpenseGridEdits, expenseColumns, previewLedger, readKopecks, rebaseExpenseEdits } from './expenseGrid';
 import type { Expense, Ledger } from './expenseGrid';
 import { planGridEdit, readTSV } from './gridModel';
 
@@ -34,5 +34,21 @@ describe('expense grid', () => {
     expect(planGridEdit(inputs, columns, { rowId: 'p/a', columnId: 'payer' }, [['Макс']]).edits).toEqual([]);
     const readonly = expenseColumns(row.names, row.names, new Map(), { ...scope, charges: true });
     expect(planGridEdit(inputs, readonly, { rowId: 'p/a', columnId: 'share:b' }, [['1']]).edits).toEqual([]);
+  });
+
+  it('rebases independent edits and reports overlapping shares before saving again', () => {
+    const pending = applyExpenseGridEdits(ledger, [], [
+      { rowId: 'p/a', columnId: 'title', value: 'Сухари' }, { rowId: 'p/a', columnId: 'share:b', value: '2' },
+    ]);
+    const latest = { ...ledger, entries: [{ ...row, version: 2, amount: 90000, shares: { ...row.shares, b: '3.000' } }] };
+    const { edits, conflicts } = rebaseExpenseEdits(ledger, pending, latest, true, 'a');
+    expect(edits).toEqual([{ rowId: 'p/a', columnId: 'title', value: 'Сухари' }]);
+    expect(conflicts.map(change => [change.columnId, change.originalText, change.mineText, change.serverText])).toEqual([['share:b', '1', '2', '3']]);
+    expect(applyExpenseGridEdits(latest, [], edits)[0]).toEqual({
+      id: 'a', version: 2, title: 'Сухари', date: null, payer: 'a', amount: 90000, shares: { ...row.shares, b: '3.000' },
+    });
+    const removed = rebaseExpenseEdits(ledger, pending, { ...latest, entries: [] }, true, 'a');
+    expect(removed.edits).toEqual([]);
+    expect(removed.conflicts.map(change => change.issue)).toEqual(['Покупка удалена.', 'Покупка удалена.']);
   });
 });

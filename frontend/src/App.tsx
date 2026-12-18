@@ -11,7 +11,7 @@ import { Tickets } from './Tickets';
 import { PreparationSummary } from './PreparationSummary';
 import { GearWorkspace } from './GearWorkspace';
 import { applyGearChanges, generatedGear } from './gearGridModel';
-import { GearConflictDialog } from './GearConflictDialog';
+import { GridConflictDialog } from './GridConflictDialog';
 import { rebaseGearEdits, reverseGearEdits, trackGearEdits } from './gearConflict';
 import type { GearConflict, GearDraft } from './gearConflict';
 import type { CellEdit } from './gridModel';
@@ -508,7 +508,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     </main>
     {inviteToken && loaded && !expired && <JoinInvitation token={inviteToken} close={clearInvitation} beforeAccept={() => !dirty || window.confirm('Открыть поход из приглашения без сохранения текущих правок? Сначала можно скачать их через экспорт.')} joined={result => { setData(result); updateList(result.trip); setDirty(false); setModal(null); setView(result.access.role === 'member' ? 'preparation' : 'overview'); clearInvitation(); }} />}
     {expired && <Reauthenticate session={session} restored={result => { setCSRF(result.csrf_token); setExpired(false); setError('Сессия восстановлена. Повторите действие.'); }} />}
-    {gearConflict && !expired && <GearConflictDialog conflicts={gearConflict.conflicts}
+    {gearConflict && !expired && <GridConflictDialog title="Изменения в снаряжении" conflicts={gearConflict.conflicts}
       onClose={() => { setGearConflict(null); setError('План изменился на сервере. Черновик сохранён на экране.'); setSaveFailed(true); }}
       onApply={edits => {
         const { latest, edits: independent } = gearConflict;

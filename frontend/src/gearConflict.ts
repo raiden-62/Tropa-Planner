@@ -1,12 +1,12 @@
 import { cellKey, editable } from './gridModel';
-import type { CellEdit, CellValue, GridColumn } from './gridModel';
+import type { CellConflict, CellEdit, CellValue, GridColumn } from './gridModel';
 import { gearColumns, gearRows } from './gearGridModel';
 import type { GearGridRights, GearGridRow } from './gearGridModel';
 import type { Trip } from './types';
 
 type GearChange = CellEdit & { original: CellValue; title: string; originalText: string; mineText: string };
 export type GearDraft = { tripId: string; changes: GearChange[] };
-export type GearConflict = GearChange & { serverText: string; issue?: string };
+export type GearConflict = GearChange & CellConflict;
 
 const editableGear = { gear: () => true, distribution: true };
 

@@ -2,6 +2,7 @@ export type GridRow = { id: string };
 export type CellValue = string | number | boolean | null;
 export type CellAddress = { rowId: string; columnId: string };
 export type CellEdit = CellAddress & { value: CellValue };
+export type CellConflict = CellEdit & { title: string; originalText: string; mineText: string; serverText: string; issue?: string };
 export type GridIssue = { cell?: CellAddress; message: string };
 export type GridOption = { value: string; label: string };
 

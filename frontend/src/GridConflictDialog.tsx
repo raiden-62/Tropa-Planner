@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { Modal } from './Editors';
 import { cellKey } from './gridModel';
-import type { CellEdit } from './gridModel';
-import type { GearConflict } from './gearConflict';
+import type { CellConflict, CellEdit } from './gridModel';
 
-export function GearConflictDialog({ conflicts, onApply, onClose }: {
-  conflicts: GearConflict[]; onApply: (edits: CellEdit[]) => void; onClose: () => void;
+export function GridConflictDialog({ title, conflicts, onApply, onClose }: {
+  title: string; conflicts: CellConflict[]; onApply: (edits: CellEdit[]) => void; onClose: () => void;
 }) {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const ready = conflicts.every(change => change.issue || choices[cellKey(change)]);
 
-  return <Modal title="Изменения в снаряжении" close={onClose} wide>
+  return <Modal title={title} close={onClose} wide>
     <p className="modal-intro">Другой участник изменил эти ячейки. Выберите значение для каждой строки.</p>
     <div className="table-scroll"><table>
       <thead><tr><th>Ячейка</th><th>Было</th><th>Ваше</th><th>На сервере</th><th>Оставить</th></tr></thead>

@@ -1,12 +1,14 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { EditableGrid } from './EditableGrid';
 import { Modal } from './Editors';
+import { GridConflictDialog } from './GridConflictDialog';
+import type { CellConflict, CellEdit } from './gridModel';
 import {
-  applyExpenseGridEdits, expenseColumns, expenseRowId, money, previewLedger, readKopecks, readShare,
+  applyExpenseGridEdits, expenseColumns, expenseRowId, money, previewLedger, readKopecks, readShare, rebaseExpenseEdits,
 } from './expenseGrid';
 import type { Expense, ExpenseChange, Ledger } from './expenseGrid';
 import { uid, type Envelope } from './types';
-import { request } from './utils';
+import { APIError, request } from './utils';
 import './expenses.css';
 
 type Props = { data: Envelope; onPending: (pending: boolean) => void };
@@ -27,6 +29,7 @@ export function Expenses({ data, onPending }: Props) {
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [conflict, setConflict] = useState<{ latest: Ledger; conflicts: CellConflict[]; edits: CellEdit[] } | null>(null);
   const path = `/trips/${data.trip.id}/expenses`;
   const organizer = data.access.role === 'organizer';
   const ownId = data.access.participant_id;
@@ -46,7 +49,7 @@ export function Expenses({ data, onPending }: Props) {
   }, [onPending, unsaved]);
 
   async function saveGrid() {
-    if (!pending.length || !canEdit || busy || editing) return;
+    if (!ledger || !pending.length || !canEdit || busy || editing || conflict) return;
     setBusy(true);
     setError('');
     try {
@@ -55,15 +58,33 @@ export function Expenses({ data, onPending }: Props) {
       setPending([]);
       setUndo(null);
       setSavedAt(new Date());
-    } catch (issue) { setError((issue as Error).message); } finally { setBusy(false); }
+    } catch (issue) {
+      if (issue instanceof APIError && issue.status === 409) {
+        try {
+          const latest = await request<Ledger>(path);
+          const result = rebaseExpenseEdits(ledger, pending, latest, organizer, ownId);
+          if (result.conflicts.length) setConflict({ latest, ...result });
+          else applyRebased(latest, result.edits);
+        } catch (loadError) { setError((loadError as Error).message); }
+      } else setError((issue as Error).message);
+    } finally { setBusy(false); }
+  }
+
+  function applyRebased(latest: Ledger, edits: CellEdit[]) {
+    setLedger(latest);
+    setPending(applyExpenseGridEdits(latest, [], edits));
+    setUndo(null);
+    setConflict(null);
+    setError('');
+    if (!edits.length) setSavedAt(new Date());
   }
 
   const autoSave = useEffectEvent(saveGrid);
   useEffect(() => {
-    if (!pending.length || !canEdit || busy || editing || error) return;
+    if (!pending.length || !canEdit || busy || editing || error || conflict) return;
     const timer = window.setTimeout(autoSave, 650);
     return () => window.clearTimeout(timer);
-  }, [pending, canEdit, busy, editing, error]);
+  }, [pending, canEdit, busy, editing, error, conflict]);
 
   async function saveForm(form: FormData) {
     if (!draft || !ledger || busy || !canEdit) return;
@@ -173,6 +194,9 @@ export function Expenses({ data, onPending }: Props) {
           {row.balance > 0 ? 'Получить ' : row.balance < 0 ? 'Доплатить ' : ''}{money(Math.abs(row.balance))}
         </td></tr>)}</tbody>
     </table></div>}
+    {conflict && <GridConflictDialog title="Изменения в расходах" conflicts={conflict.conflicts}
+      onClose={() => { setConflict(null); setError('Расходы изменились на сервере. Черновик сохранён на экране.'); }}
+      onApply={edits => applyRebased(conflict.latest, [...conflict.edits, ...edits])} />}
     {draft && <Modal title={draft.version ? 'Покупка' : 'Новая покупка'} close={() => { if (!busy) { setDraft(null); setError(''); } }}>
       <form onSubmit={event => { event.preventDefault(); void saveForm(new FormData(event.currentTarget)); }}>
         <fieldset className="form-fields" disabled={busy}>

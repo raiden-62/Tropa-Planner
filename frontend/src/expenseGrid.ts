@@ -1,5 +1,5 @@
-import type { CellEdit, GridColumn, GridOption } from './gridModel';
-import { gridDate } from './gridModel';
+import type { CellConflict, CellEdit, CellValue, GridColumn, GridOption } from './gridModel';
+import { editable, gridDate } from './gridModel';
 
 export type Expense = {
   id: string; version: number; plan_id: string; title: string; date: string | null;
@@ -153,4 +153,38 @@ export function expenseColumns(
       value: row => row.posted ? (row.amount ?? 0) / Object.values(row.shares).reduce((sum, share) => sum + Number(share), 0) : null,
       display: value => value === null ? '' : money(Number(value)) },
   ];
+}
+
+export function rebaseExpenseEdits(base: Ledger, pending: readonly ExpenseChange[], latest: Ledger, organizer: boolean, ownId: string) {
+  const names = { ...Object.assign({}, ...base.entries.map(row => row.names), ...latest.entries.map(row => row.names)), ...latest.people } as Record<string, string>;
+  const columns = expenseColumns(latest.people, names, new Map(), { canEdit: latest.can_add, organizer, ownId, charges: false });
+  const edits: CellEdit[] = [];
+  const conflicts: CellConflict[] = [];
+  for (const draft of pending) {
+    const original = base.entries.find(row => row.id === draft.id);
+    if (!original) continue;
+    const local = { ...original, ...draft };
+    const server = latest.entries.find(row => row.id === draft.id);
+    for (const column of columns.filter(column => !!column.parse)) {
+      const read = (row: Expense) => {
+        const value = column.value(row);
+        return column.id.startsWith('share:') && value !== null ? readShare(String(value)) : value;
+      };
+      const before = read(original);
+      const value = read(local);
+      const current = server ? read(server) : null;
+      if (before === value || (server && current === value)) continue;
+      const edit = { rowId: expenseRowId(original), columnId: column.id, value };
+      const display = (row: Expense, cell: CellValue) => cell === null || cell === '' ? '—' : column.display?.(cell, row) ?? String(cell);
+      const problem = !server ? 'Покупка удалена.' : !editable(column, server) ? 'Ячейка больше недоступна.'
+        : column.id === 'payer' && value !== null && !column.options?.(server).some(option => option.value === value)
+          ? 'Плательщик больше недоступен.' : undefined;
+      if (problem || before !== current) conflicts.push({
+        ...edit, title: `${original.title || 'Черновик'} · ${column.label}`, originalText: display(original, before),
+        mineText: display(local, value), serverText: server ? display(server, current) : '—', issue: problem,
+      });
+      else edits.push(edit);
+    }
+  }
+  return { edits, conflicts };
 }
