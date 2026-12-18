@@ -449,7 +449,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 <button className="button secondary" onClick={() => navigate('preferences')}>Пищевая анкета</button>
                 <button className="button secondary" onClick={() => navigate('medical')}>Медицинская анкета</button>
               </div>}
-              <Todos data={data} disabled={dirty || busy} onChange={applySaved} />
+              <Todos data={data} disabled={dirty || busy} onChange={applySaved} mine />
               <button className="button secondary" onClick={() => navigate('personal-kit')}>Личное снаряжение</button>
               <PersonalTasks data={data} disabled={dirty || busy || !!data.outings?.archived} onChange={applySaved} />
             </div>}

@@ -1,0 +1,36 @@
+.trip-calendar__controls strong { min-width: 120px; text-align: center; }
+.trip-calendar__month { border: 1px solid #dce4df; border-radius: 8px; overflow: hidden; }
+.trip-calendar__weekdays, .trip-calendar__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.trip-calendar__weekdays { background: #f0f4f2; font-weight: 600; }
+.trip-calendar__weekdays span { padding: 8px; text-align: center; }
+.trip-calendar__week { min-height: 100px; border-top: 1px solid #dce4df; align-content: start; padding-bottom: 5px; }
+.trip-calendar__day { grid-row: 1; background: #f5f7f5; color: #182d26; border: 0; border-right: 1px solid #dce4df; text-align: center; padding: 6px; }
+.trip-calendar__day:last-of-type { border-right: 0; }
+.trip-calendar__day[data-outside=true] { color: #52645d; background: white; }
+.trip-calendar__day[aria-current=date] { color: #fff; background: #176344; font-weight: 600; }
+.trip-calendar__event {
+  border: 1px solid #dce4df;
+  background: #f0f4f2;
+  color: #182d26;
+  margin: 3px 4px 0;
+  border-radius: 5px;
+  min-width: 0;
+  min-height: 27px;
+  padding: 4px 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: left;
+}
+.trip-calendar__event[data-kind=fixed], .trip-calendar__event[data-kind=outing] { background: #dcf5e5; color: #145438; }
+.trip-calendar__event[data-kind=flexible], .trip-calendar__event[data-kind=choice] { background: #fff0ce; color: #784400; }
+.trip-calendar__event[data-kind=recommended] { background: #e3effc; color: #174b79; }
+.trip-calendar__agenda { display: grid; gap: 8px; }
+.trip-calendar__agenda section { display: grid; justify-items: start; gap: 4px; padding: 10px; border: 1px solid #dce4df; border-radius: 8px; }
+.trip-calendar__agenda h2 { margin: 0; font-size: 15px; }
+.trip-calendar__agenda .trip-calendar__event { margin: 0; white-space: normal; }
+@media (max-width: 767px) {
+  .trip-calendar__day, .trip-calendar__event { min-height: 44px; }
+  .trip-calendar__controls { gap: 6px; }
+  .trip-calendar__controls .button { margin-left: 0; }
+}
