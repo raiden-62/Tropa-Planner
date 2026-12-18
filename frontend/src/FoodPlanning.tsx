@@ -18,6 +18,7 @@ type Props = {
   edit: (change: (draft: Trip) => void, affectsBalance?: boolean) => void;
   canEdit: boolean;
   canBalance: boolean;
+  initialView?: FoodView;
   generate?: () => void;
   assign: (id: string, person: string) => void;
   toggle: (item: Cargo) => void;
@@ -33,8 +34,8 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
   | { kind: 'purchase'; row?: ShoppingRow }
   | { kind: 'targets' };
 
-export default function FoodPlanning({ trip, edit, canEdit, canBalance, generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
-  const [view, setView] = useState<FoodView>('menu');
+export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialView = 'menu', generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
+  const [view, setView] = useState<FoodView>(initialView);
   const [selectedDay, setDay] = useState(1);
   const [matrix, setMatrix] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
   const [matrixProduct, setMatrixProduct] = useState('');

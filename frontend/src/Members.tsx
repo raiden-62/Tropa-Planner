@@ -36,9 +36,10 @@ type Member = { participant_id: string; role: 'organizer' | 'member'; duties: Du
 type Roster = { members: Member[]; shared_sections: Section[] };
 type AccessEnvelope = Envelope & { access: Envelope['access'] & { questionnaires_pending?: string[] } };
 type Dialog = { kind: 'profile' | 'details' | 'member' | 'remove'; participantId: string } | { kind: 'shared' };
-type Props = { data: AccessEnvelope; disabled?: boolean; onChange: (data: Envelope) => void; onLeave: () => void };
+type Props = { data: AccessEnvelope; disabled?: boolean; onChange: (data: Envelope) => void; onLeave: () => void;
+  view?: 'profiles' | 'preferences' | 'access'; };
 
-export default function Members({ data, disabled = false, onChange, onLeave }: Props) {
+export default function Members({ data, disabled = false, onChange, onLeave, view = 'profiles' }: Props) {
   const { trip, access } = data;
   const organizer = access.role === 'organizer';
   const archived = (trip as typeof trip & { status?: string }).status === 'archived';
@@ -62,12 +63,12 @@ export default function Members({ data, disabled = false, onChange, onLeave }: P
 
   return <section className="panel member-access-panel">
     <div className="panel-heading">
-      <div><h2>Анкеты и доступ</h2><p>{organizer ? 'Анкеты участников, обязанности и права редактирования.' : 'Заполните свою анкету и проверьте свои обязанности.'}</p></div>
-      {organizer && roster && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'shared' })}>Доступ для группы</button>}
+      <div><h2>{{ profiles: 'Профили участников', preferences: 'Пищевая анкета', access: 'Права участников' }[view]}</h2></div>
+      {view === 'access' && organizer && roster && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'shared' })}>Доступ для группы</button>}
     </div>
     {error && <p className="inline-error" role="alert">{error}</p>}
     <ul className="member-access-list">
-      {trip.participants.map((p: QuestionnaireParticipant) => {
+      {trip.participants.filter(p => view !== 'preferences' || p.id === access.participant_id).map((p: QuestionnaireParticipant) => {
         const linked = roster?.members.find(member => member.participant_id === p.id);
         const own = p.id === access.participant_id;
         const complete = own ? p.questionnaire_complete : !access.questionnaires_pending?.includes(p.id);
@@ -79,16 +80,16 @@ export default function Members({ data, disabled = false, onChange, onLeave }: P
             {organizer && access.profiles_pending?.includes(p.id) && <span>Профиль не заполнен</span>}
           </div>
           <div className="member-actions">
-            {(own || organizer) && <button className="button secondary" disabled={disabled}
+            {view === 'profiles' && (own || organizer) && <button className="button secondary" disabled={disabled}
               onClick={() => setDialog({ kind: 'details', participantId: p.id })}>{own ? 'Мой профиль' : 'Профиль'}</button>}
-            {own && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'profile', participantId: p.id })}>Моя анкета</button>}
-            {organizer && linked && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'member', participantId: p.id })}>Права</button>}
-            {(organizer || own) && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'remove', participantId: p.id })}>{own ? 'Выйти из похода' : 'Исключить'}</button>}
+            {view === 'preferences' && own && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'profile', participantId: p.id })}>Моя анкета</button>}
+            {view === 'access' && organizer && linked && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'member', participantId: p.id })}>Права</button>}
+            {view === 'access' && (organizer || own) && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'remove', participantId: p.id })}>{own ? 'Выйти из похода' : 'Исключить'}</button>}
           </div>
         </li>;
       })}
     </ul>
-    {access.can_read_food_answers && <FoodSurveyReport participants={trip.participants} />}
+    {view === 'preferences' && access.can_read_food_answers && <FoodSurveyReport participants={trip.participants} />}
     {dialog?.kind === 'profile' && person && <Questionnaire key={person.id} person={person} version={trip.version} path={`${endpoint}/members/${person.id}/questionnaire`} close={close} accept={accept} />}
     {dialog?.kind === 'details' && person && <ParticipantProfile key={person.id} person={person} tripId={trip.id} version={trip.version}
       email={entry?.email} editable={!locked && person.id === access.participant_id} close={close} onSaved={accept} />}

@@ -253,12 +253,13 @@ function FuelEditor({ fuel, close, save }: { fuel: FuelPlan; close: () => void; 
 type Props = {
   trip: Trip; report?: EquipmentReport; edit: (change: (trip: Trip) => void, affectsBalance?: boolean) => void;
   participantId?: string; canOffer: boolean; canManageGear: boolean; canManageRepair: boolean; canManageFirstAid: boolean; canConfirm: boolean;
+  kitCategory?: 'Ремнабор' | 'Аптечка';
 };
 type Panel = 'offers' | 'sets' | 'fuel' | 'check';
 type Editor = { kind: 'offer'; value: EquipmentOffer } | { kind: 'set'; value: EquipmentSet } | { kind: 'details'; value: Gear } | { kind: 'rules' } | { kind: 'fuel' };
 
-export default function EquipmentPlanning({ trip, report, edit, participantId, canOffer, canManageGear, canManageRepair, canManageFirstAid, canConfirm }: Props) {
-  const [panel, setPanel] = useState<Panel>('check');
+export default function EquipmentPlanning({ trip, report, edit, participantId, canOffer, canManageGear, canManageRepair, canManageFirstAid, canConfirm, kitCategory }: Props) {
+  const [panel, setPanel] = useState<Panel>(kitCategory ? 'sets' : 'check');
   const [editor, setEditor] = useState<Editor>();
   const [preview, setPreview] = useState<{ report: EquipmentReport; fuel_units: Gear[] | null; source: Trip }>();
   const [error, setError] = useState('');
@@ -316,11 +317,11 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
   }
 
   return <section className="equipment-planning">
-    <div className="section-heading"><div><h2>Комплектация</h2><p>Проверьте, что группе хватит снаряжения для выбранного меню и ночёвок.</p></div></div>
+    {!kitCategory && <><div className="section-heading"><div><h2>Комплектация</h2><p>Проверьте, что группе хватит снаряжения для выбранного меню и ночёвок.</p></div></div>
     <div className="segmented equipment-tabs" aria-label="Разделы комплектации">
       {([['check', 'Проверка'], ['offers', 'Имущество группы'], ['sets', 'Палатки и наборы'], ['fuel', 'Топливо']] as const).map(([id, label]) =>
         <button key={id} className={panel === id ? 'selected' : ''} aria-pressed={panel === id} onClick={() => setPanel(id)}>{label}</button>)}
-    </div>
+    </div></>}
     {panel === 'check' && <section className="panel equipment-panel">
       <div className="equipment-actions"><h3>Проверка снаряжения</h3>{canManageGear && <><button className="button secondary" onClick={() => setEditor({ kind: 'rules' })}>Правила и шаблоны</button><button className="button secondary" onClick={() => { void calculate(); }} disabled={busy}>Проверить черновик</button></>}</div>
       {displayedReport && <><p>Подтверждённые места для сна · {displayedReport.seats} из {displayedReport.required_seats}</p>
@@ -354,10 +355,10 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
       })}</ul>
     </section>}
     {panel === 'sets' && <section className="panel equipment-panel">
-      <div className="equipment-actions"><h3>Палатки, ремнаборы и аптечки</h3>{setCategories.filter(canEditCategory).map(category =>
+      <div className="equipment-actions"><h3>{kitCategory ?? 'Палатки, ремнаборы и аптечки'}</h3>{setCategories.filter(category => (!kitCategory || category === kitCategory) && canEditCategory(category)).map(category =>
         <button className="button secondary" key={category} disabled={groups.length >= 80} onClick={() => addSet(category)}>Добавить · {category === 'Лагерь' ? 'Палатка' : category}</button>)}</div>
-      {!groups.length && <p>Добавьте комплект, чтобы проверить его состав и выбрать, как переносить части.</p>}
-      <ul className="equipment-rows">{groups.map(group => <li key={group.id}>
+      {!groups.some(group => !kitCategory || group.category === kitCategory) && <p>Комплекты пока отсутствуют.</p>}
+      <ul className="equipment-rows">{groups.filter(group => !kitCategory || group.category === kitCategory).map(group => <li key={group.id}>
         <div><strong>{group.name}</strong><span>{group.carry_mode === 'whole' ? 'Несём целиком' : 'Несём по частям'} · {group.parts.reduce((count, part) => count + part.quantity, 0)} частей · {group.category === 'Лагерь' ? `${group.seats ?? '?'} мест` : group.confirmed ? 'Состав подтверждён' : 'Нужно подтверждение'}</span>
           <span>{group.parts.map(part => `${part.name}${part.quantity > 1 ? ` × ${part.quantity}` : ''}${part.availability === 'partial' ? ' (есть частично)' : !part.found ? ' (нужно найти)' : ''}`).join(', ') || 'Состав пока не указан'}</span></div>
         {(canEditCategory(group.category) || canConfirm) && <div className="equipment-actions"><button className="button secondary" onClick={() => setEditor({ kind: 'set', value: group })}>Состав</button>
