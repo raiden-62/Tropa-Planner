@@ -361,7 +361,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
           </select>}
           <span aria-live="polite" className={`save-state ${dirty || sectionPending ? 'unsaved' : ''}`}><span />
             {saving ? 'Сохраняем…' : dirty ? saveFailed ? 'Не сохранено' : 'Есть изменения'
-              : sectionPending ? 'Сохранение расходов' : savedAt ? `Сохранено в ${savedAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Всё сохранено'}
+              : sectionPending ? 'Есть изменения' : savedAt ? `Сохранено в ${savedAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Всё сохранено'}
           </span>
           <button className="button secondary" aria-label="Обновить" disabled={busy} onClick={() => { void refresh(); }}><RefreshCw size={15} /><span>Обновить</span></button>
         </div>
@@ -467,7 +467,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 }));
               } : undefined} />}
             {view === 'tasks' && data && <Todos key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}
-            {view === 'personal-kit' && <PersonalKit key={trip.id} tripId={trip.id} />}
+            {view === 'personal-kit' && <PersonalKit key={trip.id} tripId={trip.id} organizer={data?.access.role === 'organizer'} onPending={setSectionPending} />}
             {view === 'preparation' && data && <div key={trip.id}>
               {!isOuting && <div className="workflow-actions">
                 <button className="button secondary" onClick={() => navigate('participants')}>Мой профиль</button>

@@ -50,13 +50,22 @@ class KitInput(Model):
         return self
 
 
+KIT_TEMPLATE = (
+    ("pack", "Рюкзак", True, "80–100 л", "Переноска"),
+    ("sleep", "Спальник", False, "1", "Сон"),
+    ("mat", "Коврик", True, "1", "Сон"),
+    ("boots", "Походная обувь", True, "1 пара", "Переходы"),
+    ("rain", "Защита от дождя", True, "1", "Защита от осадков"),
+    ("warm", "Тёплый слой", False, "1", "Утепление на стоянках"),
+    ("socks", "Треккинговые носки", True, "2 пары", "Смена"),
+    ("lamp", "Налобный фонарь", True, "1", "Освещение"),
+    ("bottle", "Ёмкость для воды", True, "1", "Питьё в дороге"),
+)
+
+
 def starter_kit():
-    return KitInput(items=[
-        KitItem(id=key, title=title) for key, title in (
-            ("pack", "Рюкзак"), ("sleep", "Спальник"), ("mat", "Коврик"), ("boots", "Походная обувь"),
-            ("rain", "Защита от дождя"), ("warm", "Тёплый слой"), ("lamp", "Налобный фонарь"), ("bottle", "Ёмкость для воды"),
-        )
-    ])
+    return KitInput(items=[KitItem(id=key, title=title, quantity=2 if key == "socks" else 1)
+                           for key, title, *_ in KIT_TEMPLATE])
 
 
 def kit_summary(kit):
@@ -86,11 +95,22 @@ def read_kit(plan_id: str, user: User = Depends(identity), db: Session = Depends
     owns_kit = any(person["id"] == member.participant_id for person in roster)
     own = deserialize(db.get(KitRecord, (plan_id, member.participant_id))) if owns_kit else None
     readiness = []
+    matrix = {}
     if member.role == "organizer":
         rows = {row.participant_id: row for row in db.scalars(select(KitRecord).where(KitRecord.plan_id == plan_id))}
-        readiness = [{"name": person["name"], **kit_summary(deserialize(rows.get(person["id"])))} for person in roster]
+        template_ids = {row[0] for row in KIT_TEMPLATE}
+        for person in roster:
+            kit = deserialize(rows.get(person["id"]))
+            readiness.append({"id": person["id"], "name": person["name"], **kit_summary(kit)})
+            matrix[person["id"]] = {item.id: {
+                "status": item.status, "quantity": item.quantity, "packed": item.packed,
+                "weight_g": item.quantity * item.unit_weight_g if item.unit_weight_g is not None else None,
+            } for item in kit.items if item.id in template_ids}
     return {
         "own": own, "summary": kit_summary(own) if own else None, "group": readiness,
+        "template": [{"id": key, "title": title, "weekend": weekend, "norm": norm, "purpose": purpose}
+                     for key, title, weekend, norm, purpose in KIT_TEMPLATE],
+        "matrix": matrix,
         "can_edit": owns_kit and plan.payload.get("status") != "archived" and group.payload.get("status") != "archived",
     }
 

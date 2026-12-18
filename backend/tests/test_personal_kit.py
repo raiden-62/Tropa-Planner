@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from backend.app.main import create_app
 
 
-def test_personal_kit_uses_own_status_and_shows_only_group_totals(tmp_path):
+def test_personal_kit_projects_only_template_status_and_weight_for_organizers(tmp_path):
     with TestClient(create_app(f"sqlite:///{tmp_path / 'trip.db'}", demo_mode=True)) as client:
         client.headers["Origin"] = "http://testserver"
 
@@ -18,9 +18,11 @@ def test_personal_kit_uses_own_status_and_shows_only_group_totals(tmp_path):
         original = client.get(path).json()
         assert original["own"]["version"] == 0
         assert original["group"] == []
+        assert original["matrix"] == {}
         payload = {"version": 0, "actual_weight_g": 5000, "items": [
             {"id": "lights", "title": "Фонари", "status": "ready", "quantity": 2, "unit_weight_g": 73,
              "packed": True, "note": "Личная заметка"},
+            {"id": "pack", "title": "Моя личная модель", "status": "needed", "quantity": 1, "unit_weight_g": 1430},
         ]}
         saved = client.put(path, json=payload)
         assert saved.status_code == 200, saved.text
@@ -30,4 +32,9 @@ def test_personal_kit_uses_own_status_and_shows_only_group_totals(tmp_path):
         login("organizer")
         result = client.get(path)
         assert 146 in {row["packed_g"] for row in result.json()["group"]}
+        person = next(row for row in result.json()["group"] if row["packed_g"] == 146)
+        assert result.json()["matrix"][person["id"]] == {
+            "pack": {"status": "needed", "quantity": 1, "packed": False, "weight_g": 1430},
+        }
         assert "Личная заметка" not in result.text
+        assert "Моя личная модель" not in result.text
