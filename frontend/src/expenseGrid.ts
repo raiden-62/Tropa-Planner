@@ -121,7 +121,7 @@ export function expenseColumns(
   ];
   return [
     { id: 'outing', label: 'Выезд', width: 140, value: row => outingNames.get(row.plan_id) ?? 'Основной маршрут' },
-    { id: 'date', label: 'Дата', width: 110, value: row => row.date, canEdit: edit, parse: gridDate,
+    { id: 'date', label: 'Дата', width: 142, editor: 'date', value: row => row.date, canEdit: edit, parse: gridDate,
       display: value => value ? String(value).split('-').reverse().join('.') : '' },
     { id: 'title', label: 'Наименование', width: 200, pinned: true, value: row => row.title, canEdit: edit, parse: text => {
       if (text.trim().length > 160) throw new Error('Введите до 160 символов.');

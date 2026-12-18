@@ -84,7 +84,7 @@ export function gearColumns(people: readonly Participant[], rights: GearGridRigh
     { id: 'received', label: 'На руках', width: 100, value: row => row.received, display: value => value ? 'Да' : 'Нет' },
     { id: 'holder', label: 'Где сейчас', width: 150, value: row => row.holder ?? '', options: namesAsText,
       canEdit: row => manage(row) && !row.returned_on, parse: text => label(text, 80) },
-    { id: 'returned', label: 'Дата возврата', width: 132, value: row => row.returned_on ?? null, canEdit: manage,
+    { id: 'returned', label: 'Дата возврата', width: 142, editor: 'date', value: row => row.returned_on ?? null, canEdit: manage,
       display: value => value ? String(value).split('-').reverse().join('.') : '', parse: gridDate },
     { id: 'packed', label: 'В рюкзаке', width: 110, editor: 'checkbox', value: row => row.packed, parse: yesNo,
       canEdit: row => !row.in_reserve && (rights.distribution || manage(row)) },

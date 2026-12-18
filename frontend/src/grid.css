@@ -139,6 +139,10 @@
 }
 
 .work-grid__editor :is(input, select) { flex: 1; width: 100%; min-width: 0; min-height: 0; padding: 0 4px; }
+.work-grid__editor input.work-grid__date { flex: 0 0 28px; width: 28px; padding: 0; color: transparent; position: relative; }
+.work-grid__date::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
+.work-grid__sheet input.work-grid__date { flex-basis: auto; width: 100%; color: #182d26; padding: 4px; }
+.work-grid__sheet .work-grid__date::-webkit-calendar-picker-indicator { position: static; }
 .work-grid__editor--multiline { min-height: 84px; z-index: 1; }
 .work-grid__editor--multiline textarea { flex: 1; min-width: 0; padding: 4px; resize: none; }
 .work-grid__confirm { border: 0; background: var(--grid-focus); color: white; border-radius: 4px; padding: 0 8px; cursor: pointer; }

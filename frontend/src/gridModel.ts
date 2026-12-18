@@ -21,7 +21,7 @@ export type GridColumn<Row> = {
   tooltip?: (row: Row) => string;
   cellClass?: (row: Row) => string | undefined;
   inputText?: (value: CellValue, row: Row) => string;
-  editor?: 'text' | 'number' | 'choice' | 'checkbox' | 'multiline';
+  editor?: 'text' | 'number' | 'choice' | 'checkbox' | 'multiline' | 'date';
   canEdit?: (row: Row) => boolean;
   parse?: (text: string, row: Row) => CellValue;
   options?: (row: Row) => readonly GridOption[];

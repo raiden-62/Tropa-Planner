@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, PointerEvent } from 'react';
 import {
-  address, cellKey, cellPosition, editable, planGridEdit, readTSV, writeTSV,
+  address, cellKey, cellPosition, editable, gridDate, planGridEdit, readTSV, writeTSV,
 } from './gridModel';
 import type { CellAddress, CellEdit, GridColumn, GridIssue, GridRow } from './gridModel';
 import './grid.css';
@@ -258,6 +258,10 @@ export function EditableGrid<Row extends GridRow>({
     const column = columns[editorPosition.column];
     const row = rows[editorPosition.row];
     const title = `${rowLabel(row)} · ${column.label}`;
+    let calendarDate = '';
+    if (column.editor === 'date') {
+      try { calendarDate = gridDate(editor.text) ?? ''; } catch { /* The text field can hold an unfinished date. */ }
+    }
     const accept = (up = false) => confirmEditor(offsetCell(editorPosition.row + (mobile ? 0 : up ? -1 : 1), editorPosition.column));
     return <div className={`work-grid__editor${column.editor === 'multiline' ? ' work-grid__editor--multiline' : ''}`} onPointerDown={event => event.stopPropagation()} onKeyDown={event => {
       if (event.key === 'Escape') {
@@ -265,8 +269,12 @@ export function EditableGrid<Row extends GridRow>({
         setIssues([]);
         closeEditor();
       } else if (event.key === 'Tab' && !mobile) {
-        event.preventDefault();
-        confirmEditor(tabCell(editorPosition.row, editorPosition.column, event.shiftKey));
+        const toDatePicker = column.editor === 'date' && !event.shiftKey && event.target === inputRef.current;
+        const fromDatePicker = column.editor === 'date' && event.shiftKey && event.target instanceof HTMLInputElement && event.target.type === 'date';
+        if (!toDatePicker && !fromDatePicker) {
+          event.preventDefault();
+          confirmEditor(tabCell(editorPosition.row, editorPosition.column, event.shiftKey));
+        }
       } else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement) &&
         (column.editor !== 'multiline' || event.ctrlKey || event.metaKey)) {
         event.preventDefault();
@@ -285,7 +293,10 @@ export function EditableGrid<Row extends GridRow>({
         : <input ref={node => { inputRef.current = node; }} id={`${editorId}-field`} type="text"
           inputMode={column.editor === 'number' ? 'decimal' : 'text'} value={editor.text}
           onChange={event => setEditor({ ...editor, text: event.target.value })}
+          placeholder={column.editor === 'date' ? 'ДД.ММ.ГГГГ' : undefined}
           list={column.options ? `${editorId}-options` : undefined} />}
+      {column.editor === 'date' && <input type="date" className="work-grid__date" aria-label={`${column.label} · календарь`} value={calendarDate}
+        onChange={event => setEditor({ ...editor, text: event.target.value.split('-').reverse().join('.') })} />}
       {column.options && column.editor !== 'choice' && <datalist id={`${editorId}-options`}>
         {column.options(row).map(option => <option value={option.value} key={option.value} />)}
       </datalist>}

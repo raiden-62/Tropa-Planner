@@ -25,6 +25,9 @@ describe('long trip food matrix', () => {
     expect(matrixSubtotals(trip, 10, 'Завтрак', {})[0]).toEqual({
       name: 'Вес, г', byDay: [0, 0, 0, 420, 455, 0, 0, 0, 455, 455], total: 1785,
     });
+    trip.assignments['food_m10:portion'] = 'p1';
+    expect(unassignedMass(oats, trip.assignments)).toEqual(0);
+    expect(matrixSubtotals(trip, 10, 'Завтрак', {})[0].total).toEqual(1785);
     setMatrixProduct(trip, oats, 4, true);
     setMatrixProduct(trip, oats, 10, false);
     expect(foodMatrixRows(trip)[0].cells.get(4)?.grams).toEqual(420);

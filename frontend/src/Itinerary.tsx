@@ -108,7 +108,7 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
   const columns: GridColumn<typeof rows[number]>[] = [
     { id: 'title', label: 'Этап', width: 215, pinned: true, value: row => row.title, parse: text => textField(text, 300, true) },
     ...([['start_date', 'Дата'], ['end_date', 'До']] as const).map(([field, label]): GridColumn<typeof rows[number]> => ({
-      id: field, label, width: 125, pinned: field === 'start_date' && !narrow, value: row => row[field],
+      id: field, label, width: 142, editor: 'date', pinned: field === 'start_date' && !narrow, value: row => row[field],
       parse: gridDate, display: value => shortDate(value as string | null),
     })),
     { id: 'weekday', label: 'День', width: 70, computed: true, value: row => row.start_date ?
