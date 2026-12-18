@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ProductCatalog, RecipeNorms } from './FoodCatalogGrids';
 import { FoodMealEditor, nutritionInputs } from './FoodMealEditor';
 import { Modal } from './Editors';
 import Packing from './Packing';
@@ -36,6 +37,7 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
 
 export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialView = 'menu', generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
   const [view, setView] = useState<FoodView>(initialView);
+  const [catalogView, setCatalogView] = useState<'products' | 'recipes' | 'mixtures'>('products');
   const [selectedDay, setDay] = useState(1);
   const [matrix, setMatrix] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
   const [matrixProduct, setMatrixProduct] = useState('');
@@ -229,18 +231,32 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
         product={days >= 4 && matrix ? matrixProduct : ''} onClearProduct={() => setMatrixProduct('')} splitPackage={splitPackage} />
     </>}
     {view === 'load' && <LoadBreakdown trip={trip} cargo={getCargo(trip)} />}
-    {view === 'norms' && <RecipeNorms recipes={recipes} edit={canEdit ? recipe => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind }) : undefined} />}
-    {view === 'catalog' && <><Mixtures recipes={trip.food_mixtures ?? []} reports={mixtures} editable={canEdit}
-      update={value => edit(draft => { draft.food_mixtures = value; }, false)} task={preparationTask} />
-      <div className="food-grid">
-      <section className="panel workflow-panel">
-        <div className="section-heading"><h2>Продукты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'product' })}>Добавить продукт</button>}</div>
-        <ul className="workflow-list">{products.map(product => <li className="food-row" key={foodProductKey(product.name)}>
-          <span>{product.name} · {product.unit}<small>{trip.products?.some(item => foodProductKey(item.name) === foodProductKey(product.name)) ? 'Копия похода' : 'Исходный каталог'}</small></span>
-          {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'product', product })}>Настроить копию</button>}
-        </li>)}</ul>
-      </section>
-      <section className="panel workflow-panel">
+    {view === 'norms' && <RecipeNorms recipes={recipes}
+      edit={canEdit ? recipe => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind }) : undefined}
+      add={canEdit ? kind => setDialog({ kind: 'recipe', meal: null, slot: kind }) : undefined}
+      update={canEdit ? changed => edit(draft => {
+        const ids = new Set(changed.map(recipe => recipe.id));
+        const next = [...(draft.recipes ?? []).filter(recipe => !ids.has(recipe.id)), ...changed];
+        if (next.length > 100) throw new Error('В походе можно хранить до 100 вариантов.');
+        draft.recipes = next;
+      }, false) : undefined} />}
+    {view === 'catalog' && <>
+      <div className="segmented" aria-label="Вид справочника">
+        {([['products', 'Продукты'], ['recipes', 'Рецепты'], ['mixtures', 'Смеси и заготовки']] as const).map(([id, label]) =>
+          <button key={id} className={id === catalogView ? 'selected' : ''} aria-pressed={id === catalogView} onClick={() => setCatalogView(id)}>{label}</button>)}
+      </div>
+      {catalogView === 'products' && <ProductCatalog products={products} mixtureKeys={new Set(blendProducts.map(product => foodProductKey(product.name)))}
+        add={canEdit ? () => setDialog({ kind: 'product' }) : undefined}
+        edit={canEdit ? product => setDialog({ kind: 'product', product }) : undefined}
+        update={canEdit ? changed => edit(draft => {
+          const keys = new Set(changed.map(product => foodProductKey(product.name)));
+          const next = [...(draft.products ?? []).filter(product => !keys.has(foodProductKey(product.name))), ...changed];
+          if (next.length > 200) throw new Error('В походе можно хранить до 200 продуктов.');
+          draft.products = next;
+        }, false) : undefined} />}
+      {catalogView === 'mixtures' && <Mixtures recipes={trip.food_mixtures ?? []} reports={mixtures} products={products} editable={canEdit}
+        update={value => edit(draft => { draft.food_mixtures = value; }, false)} task={preparationTask} />}
+      {catalogView === 'recipes' && <section className="panel workflow-panel">
         <div className="section-heading"><h2>Рецепты</h2>{canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'recipe', meal: null, slot: 'Завтрак' })}>Добавить рецепт</button>}</div>
         <label className="packing-row"><input type="checkbox" checked={trip.use_builtin_recipes !== false} disabled={!canEdit}
           onChange={event => edit(draft => { draft.use_builtin_recipes = event.target.checked; }, false)} />Использовать исходные рецепты</label>
@@ -248,8 +264,8 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
           <span>{recipe.title}<small>{recipe.kind} · {recipe.cooking_minutes} мин</small></span>
           {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'recipe', meal: recipe, slot: recipe.kind })}>Настроить копию</button>}
         </li>)}</ul>
-      </section>
-    </div></>}
+      </section>}
+    </>}
     {canEdit && editMeal && <FoodMealEditor
       meal={editMeal.meal} kind={editMeal.slot} day={editMeal.day ?? 1}
       normFor={editMeal.kind === 'meal' ? (meal, item) => portionNorm(trip, meal, item) : undefined}
@@ -285,26 +301,6 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
     {canEdit && dialog?.kind === 'targets' && <TargetsEditor targets={trip.nutrition_targets} close={close} submit={targets => {
       edit(draft => { draft.nutrition_targets = targets; }, false); close();
     }} />}
-  </section>;
-}
-
-function RecipeNorms({ recipes, edit }: { recipes: Meal[]; edit?: (meal: Meal) => void }) {
-  const groups = mealKinds.map(kind => {
-    const variants = recipes.filter(recipe => recipe.kind === kind).map(recipe => ({
-      recipe, grams: recipe.ingredients.reduce((sum, item) => sum + item.grams, 0),
-    }));
-    return { kind, variants, average: variants.length ? variants.reduce((sum, row) => sum + row.grams, 0) / variants.length : null };
-  });
-  return <section className="panel workflow-panel">
-    <h2>Суточная норма по вариантам</h2>
-    <div className="table-scroll"><table><thead><tr><th>Приём пищи</th><th>Варианты, г на человека</th><th>Средняя норма</th></tr></thead>
-      <tbody>{groups.map(group => <tr key={group.kind}><th>{group.kind}</th><td>
-        {group.variants.map(({ recipe, grams }) => <div key={recipe.id}>{edit
-          ? <button className="text-button" onClick={() => edit(recipe)}>{recipe.title}</button> : recipe.title} · {weight(grams)}</div>)}
-      </td><td>{group.average === null ? 'Норма не указана' : weight(group.average)}</td></tr>)}</tbody>
-      <tfoot><tr><th colSpan={2}>Сумма средних</th><td>{weight(groups.reduce((sum, group) => sum + (group.average ?? 0), 0))}
-        {groups.some(group => group.average === null) && ' · Итог неполный'}</td></tr></tfoot>
-    </table></div>
   </section>;
 }
 
