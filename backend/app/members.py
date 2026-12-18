@@ -5,7 +5,7 @@ from pydantic import Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .access import PRIVATE_PROFILE_FIELDS, SHARED_SECTIONS, Duty, MemberAccess, Section, TripAccess, envelope, membership
+from .access import PRIVATE_PROFILE_FIELDS, SHARED_SECTIONS, Duty, MemberAccess, Section, TripAccess, envelope, membership, permissions_for
 from .auth import database, identity
 from .db import Invitation, InvitationDetails, Membership, TripRecord, User
 from .domain import cargo
@@ -123,6 +123,7 @@ def list_members(trip_id: str, user: User = Depends(identity), db: Session = Dep
         if organizers_view:
             row["grants"] = rule.grants if rule else []
             row["email"] = users.get(member.user_id)
+            row["permissions"] = sorted(permissions_for(db, member))
         rows.append(row)
     return {"members": rows, "shared_sections": trip_access.shared_sections if trip_access else []}
 

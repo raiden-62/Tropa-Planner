@@ -6,7 +6,7 @@ import { request } from './utils';
 type Invite = { id: string; participant_id: string | null; created_at: string; email: string | null; status: 'active' | 'used' | 'revoked' | 'declined' };
 type InviteList = { invitations: Invite[]; linked_participant_ids: string[] };
 
-export function Invitations({ trip, close }: { trip: Trip; close: () => void }) {
+export function Invitations({ trip, disabled }: { trip: Trip; disabled: boolean }) {
   const [data, setData] = useState<InviteList>({ invitations: [], linked_participant_ids: [] });
   const [participantId, setParticipantId] = useState('');
   const [email, setEmail] = useState('');
@@ -22,11 +22,11 @@ export function Invitations({ trip, close }: { trip: Trip; close: () => void }) 
     setBusy(true); setError('');
     try { await task(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие'); } finally { setBusy(false); }
   }
-  return <Modal title="Пригласить в поход" close={close}><form onSubmit={e => { e.preventDefault(); void act(async () => {
+  return <section className="panel workflow-panel"><form onSubmit={e => { e.preventDefault(); if (disabled) return; void act(async () => {
     const created = await request<Invite & { token: string }>(`/trips/${trip.id}/invitations`, 'POST', { participant_id: participantId || null, email: email.trim() || null });
     setRecipient(created.email);
     setLink(`${window.location.origin}/#invite=${created.token}`); setCopied(false); await load();
-  }); }}><fieldset className="form-fields" disabled={busy || loading}>
+  }); }}><fieldset className="form-fields" disabled={busy || loading || disabled}>
     <label>Кого приглашаем<select value={participantId} onChange={e => setParticipantId(e.target.value)}><option value="">Новый участник — добавить после принятия</option>{trip.participants.filter(p => !data.linked_participant_ids.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name} — связать с аккаунтом</option>)}</select></label>
     <label>Почта приглашённого<input type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
     <p className="form-help">Ссылка без срока действия. Её можно использовать один раз или отозвать. Приглашённый сможет просматривать и скачивать план.</p>
@@ -36,8 +36,17 @@ export function Invitations({ trip, close }: { trip: Trip; close: () => void }) 
   </fieldset></form>
     {loading && <p className="modal-intro">Загружаем приглашения…</p>}
     {error && <p className="inline-error" role="alert">{error}</p>}
-    <div className="invitation-list">{data.invitations.map(i => <div key={i.id}><span>{trip.participants.find(p => p.id === i.participant_id)?.name || i.email || 'Новый участник'}<small>{new Date(i.created_at).toLocaleString('ru-RU')} · {{ active: 'Ожидает ответа', used: 'Иду', revoked: 'Отозвано', declined: 'Не иду' }[i.status]}</small></span>{i.status === 'active' && <button className="button secondary" disabled={busy} onClick={() => { void act(async () => { await request(`/trips/${trip.id}/invitations/${i.id}`, 'DELETE'); setLink(''); await load(); }); }}>Отозвать</button>}</div>)}</div>
-  </Modal>;
+    <div className="invitation-list">{data.invitations.map(i => <div key={i.id}>
+      <span>{trip.participants.find(p => p.id === i.participant_id)?.name || i.email || 'Новый участник'}
+        {i.email && i.participant_id && <small>{i.email}</small>}
+        <small>{new Date(i.created_at).toLocaleString('ru-RU')} · {{ active: 'Ожидает ответа', used: 'Иду', revoked: 'Отозвано', declined: 'Не иду' }[i.status]}</small></span>
+      {(i.status === 'revoked' || i.status === 'declined') && <button className="button secondary" disabled={busy || disabled}
+        onClick={() => { setParticipantId(i.participant_id && !data.linked_participant_ids.includes(i.participant_id) ? i.participant_id : ''); setEmail(i.email ?? ''); setLink(''); }}>Заполнить повторно</button>}
+      {i.status === 'active' && <button className="button secondary" disabled={busy || disabled} onClick={() => { void act(async () => {
+        await request(`/trips/${trip.id}/invitations/${i.id}`, 'DELETE'); setLink(''); await load();
+      }); }}>Отозвать</button>}
+    </div>)}</div>
+  </section>;
 }
 
 type Preview = { title: string; already_joined: boolean; declined: boolean; start_date: string; end_date: string; notes: string };

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Modal } from './Editors';
 import { ParticipantProfile } from './ParticipantProfile';
 import { FoodSurvey, FoodSurveyReport } from './FoodSurvey';
+import { EditableGrid } from './EditableGrid';
+import { ticketStatus } from './Tickets';
+import type { GridColumn } from './gridModel';
 import { foodTags } from './types';
 import type { Envelope, Participant } from './types';
 import { request } from './utils';
@@ -32,14 +35,14 @@ type QuestionnaireParticipant = Participant & {
   preference_comment?: string;
   questionnaire_complete?: boolean;
 };
-type Member = { participant_id: string; role: 'organizer' | 'member'; duties: Duty[]; grants?: Section[]; email?: string | null };
+type Member = { participant_id: string; role: 'organizer' | 'member'; duties: Duty[]; grants?: Section[]; permissions?: Section[]; email?: string | null };
 type Roster = { members: Member[]; shared_sections: Section[] };
 type AccessEnvelope = Envelope & { access: Envelope['access'] & { questionnaires_pending?: string[] } };
 type Dialog = { kind: 'profile' | 'details' | 'member' | 'remove'; participantId: string } | { kind: 'shared' };
 type Props = { data: AccessEnvelope; disabled?: boolean; onChange: (data: Envelope) => void; onLeave: () => void;
-  view?: 'profiles' | 'preferences' | 'access'; };
+  view?: 'profiles' | 'preferences' | 'access'; onEditParticipant?: (participant: Participant) => void };
 
-export default function Members({ data, disabled = false, onChange, onLeave, view = 'profiles' }: Props) {
+export default function Members({ data, disabled = false, onChange, onLeave, view = 'profiles', onEditParticipant }: Props) {
   const { trip, access } = data;
   const organizer = access.role === 'organizer';
   const archived = (trip as typeof trip & { status?: string }).status === 'archived';
@@ -60,15 +63,62 @@ export default function Members({ data, disabled = false, onChange, onLeave, vie
   const entry = person && roster?.members.find(member => member.participant_id === person.id);
   const locked = disabled || archived;
   const endpoint = `/trips/${trip.id}`;
+  const [list, setList] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [selection, setSelection] = useState(access.participant_id);
+  const rows = trip.participants.map((p, index) => ({
+    ...p, index: index + 1, entry: roster?.members.find(member => member.participant_id === p.id),
+  }));
+  const selected = rows.find(row => row.id === selection);
+  type RosterRow = typeof rows[number];
+  const mayView = (row: RosterRow) => organizer || row.id === access.participant_id;
+  const openRow = (row: RosterRow) => {
+    if (view === 'profiles' && mayView(row) && !disabled) setDialog({ kind: 'details', participantId: row.id });
+    if (view === 'access' && organizer && row.entry && !locked) setDialog({ kind: 'member', participantId: row.id });
+  };
+  const profileColumns: GridColumn<RosterRow>[] = [
+    { id: 'index', label: '№', width: 52, pinned: true, computed: true, value: row => row.index },
+    { id: 'name', label: 'ФИО', width: 195, pinned: true, value: row => row.name, activate: openRow },
+    { id: 'birth-year', label: 'Год', width: 88, value: row => mayView(row) ? row.profile?.birth_year ?? null : null, activate: openRow },
+    { id: 'phone', label: 'Телефон', width: 155, value: row => mayView(row) ? row.profile?.phone ?? null : null, activate: openRow },
+    { id: 'role', label: 'Должность', width: 145, value: row => row.entry?.duties.length ? row.entry.duties.map(duty => dutyLabels[duty]).join(', ') : row.role },
+    { id: 'email', label: 'Почта', width: 195, value: row => mayView(row) ? row.entry?.email ?? null : null },
+    ...([['telegram', 'Telegram'], ['vk', 'ВКонтакте'], ['metro', 'Метро'], ['experience', 'Опыт']] as const)
+      .map(([id, label]): GridColumn<RosterRow> => ({ id, label, width: 155, value: row => mayView(row) ? row.profile?.[id] ?? null : null, activate: openRow })),
+    { id: 'contacts', label: 'Доверенные лица', width: 145, value: row => mayView(row) ? row.profile?.contacts.length ?? 0 : null, activate: openRow },
+    { id: 'outbound', label: 'Туда', width: 145, value: row => mayView(row) ? ticketStatus(row, 'outbound') : null },
+    { id: 'inbound', label: 'Обратно', width: 145, value: row => mayView(row) ? ticketStatus(row, 'inbound') : null },
+  ];
+  const accessColumns: GridColumn<RosterRow>[] = [
+    { id: 'name', label: 'ФИО', width: 195, pinned: true, value: row => row.name, activate: openRow },
+    { id: 'organizer', label: 'Организатор', width: 118, value: row => row.entry?.role === 'organizer', activate: openRow },
+    ...(['food', 'equipment', 'repair', 'first_aid', 'distribution'] as Section[]).map((id): GridColumn<RosterRow> => ({
+      id, label: sectionLabels[id], width: 140, activate: openRow,
+      value: row => row.entry ? !!row.entry.permissions?.includes(id) : null,
+    })),
+  ];
 
   return <section className="panel member-access-panel">
     <div className="panel-heading">
       <div><h2>{{ profiles: 'Профили участников', preferences: 'Пищевая анкета', access: 'Права участников' }[view]}</h2></div>
       {view === 'access' && organizer && roster && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'shared' })}>Доступ для группы</button>}
+      {view !== 'preferences' && (view === 'profiles' || organizer) && <button className="button secondary" onClick={() => setList(!list)}>{list ? 'Таблица' : 'Список'}</button>}
     </div>
     {error && <p className="inline-error" role="alert">{error}</p>}
-    <ul className="member-access-list">
-      {trip.participants.filter(p => view !== 'preferences' || p.id === access.participant_id).map((p: QuestionnaireParticipant) => {
+    {view !== 'preferences' && (view === 'profiles' || organizer) && !list && <>
+      <EditableGrid label={view === 'profiles' ? 'Профили участников' : 'Права участников'}
+        groups={[{ id: 'people', rows }]} columns={view === 'profiles' ? profileColumns : accessColumns}
+        rowLabel={row => row.name} onSelectRow={setSelection} onChange={() => {}} emptyText="Участников нет." />
+      <div className="toolbar">
+        {view === 'profiles' && selected && onEditParticipant && <button className="button secondary"
+          onClick={() => onEditParticipant(selected)}>Параметры · {selected.name}</button>}
+        {selected && (view === 'profiles' ? mayView(selected) && !disabled : organizer && !!selected.entry && !locked) &&
+          <button className="button secondary" onClick={() => openRow(selected)}>{view === 'profiles' ? 'Профиль' : 'Права'} · {selected.name}</button>}
+        {view === 'access' && selected && !locked && <button className="button secondary"
+          onClick={() => setDialog({ kind: 'remove', participantId: selected.id })}>{selected.id === access.participant_id ? 'Выйти из похода' : 'Исключить'}</button>}
+      </div>
+    </>}
+    {(list || view === 'preferences' || (view === 'access' && !organizer)) && <ul className="member-access-list">
+      {trip.participants.filter(p => (view !== 'preferences' && (view !== 'access' || organizer)) || p.id === access.participant_id).map((p: QuestionnaireParticipant) => {
         const linked = roster?.members.find(member => member.participant_id === p.id);
         const own = p.id === access.participant_id;
         const complete = own ? p.questionnaire_complete : !access.questionnaires_pending?.includes(p.id);
@@ -80,6 +130,7 @@ export default function Members({ data, disabled = false, onChange, onLeave, vie
             {organizer && access.profiles_pending?.includes(p.id) && <span>Профиль не заполнен</span>}
           </div>
           <div className="member-actions">
+            {view === 'profiles' && onEditParticipant && <button className="button secondary" onClick={() => onEditParticipant(p)}>Параметры</button>}
             {view === 'profiles' && (own || organizer) && <button className="button secondary" disabled={disabled}
               onClick={() => setDialog({ kind: 'details', participantId: p.id })}>{own ? 'Мой профиль' : 'Профиль'}</button>}
             {view === 'preferences' && own && <button className="button secondary" disabled={locked} onClick={() => setDialog({ kind: 'profile', participantId: p.id })}>Моя анкета</button>}
@@ -88,7 +139,7 @@ export default function Members({ data, disabled = false, onChange, onLeave, vie
           </div>
         </li>;
       })}
-    </ul>
+    </ul>}
     {view === 'preferences' && access.can_read_food_answers && <FoodSurveyReport participants={trip.participants} />}
     {dialog?.kind === 'profile' && person && <Questionnaire key={person.id} person={person} version={trip.version} path={`${endpoint}/members/${person.id}/questionnaire`} close={close} accept={accept} />}
     {dialog?.kind === 'details' && person && <ParticipantProfile key={person.id} person={person} tripId={trip.id} version={trip.version}

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Modal } from './Editors';
+import { EditableGrid } from './EditableGrid';
+import type { GridColumn } from './gridModel';
 import type { Envelope, Participant } from './types';
 import { request } from './utils';
 
@@ -8,26 +10,32 @@ type Ticket = { status: keyof typeof labels; note: string };
 export type TicketPair = { outbound: Ticket; inbound: Ticket };
 const empty: TicketPair = { outbound: { status: 'unknown', note: '' }, inbound: { status: 'unknown', note: '' } };
 const directions = [['outbound', 'Туда'], ['inbound', 'Обратно']] as const;
+export const ticketStatus = (person: Participant, direction: keyof TicketPair) => labels[person.tickets?.[direction]?.status ?? 'unknown'];
 
 export function Tickets({ data, disabled, onChange }: { data: Envelope; disabled: boolean; onChange: (value: Envelope) => void }) {
   const [person, setPerson] = useState<Participant | null>(null);
   const [draft, setDraft] = useState<TicketPair>(empty);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [selected, setSelected] = useState(data.access.participant_id);
   const trip = data.trip;
   const organizer = data.access.role === 'organizer';
   const roster = trip.participants.filter(row => organizer || row.id === data.access.participant_id);
   const locked = disabled || busy || trip.status === 'archived' || !!data.outings?.archived;
+  const open = (row: Participant) => { if (!locked) { setError(''); setPerson(row); setDraft(row.tickets ?? empty); } };
+  const columns: GridColumn<Participant>[] = [
+    { id: 'name', label: 'Участник', width: 194, pinned: true, value: row => row.name, activate: open },
+    ...directions.map(([id, label]): GridColumn<Participant> => ({
+      id, label, width: 178, value: row => ticketStatus(row, id), tooltip: row => row.tickets?.[id]?.note ?? '', activate: open,
+    })),
+  ];
+  const row = roster.find(item => item.id === selected) ?? roster[0];
 
   return <section className="panel workflow-panel">
     <h2>Билеты выезда</h2>
-    {!roster.length && <p>Ваше участие в этом выезде ещё не отмечено.</p>}
-    <div className="table-scroll"><table><thead><tr><th>Участник</th><th>Туда</th><th>Обратно</th><th><span className="sr-only">Действия</span></th></tr></thead>
-      <tbody>{roster.map(row => <tr key={row.id}><td>{row.name}</td>
-        {directions.map(([id]) => <td key={id}>{labels[row.tickets?.[id]?.status ?? 'unknown']}
-          {row.tickets?.[id]?.note && <small>{row.tickets[id].note}</small>}</td>)}
-        <td><button className="button secondary" disabled={locked} onClick={() => { setError(''); setPerson(row); setDraft(row.tickets ?? empty); }}>Изменить</button></td>
-      </tr>)}</tbody></table></div>
+    <EditableGrid label="Билеты выезда" columns={columns} groups={roster.length ? [{ id: 'tickets', rows: roster }] : []}
+      rowLabel={row => row.name} onSelectRow={setSelected} onChange={() => {}} emptyText="Ваше участие в этом выезде ещё не отмечено." />
+    {row && <button className="button secondary" disabled={locked} onClick={() => open(row)}>Билеты · {row.name}</button>}
     {person && <Modal title={`Билеты · ${person.name}`} close={() => { if (!busy) setPerson(null); }}>
       <form onSubmit={async e => {
         e.preventDefault();
