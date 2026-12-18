@@ -67,6 +67,10 @@ def split_cost(amount: int, shares: dict[str, Decimal]) -> dict[str, int]:
     return charges
 
 
+def expense_posted(expense: ExpenseInput) -> bool:
+    return bool(expense.title and expense.payer and expense.amount and any(share > 0 for share in expense.shares.values()))
+
+
 router = APIRouter(prefix="/api/trips/{plan_id}/expenses", tags=["Расходы"])
 CONFLICT = "Расход изменился. Обновите список перед сохранением."
 
@@ -105,7 +109,7 @@ def list_expenses(plan_id: str, all_outings: bool = False, user: User = Depends(
         data = ExpenseInput.model_validate({key: value for key, value in row.payload.items() if key != "names"})
         amount = data.amount or 0
         recorded += amount
-        charges = split_cost(amount, data.shares) if data.title and data.payer and amount else {}
+        charges = split_cost(amount, data.shares) if expense_posted(data) else {}
         names = row.payload.get("names", {})
         if charges:
             posted += amount

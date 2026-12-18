@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import Field, ValidationError
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, String, delete, select
 from sqlalchemy.orm import Session
@@ -11,7 +11,10 @@ from .audit import AuditEvent
 from .auth import database, identity, utc
 from .db import Base, Invitation, InvitationDetails, Membership, MigrationBackup, Outing, TripRecord, User
 from .domain import cargo
+from .expenses import ExpenseInput, ExpenseRecord, expense_posted
+from .medical import MedicalRecord
 from .models import FoodPacking, Model, Trip, new_id
+from .personal_kit import KitRecord, deserialize, kit_summary
 from .plan_state import assert_version, persist_trip, require_active
 from .workflow_state import plan_tasks, readiness
 
@@ -44,6 +47,42 @@ class StatusInput(VersionInput):
 
 def trip_document(db, trip_id):
     return Trip.model_validate(db.get(TripRecord, trip_id).payload)
+
+
+@router.get("/preparation")
+def preparation(trip_id: str, request: Request, user: User = Depends(identity), db: Session = Depends(database)):
+    member = membership(db, trip_id, user.id)
+    trip = trip_document(db, trip_id)
+    organizer = member.role == "organizer"
+    people = [person for person in trip.participants if organizer or person.id == member.participant_id]
+    ids = [person.id for person in people]
+    kits = {record.participant_id: record for record in db.scalars(select(KitRecord).where(
+        KitRecord.plan_id == trip_id, KitRecord.participant_id.in_(ids),
+    ))}
+    medical_available = request.app.state.medical_enabled and member.trip_id == trip_id
+    medical = dict(db.execute(select(MedicalRecord.participant_id, MedicalRecord.submitted).where(
+        MedicalRecord.trip_id == trip_id, MedicalRecord.participant_id.in_(ids),
+    )).all()) if medical_available else {}
+    members = [person.id for person in trip.participants]
+    rows = []
+    for person in people:
+        kit = kit_summary(deserialize(kits.get(person.id)))
+        tasks = [todo for todo in trip.todos if person.id in todo.targets(members)]
+        submitted = medical.get(person.id)
+        food_draft = bool(person.food_answers or person.preferences or person.preference_comment or person.exclusions)
+        rows.append({
+            "id": person.id, "name": person.name, "profile": person.profile.ready(),
+            "food": "submitted" if person.questionnaire_complete else "draft" if food_draft else "empty",
+            "medical": ("submitted" if submitted else "draft" if submitted is False else "empty") if medical_available else None,
+            "kit": {"done": kit["ready"], "total": kit["total"]},
+            "todos": {"done": sum(todo.statuses.get(person.id) == "done" for todo in tasks), "total": len(tasks)},
+        })
+    draft_count = None
+    if organizer:
+        drafts = db.scalars(select(ExpenseRecord.payload).where(ExpenseRecord.plan_id == trip_id))
+        draft_count = sum(not expense_posted(ExpenseInput.model_validate({key: value for key, value in draft.items() if key != "names"}))
+                          for draft in drafts)
+    return {"rows": rows, "draft_expenses": draft_count}
 
 
 @router.post("/status")

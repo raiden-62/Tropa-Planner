@@ -49,6 +49,7 @@
 .workspace-shell .overview-event { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .workspace-shell .overview-event h2, .workspace-shell .overview-event p { margin: 0; }
 .workspace-shell .workspace { min-width: 0; }
+.preparation-summary__list { display: none; }
 
 @media (min-width: 768px) and (max-width: 1199px) {
   .workspace-shell { --sidebar-width: 56px; }
@@ -77,6 +78,8 @@
   .workspace-shell .topbar-end .button span { display: none; }
   .workspace-shell .topbar-end .save-state { font-size: 11px; }
   .workspace-shell .page-content { padding-inline: 12px; }
+  .preparation-summary__list { display: block; }
+  .preparation-summary__grid { display: none; }
 }
 
 @media print {

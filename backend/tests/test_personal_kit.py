@@ -29,6 +29,11 @@ def test_personal_kit_projects_only_template_status_and_weight_for_organizers(tm
         assert saved.json()["summary"]["packed_g"] == 146
         assert saved.json()["own"]["actual_weight_g"] == 5000
         assert client.put(path, json=payload).status_code == 409
+        preparation_path = path.removesuffix("/personal-kit") + "/preparation"
+        my_preparation = client.get(preparation_path).json()
+        assert len(my_preparation["rows"]) == 1
+        assert my_preparation["draft_expenses"] is None
+        assert my_preparation["rows"][0]["kit"] == {"done": 1, "total": 2}
         login("organizer")
         result = client.get(path)
         assert 146 in {row["packed_g"] for row in result.json()["group"]}
@@ -38,3 +43,6 @@ def test_personal_kit_projects_only_template_status_and_weight_for_organizers(tm
         }
         assert "Личная заметка" not in result.text
         assert "Моя личная модель" not in result.text
+        overview = client.get(preparation_path).json()
+        assert len(overview["rows"]) == len(result.json()["group"])
+        assert isinstance(overview["draft_expenses"], int)

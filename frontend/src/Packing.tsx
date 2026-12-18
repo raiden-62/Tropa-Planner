@@ -15,19 +15,23 @@ type Props = {
   setDay: (day: number) => void;
   product?: string;
   onClearProduct?: () => void;
+  initialUnassigned?: boolean;
   splitPackage?: (item: Cargo, grams: number, carrier: string | null) => Promise<void>;
 };
 
-export default function Packing({ trip, edit, assign, toggle, canEdit, canBalance, day, setDay, splitPackage, product, onClearProduct }: Props) {
+export default function Packing({ trip, edit, assign, toggle, canEdit, canBalance, day, setDay, splitPackage, product, onClearProduct, initialUnassigned }: Props) {
   const [selected, setSelected] = useState<Cargo | null>(null);
   const [split, setSplit] = useState<Cargo | null>(null);
+  const [unassigned, setUnassigned] = useState(!!initialUnassigned);
   const items = getCargo(trip).filter(item => item.kind === 'food' &&
+    (!unassigned || !trip.assignments[item.id]) &&
     (!product || productKey(item.product ?? item.name) === productKey(product)));
   const activeDay = Math.min(day, daysCount(trip));
   const groups = [
     { title: 'Общие запасы', items: items.filter(item => item.scope === 'shared') },
     { title: 'Резерв', items: items.filter(item => item.scope === 'reserve') },
-    { title: `Продукты на день ${activeDay}`, items: items.filter(item => item.scope === 'meal' && item.uses?.[0]?.day === activeDay) },
+    { title: unassigned ? 'Продукты без назначения · все дни' : `Продукты на день ${activeDay}`,
+      items: items.filter(item => item.scope === 'meal' && (unassigned || item.uses?.[0]?.day === activeDay)) },
   ];
 
   function apply(item: Cargo, mode: Cargo['scope'], packing: FoodPacking) {
@@ -54,10 +58,11 @@ export default function Packing({ trip, edit, assign, toggle, canEdit, canBalanc
   }
 
   return <>
+    <label className="packing-row"><input type="checkbox" checked={unassigned} onChange={event => setUnassigned(event.target.checked)} /> Только без назначения</label>
     {product && <div className="toolbar"><span>Продукт · {product}</span>
       <button className="button secondary" onClick={onClearProduct}>Все продукты</button></div>}
-    <div className="day-tabs" aria-label="День раскладки">{Array.from({ length: daysCount(trip) }, (_, index) =>
-      <button className={index + 1 === activeDay ? 'active' : ''} key={index} onClick={() => setDay(index + 1)}>День {index + 1}</button>)}</div>
+    {!unassigned && <div className="day-tabs" aria-label="День раскладки">{Array.from({ length: daysCount(trip) }, (_, index) =>
+      <button className={index + 1 === activeDay ? 'active' : ''} key={index} onClick={() => setDay(index + 1)}>День {index + 1}</button>)}</div>}
     {groups.map(group => <section className="panel workflow-panel" key={group.title}>
       <h2>{group.title}</h2>
       {group.items.length ? <div className="table-scroll"><table><thead><tr>

@@ -20,6 +20,7 @@ type Props = {
   canEdit: boolean;
   canBalance: boolean;
   initialView?: FoodView;
+  initialUnassigned?: boolean;
   generate?: () => void;
   assign: (id: string, person: string) => void;
   toggle: (item: Cargo) => void;
@@ -35,11 +36,11 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
   | { kind: 'purchase'; row?: ShoppingRow }
   | { kind: 'targets' };
 
-export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialView = 'menu', generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
+export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialView = 'menu', initialUnassigned = false, generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
   const [view, setView] = useState<FoodView>(initialView);
   const [catalogView, setCatalogView] = useState<'products' | 'recipes' | 'mixtures'>('products');
   const [selectedDay, setDay] = useState(1);
-  const [matrix, setMatrix] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
+  const [matrix, setMatrix] = useState(() => !initialUnassigned && !window.matchMedia('(max-width: 767px)').matches);
   const [matrixProduct, setMatrixProduct] = useState('');
   const [slot, setSlot] = useState<Meal['kind']>('Завтрак');
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -228,7 +229,8 @@ export default function FoodPlanning({ trip, edit, canEdit, canBalance, initialV
     </section>}
     {view === 'packing' && <>
       <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay}
-        product={days >= 4 && matrix ? matrixProduct : ''} onClearProduct={() => setMatrixProduct('')} splitPackage={splitPackage} />
+        product={days >= 4 && matrix ? matrixProduct : ''} onClearProduct={() => setMatrixProduct('')} splitPackage={splitPackage}
+        initialUnassigned={initialUnassigned} />
     </>}
     {view === 'load' && <LoadBreakdown trip={trip} cargo={getCargo(trip)} />}
     {view === 'norms' && <RecipeNorms recipes={recipes}

@@ -11,13 +11,14 @@ import { uid, type Envelope } from './types';
 import { APIError, request } from './utils';
 import './expenses.css';
 
-type Props = { data: Envelope; onPending: (pending: boolean) => void };
+type Props = { data: Envelope; onPending: (pending: boolean) => void; initialDrafts: boolean };
 const timestamp = (date: Date) => date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
-export function Expenses({ data, onPending }: Props) {
+export function Expenses({ data, onPending, initialDrafts }: Props) {
   const [all, setAll] = useState(false);
   const [tab, setTab] = useState<'purchases' | 'balances'>('purchases');
   const [charges, setCharges] = useState(false);
+  const [draftsOnly, setDraftsOnly] = useState(initialDrafts);
   const [phoneGrid, setPhoneGrid] = useState(false);
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [pending, setPending] = useState<ExpenseChange[]>([]);
@@ -124,7 +125,7 @@ export function Expenses({ data, onPending }: Props) {
   const people = ledger?.people ?? {};
   const names = { ...Object.assign({}, ...(ledger?.entries.map(row => row.names) ?? [])), ...people } as Record<string, string>;
   const outingNames = new Map(data.outings?.entries.map(row => [row.id, row.id === data.outings?.trip_id ? 'Основной маршрут' : row.title]));
-  const rows = preview?.entries ?? [];
+  const rows = preview?.entries.filter(row => !draftsOnly || !row.posted) ?? [];
   const selected = rows.find(row => expenseRowId(row) === selectedId) ?? rows[0];
   const groups = [{ id: 'posted', label: 'Проведено' }, { id: 'draft', label: 'Черновики' }].flatMap(group => {
     const items = rows.filter(row => row.posted === (group.id === 'posted')).map(row => ({ ...row, id: expenseRowId(row) }));
@@ -162,6 +163,7 @@ export function Expenses({ data, onPending }: Props) {
           onChange={event => setCharges(event.target.value === 'money')}>
           <option value="shares">Доли</option><option value="money">Начислено, ₽</option>
         </select></label>
+        <label><input type="checkbox" checked={draftsOnly} disabled={editing} onChange={event => setDraftsOnly(event.target.checked)} /> Только черновики</label>
         <button className="button secondary expense-workspace__phone" onClick={() => setPhoneGrid(old => !old)}>{phoneGrid ? 'Журнал' : 'Таблица'}</button>
         {canEdit && selected?.can_edit && <div className="expense-workspace__desktop-actions">
           <button className="button secondary" disabled={busy || unsaved} onClick={() => { setError(''); setDraft(selected); }}>Карточка покупки</button>{' '}
@@ -170,7 +172,7 @@ export function Expenses({ data, onPending }: Props) {
       </div>
       <div className={phoneGrid ? '' : 'expense-workspace__desktop'}>
         <EditableGrid label="Покупки" groups={groups} columns={columns} rowLabel={row => row.title || 'Черновик'}
-          onSelectRow={setSelectedId} onEditorActive={setEditing} emptyText="Расходов пока нет."
+          onSelectRow={setSelectedId} onEditorActive={setEditing} emptyText={draftsOnly ? 'Черновиков пока нет.' : 'Расходов пока нет.'}
           onUndo={undo && !busy ? () => { setPending(undo); setUndo(null); setError(''); } : undefined}
           onChange={edits => {
             if (!ledger || busy || !canEdit) return;

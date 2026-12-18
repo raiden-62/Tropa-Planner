@@ -50,6 +50,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const [data, setData] = useState<Envelope | null>(null);
   const [trips, setTrips] = useState<TripBrief[]>([]);
   const [view, setView] = useState<View>('overview');
+  const [viewFilter, setViewFilter] = useState('');
   const [participantTab, setParticipantTab] = useState<'roster' | 'tickets' | 'invites'>('roster');
   const [settingsTab, setSettingsTab] = useState<'trip' | 'access' | 'templates'>('trip');
   const [dirty, setDirty] = useState(false);
@@ -154,9 +155,10 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     try { await task(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие'); } finally { setBusy(false); }
   }
   const close = () => { if (!busy) setModal(null); };
-  const navigate = (v: View) => {
+  const navigate = (v: View, filter = '') => {
     if (v !== view && sectionPending && !window.confirm('В этом разделе есть несохранённые правки. Перейти без сохранения?')) return;
     setView(v);
+    setViewFilter(filter);
     setMobileNav(false);
   };
   const updateList = (t: Trip) => setTrips(old => [
@@ -274,7 +276,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   }
   function switchTrip(id: string, nextView?: View) {
     if ((dirty || sectionPending) && !window.confirm('Есть несохранённые изменения. Перейти к другому походу без их сохранения?')) return;
-    void run(async () => { const result = await request<Envelope>(`/trips/${id}`); applySaved(result, false); setSavedAt(null); setSelectedPerson('all'); setParticipantTab('roster'); setSettingsTab('trip'); setView(nextView ?? (result.access.role === 'member' ? 'preparation' : 'overview')); });
+    void run(async () => { const result = await request<Envelope>(`/trips/${id}`); applySaved(result, false); setSavedAt(null); setSelectedPerson('all'); setParticipantTab('roster'); setSettingsTab('trip'); setViewFilter(''); setView(nextView ?? (result.access.role === 'member' ? 'preparation' : 'overview')); });
   }
   function togglePacked(item: Cargo) {
     edit(draft => {
@@ -333,8 +335,8 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const today = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   const nextEvent = [
     ...(trip?.calendar ?? []).map(event => ({ title: event.title, start: event.start_on, end: event.end_on ?? event.start_on })),
-    ...(data?.outings?.entries ?? []).filter(entry => entry.status !== 'archived' && entry.id !== groupId)
-      .map(entry => ({ title: entry.title, start: entry.start_date, end: entry.end_date })),
+    ...(data?.outings?.entries ?? []).filter(entry => entry.status !== 'archived')
+      .map(entry => ({ title: entry.id === groupId ? 'Основной маршрут' : entry.title, start: entry.start_date, end: entry.end_date })),
   ].filter(event => event.end >= today).sort((a, b) => a.start.localeCompare(b.start))[0];
 
   return <div className="app-shell workspace-shell">
@@ -363,7 +365,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {saving ? 'Сохраняем…' : dirty ? saveFailed ? 'Не сохранено' : 'Есть изменения'
               : sectionPending ? 'Есть изменения' : savedAt ? `Сохранено в ${savedAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Всё сохранено'}
           </span>
-          <button className="button secondary" aria-label="Обновить" disabled={busy} onClick={() => { void refresh(); }}><RefreshCw size={15} /><span>Обновить</span></button>
+          <button className="button secondary" aria-label="Обновить" disabled={busy || sectionPending} onClick={() => { void refresh(); }}><RefreshCw size={15} /><span>Обновить</span></button>
         </div>
       </header>
       <div className="page-content">
@@ -387,9 +389,9 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 <button className="button secondary" onClick={() => navigate('calendar')}>Календарь</button>
               </section>
               {data && <TripReadiness key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} onDelete={afterDeparture} />}
-              {data?.access.role === 'organizer' && !isOuting && <PreparationSummary data={data} open={(target, gearFilter) => {
-                if (gearFilter) { setFilter(gearFilter); setSearch(''); }
-                navigate(target);
+              {data && <PreparationSummary key={trip.id} data={data} open={(target, filter) => {
+                if (target === 'gear' && filter) { setFilter(filter); setSearch(''); }
+                navigate(target, filter);
               }} />}
               <section className="panel workflow-panel"><h2>Условия похода</h2>
                 <p>{trip.overnights ?? days - 1} ночёвок · {
@@ -448,7 +450,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {view === 'calendar' && data && (isOuting
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'calendar')}>Открыть календарь похода</button></div>
               : <TripCalendar key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} openOuting={switchTrip} />)}
-            {view === 'expenses' && data && <Expenses key={trip.id} data={data} onPending={setSectionPending} />}
+            {view === 'expenses' && data && <Expenses key={trip.id} data={data} onPending={setSectionPending} initialDrafts={viewFilter === 'Черновики'} />}
             {view === 'medical' && data && (isOuting
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId)}>Открыть основной поход</button></div>
               : <Medical key={trip.id} data={data} onPending={setSectionPending} />)}
@@ -456,7 +458,8 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               ? <button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'preferences')}>Предпочтения в основном походе</button>
               : <Members key={trip.id} view="preferences" data={data} disabled={dirty || busy} onChange={applySaved} onLeave={afterDeparture} />)}
             {(view === 'food' || view === 'catalog' || view === 'norms') && <FoodPlanning key={`${trip.id}-${view}`}
-              initialView={view === 'food' ? 'menu' : view} trip={trip} edit={edit} canEdit={may('food')} canBalance={canBalance}
+              initialView={view === 'food' ? viewFilter ? 'packing' : 'menu' : view} initialUnassigned={viewFilter === 'Без назначения'}
+              trip={trip} edit={edit} canEdit={may('food')} canBalance={canBalance}
               generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked}
               mixtures={data?.mixtures} preparationTask={canEdit && !dirty && !busy ? async title => {
                 applySaved(await request<Envelope>(`/trips/${trip.id}/todos`, 'POST', { version: trip.version, title }));
@@ -469,6 +472,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {view === 'tasks' && data && <Todos key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}
             {view === 'personal-kit' && <PersonalKit key={trip.id} tripId={trip.id} organizer={data?.access.role === 'organizer'} onPending={setSectionPending} />}
             {view === 'preparation' && data && <div key={trip.id}>
+              <PreparationSummary data={data} own open={navigate} />
               {!isOuting && <div className="workflow-actions">
                 <button className="button secondary" onClick={() => navigate('participants')}>Мой профиль</button>
                 <button className="button secondary" onClick={() => navigate('preferences')}>Пищевая анкета</button>
