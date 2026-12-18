@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal } from './Editors';
+import { KitPartsGrid } from './KitPartsGrid';
 import { categories, uid } from './types';
 import type { Gear, Trip } from './types';
 import { request, weight } from './utils';
@@ -11,9 +12,10 @@ type Kind = 'generic' | 'tent' | 'stove' | 'pot' | 'fuel';
 type Specs = { kind: Kind; seats?: number | null; volume_l?: number | null; connection?: string; fuel_g?: number | null; equipment_type?: string };
 export type GearDetails = Specs & { source?: string; found?: boolean; offer_id?: string | null; offer_unit?: number | null; set_id?: string | null; part_name?: string | null };
 export type EquipmentOffer = Specs & { id: string; owner_id: string; name: string; category: Category; quantity: number; weight_g: number | null; notes: string };
-type Part = {
+export type Part = {
   id: string; name: string; quantity: number; weight_g: number | null; found: boolean;
   unit?: string; availability?: 'all' | 'partial' | 'none' | null; sources?: string; note?: string;
+  extra_sources?: string[]; section?: string; purpose?: string;
   usage?: string; instructions?: string; assembled?: boolean | null;
 };
 export type EquipmentSet = { id: string; name: string; category: SetCategory; carry_mode: 'whole' | 'parts'; owner: string; source: string; seats: number | null; whole_weight_g: number | null; parts: Part[]; required_parts: string[]; repair_for: string[]; confirmed: boolean };
@@ -254,11 +256,12 @@ type Props = {
   trip: Trip; report?: EquipmentReport; edit: (change: (trip: Trip) => void, affectsBalance?: boolean) => void;
   participantId?: string; canOffer: boolean; canManageGear: boolean; canManageRepair: boolean; canManageFirstAid: boolean; canConfirm: boolean;
   kitCategory?: 'Ремнабор' | 'Аптечка';
+  onEditorActive?: (active: boolean) => void;
 };
 type Panel = 'offers' | 'sets' | 'fuel' | 'check';
 type Editor = { kind: 'offer'; value: EquipmentOffer } | { kind: 'set'; value: EquipmentSet } | { kind: 'details'; value: Gear } | { kind: 'rules' } | { kind: 'fuel' };
 
-export default function EquipmentPlanning({ trip, report, edit, participantId, canOffer, canManageGear, canManageRepair, canManageFirstAid, canConfirm, kitCategory }: Props) {
+export default function EquipmentPlanning({ trip, report, edit, participantId, canOffer, canManageGear, canManageRepair, canManageFirstAid, canConfirm, kitCategory, onEditorActive }: Props) {
   const [panel, setPanel] = useState<Panel>(kitCategory ? 'sets' : 'check');
   const [editor, setEditor] = useState<Editor>();
   const [preview, setPreview] = useState<{ report: EquipmentReport; fuel_units: Gear[] | null; source: Trip }>();
@@ -296,6 +299,16 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
       draft.gear = [...draft.gear.filter(row => row.equipment?.set_id !== group.id), ...next];
     });
     exit();
+  }
+
+  function applyKitParts(group: EquipmentSet, parts: Part[]) {
+    if (!canEditCategory(group.category)) return;
+    const updated = { ...group, parts, confirmed: false };
+    const outside = trip.gear.filter(row => row.equipment?.set_id !== group.id).length;
+    if (parts.reduce((sum, part) => sum + part.quantity, 0) > 100 || setRows(updated, []).length + outside > 500) {
+      throw new Error('Слишком много переносимых частей для комплекта или для плана похода.');
+    }
+    saveSet(updated);
   }
 
   function clearUnits(draft: Trip, filter: (row: Gear) => boolean) {
@@ -358,7 +371,13 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
       <div className="equipment-actions"><h3>{kitCategory ?? 'Палатки, ремнаборы и аптечки'}</h3>{setCategories.filter(category => (!kitCategory || category === kitCategory) && canEditCategory(category)).map(category =>
         <button className="button secondary" key={category} disabled={groups.length >= 80} onClick={() => addSet(category)}>Добавить · {category === 'Лагерь' ? 'Палатка' : category}</button>)}</div>
       {!groups.some(group => !kitCategory || group.category === kitCategory) && <p>Комплекты пока отсутствуют.</p>}
-      <ul className="equipment-rows">{groups.filter(group => !kitCategory || group.category === kitCategory).map(group => <li key={group.id}>
+      {kitCategory ? groups.filter(group => group.category === kitCategory).map(group => <section key={group.id} className="workflow-panel">
+        <div className="equipment-actions"><h3>{group.name}</h3>
+          {canEditCategory(group.category) && <button className="button secondary" onClick={() => setEditor({ kind: 'set', value: group })}>Параметры комплекта</button>}
+        </div>
+        <KitPartsGrid group={group} editable={canEditCategory(group.category)} update={parts => applyKitParts(group, parts)}
+          onEditorActive={onEditorActive} />
+      </section>) : <ul className="equipment-rows">{groups.map(group => <li key={group.id}>
         <div><strong>{group.name}</strong><span>{group.carry_mode === 'whole' ? 'Несём целиком' : 'Несём по частям'} · {group.parts.reduce((count, part) => count + part.quantity, 0)} частей · {group.category === 'Лагерь' ? `${group.seats ?? '?'} мест` : group.confirmed ? 'Состав подтверждён' : 'Нужно подтверждение'}</span>
           <span>{group.parts.map(part => `${part.name}${part.quantity > 1 ? ` × ${part.quantity}` : ''}${part.availability === 'partial' ? ' (есть частично)' : !part.found ? ' (нужно найти)' : ''}`).join(', ') || 'Состав пока не указан'}</span></div>
         {(canEditCategory(group.category) || canConfirm) && <div className="equipment-actions"><button className="button secondary" onClick={() => setEditor({ kind: 'set', value: group })}>Состав</button>
@@ -367,7 +386,7 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
               draft.equipment_sets = (draft.equipment_sets ?? []).filter(row => row.id !== group.id); clearUnits(draft, row => row.equipment?.set_id === group.id);
             });
           }}>Удалить</button>}</div>}
-      </li>)}</ul>
+      </li>)}</ul>}
     </section>}
     {panel === 'fuel' && <section className="panel equipment-panel">
       <div className="equipment-actions"><h3>Расчёт топлива</h3>{canManageGear && <><button className="button secondary" onClick={() => setEditor({ kind: 'fuel' })}>Исходные данные</button><button className="button secondary" disabled={busy || fuel.mode === 'disabled'} onClick={() => { void calculate(); }}>Рассчитать</button></>}</div>

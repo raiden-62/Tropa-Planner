@@ -485,7 +485,8 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {view === 'history' && data && <TripHistory key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}
             {(view === 'repair' || view === 'first-aid') && <EquipmentPlanning key={`${trip.id}-${view}`} trip={trip}
               kitCategory={view === 'repair' ? 'Ремнабор' : 'Аптечка'} edit={edit} participantId={data?.access.participant_id} canOffer={false}
-              canManageGear={may('equipment')} canManageRepair={may('repair')} canManageFirstAid={may('first_aid')} canConfirm={!!canEdit} />}
+              canManageGear={may('equipment')} canManageRepair={may('repair')} canManageFirstAid={may('first_aid')} canConfirm={!!canEdit}
+              onEditorActive={setGridInputActive} />}
             {view === 'gear' && <>
               <GearWorkspace key={trip.id} trip={trip} cargo={items} participantId={data?.access.participant_id}
                 canGear={category => !busy && canGear(category)} canBalance={canBalance && !busy} active={active && !busy}

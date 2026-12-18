@@ -74,6 +74,9 @@ class EquipmentPart(EquipmentModel):
     unit: str = Field(default="", max_length=30)
     availability: Literal["all", "partial", "none"] | None = None
     sources: str = Field(default="", max_length=500)
+    extra_sources: list[str] = Field(default_factory=list, max_length=7)
+    section: str = Field(default="", max_length=65)
+    purpose: str = Field(default="", max_length=500)
     note: str = Field(default="", max_length=500)
     usage: str = Field(default="", max_length=500)
     instructions: str = Field(default="", max_length=500)
@@ -81,6 +84,8 @@ class EquipmentPart(EquipmentModel):
 
     @model_validator(mode="after")
     def normalize_availability(self):
+        if any(len(source) > 500 for source in self.extra_sources):
+            raise ValueError("Источник должен содержать не более 500 символов")
         if self.availability is not None:
             self.found = self.availability == "all"
         return self
