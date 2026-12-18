@@ -13,10 +13,12 @@ export type GridColumn<Row> = {
   computed?: boolean;
   divider?: boolean;
   quickToggle?: boolean;
+  quickInput?: (key: string) => boolean;
   activate?: (row: Row) => void;
   value: (row: Row) => CellValue;
   display?: (value: CellValue, row: Row) => string;
   tooltip?: (row: Row) => string;
+  cellClass?: (row: Row) => string | undefined;
   inputText?: (value: CellValue, row: Row) => string;
   editor?: 'text' | 'number' | 'choice' | 'checkbox' | 'multiline';
   canEdit?: (row: Row) => boolean;

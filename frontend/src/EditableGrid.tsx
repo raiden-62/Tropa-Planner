@@ -212,6 +212,9 @@ export function EditableGrid<Row extends GridRow>({
       event.preventDefault();
       submit(address(rows[range.top], columns[range.left]), Array.from({ length: range.bottom - range.top + 1 },
         () => Array<string>(range.right - range.left + 1).fill('')));
+    } else if (!shortcut && !event.altKey && !event.nativeEvent.isComposing && columns[column].quickInput?.(event.key) && editable(columns[column], rows[row])) {
+      event.preventDefault();
+      submit(activeCell, [[event.key]]);
     } else if (!shortcut && !event.altKey && !event.nativeEvent.isComposing && event.key.length === 1 &&
       columns[column].editor !== 'choice' && columns[column].editor !== 'checkbox' && editable(columns[column], rows[row])) {
       event.preventDefault();
@@ -255,10 +258,8 @@ export function EditableGrid<Row extends GridRow>({
     const column = columns[editorPosition.column];
     const row = rows[editorPosition.row];
     const title = `${rowLabel(row)} · ${column.label}`;
-    return <form className={`work-grid__editor${column.editor === 'multiline' ? ' work-grid__editor--multiline' : ''}`} onPointerDown={event => event.stopPropagation()} onSubmit={event => {
-      event.preventDefault();
-      confirmEditor(offsetCell(editorPosition.row + (mobile ? 0 : 1), editorPosition.column));
-    }} onKeyDown={event => {
+    const accept = (up = false) => confirmEditor(offsetCell(editorPosition.row + (mobile ? 0 : up ? -1 : 1), editorPosition.column));
+    return <div className={`work-grid__editor${column.editor === 'multiline' ? ' work-grid__editor--multiline' : ''}`} onPointerDown={event => event.stopPropagation()} onKeyDown={event => {
       if (event.key === 'Escape') {
         event.preventDefault();
         setIssues([]);
@@ -266,9 +267,10 @@ export function EditableGrid<Row extends GridRow>({
       } else if (event.key === 'Tab' && !mobile) {
         event.preventDefault();
         confirmEditor(tabCell(editorPosition.row, editorPosition.column, event.shiftKey));
-      } else if (event.key === 'Enter' && column.editor === 'multiline' && (event.ctrlKey || event.metaKey)) {
+      } else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement) &&
+        (column.editor !== 'multiline' || event.ctrlKey || event.metaKey)) {
         event.preventDefault();
-        confirmEditor(offsetCell(editorPosition.row + (mobile ? 0 : event.shiftKey ? -1 : 1), editorPosition.column));
+        accept(event.shiftKey);
       }
       event.stopPropagation();
     }}>
@@ -288,9 +290,9 @@ export function EditableGrid<Row extends GridRow>({
         {column.options(row).map(option => <option value={option.value} key={option.value} />)}
       </datalist>}
       {mobile && issues.length > 0 && <p role="alert">{issues[0].message}</p>}
-      <button className="work-grid__confirm" type="submit" aria-label="Готово">{mobile ? 'Готово' : '✓'}</button>
+      <button className="work-grid__confirm" type="button" aria-label="Готово" onClick={() => accept()}>{mobile ? 'Готово' : '✓'}</button>
       {mobile && <button className="button secondary" type="button" onClick={() => { setIssues([]); closeEditor(); }}>Отмена</button>}
-    </form>;
+    </div>;
   }
 
   const marked = new Set(issues.flatMap(issue => issue.cell ? [cellKey(issue.cell)] : []));
@@ -357,7 +359,7 @@ export function EditableGrid<Row extends GridRow>({
                 aria-label={`${rowLabel(row)}, ${column.label}, ${value || 'не указано'}`}
                 title={column.tooltip?.(row)}
                 style={{ left: pinned.get(column.id) }}
-                className={`work-grid__cell${column.editor === 'number' ? ' work-grid__cell--number' : ''}${pinned.has(column.id) ? ' work-grid__pinned' : ''}${column.computed ? ' work-grid__computed' : ''}${column.divider ? ' work-grid__divider' : ''}`}
+                className={`work-grid__cell${column.editor === 'number' ? ' work-grid__cell--number' : ''}${pinned.has(column.id) ? ' work-grid__pinned' : ''}${column.computed ? ' work-grid__computed' : ''}${column.divider ? ' work-grid__divider' : ''}${column.cellClass ? ` ${column.cellClass(row) ?? ''}` : ''}`}
                 ref={node => { if (node) cells.current.set(key, node); else cells.current.delete(key); }}
                 onKeyDown={handleKeys} onPointerDown={event => point(event, cell)}
                 onPointerEnter={event => {

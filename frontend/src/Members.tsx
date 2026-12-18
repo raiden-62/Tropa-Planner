@@ -64,6 +64,7 @@ export default function Members({ data, disabled = false, onChange, onLeave, vie
   const locked = disabled || archived;
   const endpoint = `/trips/${trip.id}`;
   const [list, setList] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [report, setReport] = useState(false);
   const [selection, setSelection] = useState(access.participant_id);
   const rows = trip.participants.map((p, index) => ({
     ...p, index: index + 1, entry: roster?.members.find(member => member.participant_id === p.id),
@@ -104,6 +105,10 @@ export default function Members({ data, disabled = false, onChange, onLeave, vie
       {view !== 'preferences' && (view === 'profiles' || organizer) && <button className="button secondary" onClick={() => setList(!list)}>{list ? 'Таблица' : 'Список'}</button>}
     </div>
     {error && <p className="inline-error" role="alert">{error}</p>}
+    {view === 'preferences' && access.can_read_food_answers && <div className="segmented" aria-label="Вид пищевой анкеты">
+      <button className={!report ? 'selected' : ''} aria-pressed={!report} onClick={() => setReport(false)}>Мои ответы</button>
+      <button className={report ? 'selected' : ''} aria-pressed={report} onClick={() => setReport(true)}>Сводка группы</button>
+    </div>}
     {view !== 'preferences' && (view === 'profiles' || organizer) && !list && <>
       <EditableGrid label={view === 'profiles' ? 'Профили участников' : 'Права участников'}
         groups={[{ id: 'people', rows }]} columns={view === 'profiles' ? profileColumns : accessColumns}
@@ -117,7 +122,7 @@ export default function Members({ data, disabled = false, onChange, onLeave, vie
           onClick={() => setDialog({ kind: 'remove', participantId: selected.id })}>{selected.id === access.participant_id ? 'Выйти из похода' : 'Исключить'}</button>}
       </div>
     </>}
-    {(list || view === 'preferences' || (view === 'access' && !organizer)) && <ul className="member-access-list">
+    {(view === 'preferences' ? !report : list || (view === 'access' && !organizer)) && <ul className="member-access-list">
       {trip.participants.filter(p => (view !== 'preferences' && (view !== 'access' || organizer)) || p.id === access.participant_id).map((p: QuestionnaireParticipant) => {
         const linked = roster?.members.find(member => member.participant_id === p.id);
         const own = p.id === access.participant_id;
@@ -140,7 +145,7 @@ export default function Members({ data, disabled = false, onChange, onLeave, vie
         </li>;
       })}
     </ul>}
-    {view === 'preferences' && access.can_read_food_answers && <FoodSurveyReport participants={trip.participants} />}
+    {view === 'preferences' && access.can_read_food_answers && report && <FoodSurveyReport participants={trip.participants} />}
     {dialog?.kind === 'profile' && person && <Questionnaire key={person.id} person={person} version={trip.version} path={`${endpoint}/members/${person.id}/questionnaire`} close={close} accept={accept} />}
     {dialog?.kind === 'details' && person && <ParticipantProfile key={person.id} person={person} tripId={trip.id} version={trip.version}
       email={entry?.email} editable={!locked && person.id === access.participant_id} close={close} onSaved={accept} />}
@@ -171,6 +176,8 @@ function DialogActions({ close, busy, title = 'Сохранить' }: { close: (
 
 function Questionnaire({ person, path, version, close, accept }: DialogProps & { person: QuestionnaireParticipant }) {
   const [expected] = useState(version);
+  const [progress, setProgress] = useState({ answered: 0, total: 0 });
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => ({
     gender: person.gender,
     base_weight_g: person.base_weight_g,
@@ -178,17 +185,22 @@ function Questionnaire({ person, path, version, close, accept }: DialogProps & {
     preferences: person.preferences ?? [],
     preference_comment: person.preference_comment ?? '',
     food_answers: person.food_answers ?? {},
-    questionnaire_complete: person.questionnaire_complete ?? false,
   }));
   const { busy, error, save } = useSave();
   function update(patch: Partial<typeof draft>) {
-    setDraft(current => ({ ...current, questionnaire_complete: false, ...patch }));
+    setDraft(current => ({ ...current, ...patch }));
   }
   function updatePreference(index: number, patch: Partial<Preference>) {
     update({ preferences: draft.preferences.map((preference, i) => index === i ? { ...preference, ...patch } : preference) });
   }
+  const missing = progress.total - progress.answered;
   return <Modal title={`Анкета · ${person.name}`} wide close={() => { if (!busy) close(); }}>
-    <form onSubmit={event => { event.preventDefault(); void save(async () => accept(await request<Envelope>(path, 'PUT', { version: expected, ...draft }))); }}>
+    <form onSubmit={event => {
+      event.preventDefault();
+      const submit = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'submit';
+      if (editing || (submit && missing > 0 && !window.confirm(`Без ответа: ${missing}. Отправить анкету?`))) return;
+      void save(async () => accept(await request<Envelope>(path, 'PUT', { version: expected, ...draft, questionnaire_complete: submit })));
+    }}>
       <fieldset className="form-fields" disabled={busy}>
         <div className="form-row">
           <label>Пол<select value={draft.gender} onChange={event => update({ gender: event.target.value as Participant['gender'] })}>
@@ -200,7 +212,7 @@ function Questionnaire({ person, path, version, close, accept }: DialogProps & {
         <div><strong>Исключить категории продуктов</strong><div className="choice-chips">
           {foodTags.map(tag => <label className="choice" key={tag}><input type="checkbox" checked={draft.exclusions.includes(tag)} onChange={event => update({ exclusions: event.target.checked ? [...draft.exclusions, tag] : draft.exclusions.filter(item => item !== tag) })} />{tag}</label>)}
         </div></div>
-        <FoodSurvey answers={draft.food_answers} update={food_answers => update({ food_answers })} />
+        <FoodSurvey answers={draft.food_answers} update={food_answers => update({ food_answers })} onProgress={setProgress} onEditorActive={setEditing} />
         <div className="member-preferences">
           <strong>Оценки продуктов и блюд</strong><p>Оценки «Не ем» и «Аллергия» исключают указанный продукт или блюдо из вашего меню.</p>
           {draft.preferences.map((preference, index) => <div className="member-preference-row" key={index}>
@@ -214,10 +226,15 @@ function Questionnaire({ person, path, version, close, accept }: DialogProps & {
           <button type="button" className="button secondary" disabled={draft.preferences.length >= 100} onClick={() => update({ preferences: [...draft.preferences, { kind: 'product', name: '', rating: 'eat' }] })}>Добавить оценку</button>
         </div>
         <label>Комментарий к анкете<textarea rows={3} maxLength={1000} value={draft.preference_comment} onChange={event => update({ preference_comment: event.target.value })} /></label>
-        <label className="member-check"><input type="checkbox" checked={draft.questionnaire_complete} onChange={event => update({ questionnaire_complete: event.target.checked })} />Подтверждаю, что анкета заполнена и все ограничения указаны</label>
         {error && <p className="inline-error" role="alert">{error}</p>}
       </fieldset>
-      <DialogActions busy={busy} close={close} />
+      <div className="modal-actions survey-actions">
+        <small>Ответов {progress.answered} из {progress.total}</small>
+        <button type="button" className="button secondary" onClick={close} disabled={busy}>Закрыть</button>
+        <button type="submit" className="button secondary" value="draft" disabled={busy || editing}>Сохранить черновик</button>
+        {!person.questionnaire_complete && <button type="submit" className="button primary" value="submit"
+          disabled={busy || editing || progress.total === 0}>Отправить</button>}
+      </div>
     </form>
   </Modal>;
 }
@@ -239,6 +256,7 @@ function MemberOptions({ person, entry, path, version, close, accept }: DialogPr
         <fieldset className="member-check-group"><legend>Обязанности</legend>
           {(Object.keys(dutyLabels) as Duty[]).map(duty => <label className="member-check" key={duty}><input type="checkbox" checked={duties.includes(duty)} onChange={event => setDuties(selectOption(duties, duty, event.target.checked))} />{dutyLabels[duty]}</label>)}
         </fieldset>
+        {duties.includes('medic') && !entry.duties.includes('medic') && <p>Медик получит доступ к отправленным медицинским анкетам этого похода. Открытия записываются в журнал.</p>}
         <fieldset className="member-check-group"><legend>Дополнительные права</legend>
           {(Object.keys(sectionLabels) as Section[]).map(section => <label className="member-check" key={section}><input type="checkbox" checked={grants.includes(section)} onChange={event => setGrants(selectOption(grants, section, event.target.checked))} />{sectionLabels[section]}</label>)}
         </fieldset>

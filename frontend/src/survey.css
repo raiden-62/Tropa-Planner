@@ -1,0 +1,17 @@
+.work-grid__cell.survey-rating--untried, .survey-legend .survey-rating--untried, .survey-choices .button.survey-rating--untried { background: #eceff1; }
+.work-grid__cell.survey-rating--allergy, .survey-legend .survey-rating--allergy, .survey-choices .button.survey-rating--allergy { background: #fde5e3; }
+.work-grid__cell.survey-rating--avoid, .survey-legend .survey-rating--avoid, .survey-choices .button.survey-rating--avoid { background: #ffe4ce; }
+.work-grid__cell.survey-rating--dislike, .survey-legend .survey-rating--dislike, .survey-choices .button.survey-rating--dislike { background: #fff2c9; }
+.work-grid__cell.survey-rating--eat, .survey-legend .survey-rating--eat, .survey-choices .button.survey-rating--eat { background: #e1f3e9; }
+.work-grid__cell.survey-rating--love, .survey-legend .survey-rating--love, .survey-choices .button.survey-rating--love { background: #bde7cd; }
+.survey-legend { position: sticky; top: 0; z-index: 4; background: white; list-style: none; padding: 6px 0; margin: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.survey-legend li { padding: 3px 6px; border-radius: 4px; }
+.survey-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+.survey-choices button[aria-pressed=true] { outline: 2px solid #176344; }
+.survey-actions { position: sticky; z-index: 4; bottom: 0; background: #fff; align-items: center; flex-wrap: wrap; }
+.survey-actions small { margin-right: auto; }
+.food-survey { min-width: 0; }
+@media (max-width: 767px) {
+  .survey-legend { position: static; }
+  .survey-choices .button, .survey-actions .button { min-height: 44px; }
+}

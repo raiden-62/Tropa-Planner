@@ -451,7 +451,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
             {view === 'expenses' && data && <Expenses key={trip.id} data={data} onPending={setSectionPending} />}
             {view === 'medical' && data && (isOuting
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId)}>Открыть основной поход</button></div>
-              : <Medical key={trip.id} data={data} />)}
+              : <Medical key={trip.id} data={data} onPending={setSectionPending} />)}
             {view === 'preferences' && data && (isOuting
               ? <button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'preferences')}>Предпочтения в основном походе</button>
               : <Members key={trip.id} view="preferences" data={data} disabled={dirty || busy} onChange={applySaved} onLeave={afterDeparture} />)}
