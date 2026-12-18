@@ -15,6 +15,7 @@ type Props<Row> = {
   columns: readonly GridColumn<Row>[];
   rowLabel: (row: Row) => string;
   onToggleGroup?: (id: string) => void;
+  onSelectRow?: (id: string) => void;
   onChange: (edits: CellEdit[]) => void;
   onUndo?: () => void;
   emptyText: string;
@@ -29,7 +30,7 @@ function cellText<Row>(column: GridColumn<Row>, row: Row) {
 }
 
 export function EditableGrid<Row extends GridRow>({
-  label, groups, columns, rowLabel, onToggleGroup, onChange, onUndo, emptyText, summary,
+  label, groups, columns, rowLabel, onToggleGroup, onSelectRow, onChange, onUndo, emptyText, summary,
 }: Props<Row>) {
   const [selected, setSelected] = useState<Selection | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -94,6 +95,7 @@ export function EditableGrid<Row extends GridRow>({
 
   function select(cell: CellAddress, extend = false) {
     setSelected({ anchor: extend ? selected?.anchor ?? activeCell ?? cell : cell, focus: cell });
+    onSelectRow?.(cell.rowId);
     focusCell(cell);
   }
 
@@ -126,6 +128,7 @@ export function EditableGrid<Row extends GridRow>({
     const cell = destination ?? editor.cell;
     setEditor(null);
     setSelected({ anchor: cell, focus: cell });
+    onSelectRow?.(cell.rowId);
     nextFocus.current = cell;
   }
 
@@ -255,11 +258,12 @@ export function EditableGrid<Row extends GridRow>({
       }}>Отменить правку</button>}
     </div>}
     {issues.length > 0 && <ul className="work-grid__issues" role="alert">
-      {issues.map((issue, index) => {
+      {issues.slice(0, 12).map((issue, index) => {
         const row = rows.find(item => item.id === issue.cell?.rowId);
         const column = columns.find(item => item.id === issue.cell?.columnId);
         return <li key={index}>{row && column && `${rowLabel(row)} · ${column.label}: `}{issue.message}</li>;
       })}
+      {issues.length > 12 && <li>Ещё ошибок: {issues.length - 12}</li>}
     </ul>}
     <div className="work-grid__viewport" ref={container}>
       <table role="grid" aria-label={label} aria-describedby={hasEditableCells ? descriptionId : undefined}
@@ -289,6 +293,7 @@ export function EditableGrid<Row extends GridRow>({
                 onPointerEnter={event => {
                   if (mouseAnchor.current && event.buttons === 1 && !editor) {
                     setSelected({ anchor: mouseAnchor.current, focus: cell });
+                    onSelectRow?.(cell.rowId);
                     focusCell(cell);
                   }
                 }}
