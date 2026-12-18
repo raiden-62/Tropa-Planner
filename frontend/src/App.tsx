@@ -12,7 +12,7 @@ import { PreparationSummary } from './PreparationSummary';
 import { GearWorkspace } from './GearWorkspace';
 import { applyGearChanges, generatedGear } from './gearGridModel';
 import { GearConflictDialog } from './GearConflictDialog';
-import { rebaseGearEdits, trackGearEdits } from './gearConflict';
+import { rebaseGearEdits, reverseGearEdits, trackGearEdits } from './gearConflict';
 import type { GearConflict, GearDraft } from './gearConflict';
 import type { CellEdit } from './gridModel';
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -166,7 +166,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     const updated = { ...data, trip: next, summary: { ...data.summary, distribution_valid: affectsBalance ? false : data.summary.distribution_valid } };
     setGridUndo(gearEdits ? {
       before: data, after: updated, wasDirty: dirty, previousDraft: gridDraft,
-      reverse: trackGearEdits(data.trip, gearEdits).changes.map(({ rowId, columnId, original }) => ({ rowId, columnId, value: original })),
+      reverse: reverseGearEdits(data.trip, next, gearEdits),
     } : null);
     setSavedGridUndo(null);
     setGridDraft(gearEdits && (!dirty || gridDraft?.tripId === data.trip.id)

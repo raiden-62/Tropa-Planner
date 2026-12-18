@@ -62,7 +62,7 @@ def food_cargo(trip: Trip) -> list[dict]:
 
 def cargo(trip: Trip) -> list[dict]:
     return [
-        {"id": f"gear_{g.id}", "name": g.name, "category": g.category, "weight_g": g.weight_g, "packed": g.packed, "kind": "gear"}
+        {"id": f"gear_{g.id}", "name": g.name, "category": g.category, "weight_g": g.adjusted_weight_g, "packed": g.packed, "kind": "gear"}
         for g in trip.gear if not g.in_reserve
     ] + food_cargo(trip)
 

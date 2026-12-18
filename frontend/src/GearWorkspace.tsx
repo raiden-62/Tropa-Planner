@@ -6,6 +6,7 @@ import type { CellEdit } from './gridModel';
 import LoadBreakdown from './LoadBreakdown';
 import { categories } from './types';
 import type { Cargo, Gear, Trip } from './types';
+import { gearWeight } from './utils';
 
 type Props = {
   trip: Trip;
@@ -34,9 +35,10 @@ const formatGrams = (grams: number) => `${grams.toLocaleString('ru-RU')} г`;
 
 function sumGear(rows: readonly GearGridRow[]) {
   return rows.reduce((total, row) => {
-    total.mass += row.weight_g ?? 0;
-    if (row.weight_g === null) total.unknown++;
-    if (!row.carrier) total.unassigned += row.weight_g ?? 0;
+    const grams = gearWeight(row);
+    total.mass += grams ?? 0;
+    if (grams === null) total.unknown++;
+    if (!row.carrier) total.unassigned += grams ?? 0;
     return total;
   }, { mass: 0, unknown: 0, unassigned: 0 });
 }
@@ -63,12 +65,12 @@ export function GearWorkspace({
   const filtered = tabRows.filter(row => {
     const matches = filter === 'Все' || (filter === 'Без веса' ? row.weight_g === null
       : filter === 'Без несущего' ? !row.carrier : row.category === filter);
-    return matches && [row.name, row.owner, row.holder ?? ''].some(value => value.toLocaleLowerCase('ru-RU').includes(query));
+    return matches && [row.name, row.description ?? '', row.owner, row.holder ?? ''].some(value => value.toLocaleLowerCase('ru-RU').includes(query));
   });
   const groups = categories.flatMap(category => {
     const rows = filtered.filter(row => row.category === category).sort((a, b) => {
       const byName = a.name.localeCompare(b.name, 'ru');
-      return sort === 'weight' ? (a.weight_g ?? Infinity) - (b.weight_g ?? Infinity) || byName : byName;
+      return sort === 'weight' ? (gearWeight(a) ?? Infinity) - (gearWeight(b) ?? Infinity) || byName : byName;
     });
     return rows.length ? [{ id: category, label: category, rows, collapsed: collapsed.includes(category) }] : [];
   });
@@ -123,6 +125,10 @@ export function GearWorkspace({
       {canGear(selected.category) && <button className="button secondary" onClick={() => onDetails(selected)}>
         Карточка · {selected.name}
       </button>}
+      {canGear(selected.category) && !selected.returned_on && selected.holder && selected.holder !== selected.owner &&
+        <button className="button secondary" onClick={() => onEdit([{
+          rowId: selected.id, columnId: 'returned', value: new Date().toLocaleDateString('sv-SE'),
+        }])}>Вернуть</button>}
       {canReceive && !selected.returned_on && <button className="button secondary" disabled={dirty}
         title={dirty ? 'Сначала сохраните изменения в таблице' : undefined} onClick={() => onReceive(selected, !selected.received)}>
         {selected.received ? 'Снять отметку получения' : 'Подтвердить получение'}

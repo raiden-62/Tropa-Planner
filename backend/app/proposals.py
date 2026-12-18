@@ -42,7 +42,7 @@ class RequestOption(Model):
 def option_signature(trip):
     return (
         tuple((m.day, m.kind, m.title, tuple((i.name, i.grams) for i in m.ingredients), tuple(m.eater_ids or ())) for m in trip.meals),
-        tuple((g.name, g.category, g.weight_g) for g in trip.gear),
+        tuple((g.name, g.category, g.adjusted_weight_g) for g in trip.gear),
     )
 
 
@@ -69,7 +69,7 @@ def describe_option(trip, option_id, profile, label, explanation):
         "kcal_per_person_day": report["summary"]["kcal_per_person_day"],
         "nutrition": report.get("nutrition"),
         "meals": [{"title": m.title, "day": m.day, "kind": m.kind} for m in trip.meals],
-        "gear": [{"name": g.name, "weight_g": g.weight_g} for g in trip.gear],
+        "gear": [{"name": g.name, "weight_g": g.adjusted_weight_g} for g in trip.gear],
         "warnings": list(dict.fromkeys(warnings)),
     }
 

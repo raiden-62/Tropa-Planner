@@ -36,6 +36,19 @@ export function trackGearEdits(trip: Trip, edits: readonly CellEdit[], prior?: G
   return { tripId: trip.id, changes: [...changes.values()] };
 }
 
+export function reverseGearEdits(before: Trip, after: Trip, edits: readonly CellEdit[]): CellEdit[] {
+  const reverse = trackGearEdits(before, edits).changes.map(({ rowId, columnId, original }) => ({ rowId, columnId, value: original }));
+  const touched = new Set(edits.map(edit => edit.rowId));
+  const afterRows = new Map(after.gear.map(row => [row.id, row]));
+  for (const row of before.gear.filter(item => touched.has(item.id))) {
+    const current = afterRows.get(row.id);
+    if (!current) continue;
+    if (row.holder !== current.holder) reverse.push({ rowId: row.id, columnId: 'holder', value: row.holder ?? '' });
+    if (row.packed !== current.packed) reverse.push({ rowId: row.id, columnId: 'packed', value: row.packed });
+  }
+  return reverse;
+}
+
 export function rebaseGearEdits(trip: Trip, batch: GearDraft, rights: GearGridRights) {
   const rows = new Map(gearRows(trip).map(row => [row.id, row]));
   const columns = new Map(gearColumns(trip.participants, rights).map(column => [column.id, column]));

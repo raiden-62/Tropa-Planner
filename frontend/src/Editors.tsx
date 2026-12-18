@@ -96,7 +96,10 @@ export function GearEditor({ gear, allowedCategories, close, submit, remove, tra
   return <Modal title={trackingOnly ? `Держатель · ${g.name}` : gear ? 'Изменить снаряжение' : 'Добавить вещь'} close={close}><form onSubmit={e => { e.preventDefault(); submit(g); }}><div className="form-fields">
     {!trackingOnly && <>
     <label>Название<input autoFocus required maxLength={120} value={g.name} onChange={e => set({ ...g, name: e.target.value })} placeholder="Например, тент палатки" /></label>
+    <label>Описание<textarea maxLength={1000} value={g.description ?? ''} onChange={e => set({ ...g, description: e.target.value })} /></label>
     <div className="form-row"><label>Категория<select value={g.category} onChange={e => set({ ...g, category: e.target.value as Gear['category'] })}>{allowedCategories.map(c => <option key={c}>{c}</option>)}</select></label><label>Вес с тарой, г<input type="number" min={1} max={100000} step={1} placeholder="Неизвестно" value={g.weight_g ?? ''} onChange={e => set({ ...g, weight_g: e.target.value === '' ? null : Number(e.target.value) })} /></label></div>
+    <label>Коэффициент веса<input type="number" min={0.001} max={10} step="any" placeholder="1" value={g.weight_factor ?? ''}
+      onChange={e => set({ ...g, weight_factor: e.target.value ? e.target.valueAsNumber : undefined })} /></label>
     <label>Владелец<input maxLength={80} value={g.owner} onChange={e => set({ ...g, owner: e.target.value })} placeholder="Участник, клуб или общее" /></label>
     </>}
     <label>У кого сейчас<input maxLength={80} value={g.returned_on ? g.owner : g.holder ?? ''} readOnly={!!g.returned_on} onChange={e => set({ ...g, holder: e.target.value })} /></label>

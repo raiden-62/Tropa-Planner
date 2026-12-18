@@ -1,6 +1,7 @@
 import { gridDate, gridNumber } from './gridModel';
 import type { CellEdit, GridColumn, GridOption } from './gridModel';
 import type { Gear, Participant, Trip } from './types';
+import { gearWeight } from './utils';
 
 export type GearGridRow = Gear & { carrier: string; received: boolean };
 export type GearGridRights = { gear: (category: Gear['category']) => boolean; distribution: boolean };
@@ -46,6 +47,8 @@ export function gearColumns(people: readonly Participant[], rights: GearGridRigh
   return [
     { id: 'name', label: 'Вещь', width: 240, value: row => row.name, canEdit: editableDefinition,
       parse: text => label(text, 120, true) },
+    { id: 'description', label: 'Описание', width: 180, value: row => row.description ?? '', canEdit: editableDefinition,
+      parse: text => label(text, 1000) },
     { id: 'owner', label: 'Владелец', width: 150, value: row => row.owner, canEdit: editableDefinition,
       parse: text => label(text, 80), options: namesAsText },
     { id: 'weight', label: 'Вес, г', width: 104, editor: 'number', value: row => row.weight_g, canEdit: editableDefinition,
@@ -56,6 +59,10 @@ export function gearColumns(people: readonly Participant[], rights: GearGridRigh
         }
         return value;
       } },
+    { id: 'factor', label: 'Коэф.', width: 96, editor: 'number', value: row => row.weight_factor ?? 1, canEdit: editableDefinition,
+      parse: text => gridNumber(text, 0.001, 10) ?? 1 },
+    { id: 'adjusted', label: 'Итог, г', width: 104, computed: true, value: gearWeight,
+      tooltip: row => row.weight_g === null ? 'Укажите вес вещи.' : `${row.weight_g} г × ${(row.weight_factor ?? 1).toLocaleString('ru-RU')} = ${gearWeight(row)} г` },
     { id: 'volume', label: 'Объём, л', width: 104, editor: 'number', value: row => row.equipment?.volume_l ?? null,
       canEdit: editableDefinition,
       parse: text => {
@@ -94,12 +101,19 @@ export function applyGearChanges(trip: Trip, edits: readonly CellEdit[]) {
       case 'name':
         row.name = String(value);
         break;
+      case 'description':
+        row.description = String(value);
+        break;
       case 'owner':
         row.owner = String(value);
         if (row.returned_on) row.holder = row.owner;
         break;
       case 'weight':
         row.weight_g = value === null ? null : Number(value);
+        row.packed = false;
+        break;
+      case 'factor':
+        row.weight_factor = Number(value);
         row.packed = false;
         break;
       case 'volume':

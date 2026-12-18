@@ -33,7 +33,7 @@ export type MealReserve = {
 };
 export type PortionNorm = { first_g?: number | null; second_g?: number | null };
 export type Gear = { id: string; name: string; category: typeof categories[number]; weight_g: number | null; owner: string; packed: boolean; equipment?: GearDetails;
-  holder?: string; returned_on?: string | null; in_reserve?: boolean };
+  holder?: string; returned_on?: string | null; in_reserve?: boolean; description?: string; weight_factor?: number };
 export type TripStatus = 'preparation' | 'finalized' | 'ready' | 'archived';
 export type Season = 'unspecified' | 'spring' | 'summer' | 'autumn' | 'winter';
 export type HotMeals = 'all' | 'breakfast_dinner' | 'none';

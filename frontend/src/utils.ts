@@ -1,4 +1,4 @@
-import type { Cargo, Trip } from './types';
+import type { Cargo, Gear, Trip } from './types';
 import { dietWarnings, foodDayPeople, foodProductKey, ingredientMass, nutritionTotals, roundGrams, shoppingRows } from './food';
 
 export const kg = (grams: number, digits = 1) => (grams / 1000).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -8,6 +8,7 @@ export const productKey = foodProductKey;
 export const defaultShared = (name: string) => /^(соль|сахар|масло|сухое молоко|молоко сухое|специи|приправы|чай)$/.test(productKey(name)) || /^(масло|чай|специи|приправы) /.test(productKey(name));
 export const loadFactor = (p: Trip['participants'][number]) => p.load_factor;
 export const mealWeight = (meal: Trip['meals'][number], trip: Trip) => meal.ingredients.reduce((sum, item) => sum + roundGrams(ingredientMass(trip, meal, item)), 0);
+export const gearWeight = (gear: Gear) => gear.weight_g === null ? null : roundGrams(gear.weight_g * (gear.weight_factor ?? 1));
 export function getCargo(trip: Trip): Cargo[] {
   const food = new Map<string, Cargo>();
   for (const m of trip.meals) for (const i of m.ingredients) {
@@ -35,7 +36,7 @@ export function getCargo(trip: Trip): Cargo[] {
     unit.handed_over = packing?.handed_over ?? false;
     unit.weight_g = unit.content_g! + unit.packaging_g;
   }
-  return [...trip.gear.filter(g => !g.in_reserve).map(g => ({ id: `gear_${g.id}`, name: g.name, category: g.category, weight_g: g.weight_g, packed: g.packed, kind: 'gear' as const })), ...food.values()];
+  return [...trip.gear.filter(g => !g.in_reserve).map(g => ({ id: `gear_${g.id}`, name: g.name, category: g.category, weight_g: gearWeight(g), packed: g.packed, kind: 'gear' as const })), ...food.values()];
 }
 export function balanceKey(trip: Trip): string {
   return JSON.stringify({ people: trip.participants.map(p => [p.id, loadFactor(p)]), cargo: getCargo(trip).map(i => [i.id, i.weight_g]), locks: [...trip.locked_ids].sort().map(id => [id, trip.assignments[id]]) });

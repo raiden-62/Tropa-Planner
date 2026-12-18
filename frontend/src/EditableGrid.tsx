@@ -348,6 +348,7 @@ export function EditableGrid<Row extends GridRow>({
               return <td key={column.id} role="gridcell" tabIndex={focused ? 0 : -1} aria-selected={inRange}
                 aria-readonly={!editable(column, row)} aria-invalid={marked.has(key) || undefined}
                 aria-label={`${rowLabel(row)}, ${column.label}, ${value || 'не указано'}`}
+                title={column.tooltip?.(row)}
                 style={{ left: pinned.get(column.id) }}
                 className={`work-grid__cell${column.editor === 'number' ? ' work-grid__cell--number' : ''}${pinned.has(column.id) ? ' work-grid__pinned' : ''}${column.computed ? ' work-grid__computed' : ''}${column.divider ? ' work-grid__divider' : ''}`}
                 ref={node => { if (node) cells.current.set(key, node); else cells.current.delete(key); }}

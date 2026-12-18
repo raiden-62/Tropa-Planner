@@ -67,6 +67,17 @@ def test_gear_reserve_and_return_do_not_count_the_holder_as_carrier():
     assert present(trip)["summary"]["gear_g"] == 1700
 
 
+def test_gear_correction_updates_load_and_distribution_fingerprint():
+    trip = small_trip()
+    trip.gear = [Gear(id="tent", name="Палатка", weight_g=2200), Gear(name="Горелка", weight_g=246)]
+    trip.assignments = {"gear_tent": "b"}
+    original = fingerprint(trip)
+    trip.gear[0].weight_factor = 1.15
+    report = present(trip)["summary"]
+    assert report["gear_g"] == 2776 and report["loads"]["b"] == 2530
+    assert report["unassigned_g"] == 246 and fingerprint(trip) != original
+
+
 def test_two_food_periods_follow_the_same_menu_rows_and_shopping_list():
     trip = Trip(
         title="Тест", start_date="2027-07-01", end_date="2027-07-10",

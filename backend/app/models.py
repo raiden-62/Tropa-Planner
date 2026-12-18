@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 from uuid import uuid4
 
@@ -116,14 +117,22 @@ class FoodPacking(Model):
 class Gear(Model):
     id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=1000)
     category: Literal["Лагерь", "Кухня", "Топливо", "Ремнабор", "Аптечка", "Другое"] = "Другое"
     weight_g: int | None = Field(default=None, gt=0, le=100000)
+    weight_factor: float = Field(default=1, ge=0.001, le=10)
     owner: str = Field(default="Общее", max_length=80)
     holder: str = Field(default="", max_length=80)
     returned_on: date | None = None
     in_reserve: bool = False
     packed: bool = False
     equipment: GearDetails = Field(default_factory=GearDetails)
+
+    @property
+    def adjusted_weight_g(self) -> int | None:
+        if self.weight_g is None:
+            return None
+        return int((Decimal(self.weight_g) * Decimal(str(self.weight_factor))).to_integral_value(rounding=ROUND_HALF_UP))
 
     @model_validator(mode="after")
     def check_possession(self):
