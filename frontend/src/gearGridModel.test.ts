@@ -17,7 +17,7 @@ const rows: GearGridRow[] = [
 function draft(): Trip {
   const gear = rows.map(({ carrier: _carrier, received: _received, ...item }) => item);
   return {
-    id: 'trip', schema_version: 2, version: 3, title: 'Хибины', region: '', notes: '',
+    id: 'trip', schema_version: 2, version: 3, title: 'Летний поход', region: '', notes: '',
     start_date: '2027-07-01', end_date: '2027-07-02', gear, participants, meals: [], food_packing: {},
     distribution_hash: null, assignments: { gear_tent: 'p1', gear_pot: 'p2' }, locked_ids: ['gear_tent'],
   };

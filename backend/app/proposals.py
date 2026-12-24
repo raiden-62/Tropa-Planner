@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .access import envelope, membership, require_permission
 from .auth import database, identity
 from .db import Base, TripRecord, User
-from .domain import PlanningError, cargo, distribute, generate, present
+from .domain import PlanningError, cargo, distribute, generate, present, targets
 from .models import Model, Trip, new_id
 from .plan_state import assert_version, persist_trip, require_active
 
@@ -36,7 +36,7 @@ router = APIRouter(prefix="/api/trips/{trip_id}/proposals", tags=["Предло�
 
 class RequestOption(Model):
     version: int = Field(ge=1)
-    kind: Literal["generation", "distribution"]
+    kind: Literal["generation", "distribution", "gear_only", "food_only", "food_balance", "equipment"]
 
 
 def option_signature(trip):
@@ -74,11 +74,18 @@ def describe_option(trip, option_id, profile, label, explanation):
     }
 
 
+def authorize(db, member, kind):
+    from .access import permissions_for
+    if kind in {"food_only", "food_balance"} and "food" in permissions_for(db, member):
+        return
+    require_permission(db, member, "equipment" if kind == "equipment" else "distribution")
+
+
 @router.post("")
 def create_options(trip_id: str, data: RequestOption, user: User = Depends(identity), db: Session = Depends(database)):
     member = membership(db, trip_id, user.id, edit=data.kind == "generation")
-    if data.kind == "distribution":
-        require_permission(db, member, "distribution")
+    if data.kind != "generation":
+        authorize(db, member, data.kind)
     trip = Trip.model_validate(db.get(TripRecord, trip_id).payload)
     require_active(trip)
     assert_version(trip, data.version)
@@ -98,7 +105,11 @@ def create_options(trip_id: str, data: RequestOption, user: User = Depends(ident
         db.add(row)
         return row.id
 
-    if data.kind == "generation":
+    if data.kind == "equipment":
+        candidate = generate(trip, "balanced", equipment_only=True)
+        options.append(describe_option(candidate, store(candidate), "balanced", "Общее снаряжение",
+                                       "Дополняет список. Меню и назначения сохраняются."))
+    elif data.kind == "generation":
         seen = set()
         for profile, label, explanation in PROFILES:
             try:
@@ -116,14 +127,26 @@ def create_options(trip_id: str, data: RequestOption, user: User = Depends(ident
         if any(not p.questionnaire_complete for p in trip.participants):
             messages.append("Часть анкет не подтверждена. Варианты считаются черновиками.")
     else:
-        candidate = distribute(trip)
-        summary = present(candidate)["summary"]
+        candidate = distribute(trip, data.kind)
+        labels = {"distribution": "Весь груз", "gear_only": "Снаряжение без продуктов",
+                  "food_only": "Продукты без снаряжения", "food_balance": "Продукты с учётом снаряжения"}
+        kind = {"gear_only": "gear", "food_only": "food"}.get(data.kind)
+        items = [i for i in cargo(candidate) if not kind or i["kind"] == kind]
+        loads = {p.id: 0 for p in trip.participants}
+        locked = loads.copy()
+        for item in items:
+            key = item["id"]
+            owner = candidate.assignments[key]
+            loads[owner] += item["weight_g"]
+            if key in trip.locked_ids or data.kind == "food_balance" and item["kind"] == "gear":
+                locked[owner] += item["weight_g"]
+        goals = targets(candidate, sum(loads.values()), locked)
         options.append({
-            "id": store(candidate), "profile": "distribution", "label": "Предложение распределения",
+            "id": store(candidate), "profile": "distribution", "label": labels[data.kind],
             "loads": [{
-                "name": person.name, "actual": summary["loads"][person.id], "target": summary["targets"][person.id],
+                "name": person.name, "actual": loads[person.id], "target": round(goals[person.id]),
             } for person in trip.participants],
-            "assignments": [{"name": row["name"], "person": next(p.name for p in trip.participants if p.id == candidate.assignments[row["id"]])} for row in cargo(candidate)],
+            "assignments": [{"name": row["name"], "person": next(p.name for p in trip.participants if p.id == candidate.assignments[row["id"]])} for row in items],
         })
     db.commit()
     return {"source_plan_version": trip.version, "options": options, "messages": list(dict.fromkeys(messages))}
@@ -145,7 +168,7 @@ def apply_option(trip_id: str, option_id: str, data: ApplyOption, user: User = D
     if row.kind == "generation":
         membership(db, trip_id, user.id, edit=True)
     else:
-        require_permission(db, member, "distribution")
+        authorize(db, member, row.kind)
     assert_version(before, row.source_version)
     after = Trip.model_validate(row.payload)
     summary = "Применён вариант подготовки" if row.kind == "generation" else "Применено распределение груза"

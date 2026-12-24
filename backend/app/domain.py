@@ -90,9 +90,19 @@ def targets(trip: Trip, total: int, locked: dict[str, int]) -> dict[str, float]:
     return result
 
 
-def distribute(trip: Trip) -> Trip:
+def distribute(trip: Trip, mode="distribution") -> Trip:
     trip = trip.model_copy(deep=True)
-    items = cargo(trip)
+    all_items = cargo(trip)
+    kind = {"gear_only": "gear", "food_only": "food", "food_balance": "food"}.get(mode)
+    items = [i for i in all_items if not kind or i["kind"] == kind]
+    fixed = {i["id"]: trip.assignments[i["id"]] for i in all_items
+             if kind and i["kind"] != kind and i["id"] in trip.assignments}
+    if not items and kind:
+        raise PlanningError("Нет груза выбранного типа.")
+    if mode == "food_balance":
+        if len(fixed) != len(all_items) - len(items):
+            raise PlanningError("Сначала назначьте переносчиков снаряжения.")
+        items = all_items
     if not items:
         raise PlanningError("Сначала добавьте снаряжение или составьте меню")
     if any(item["weight_g"] is None for item in items):
@@ -101,7 +111,9 @@ def distribute(trip: Trip) -> Trip:
     by_id = {item["id"]: item for item in items}
     assignments = {}
     loads = {p.id: 0 for p in trip.participants}
-    for key in trip.locked_ids:
+    for key in set(trip.locked_ids).union(fixed):
+        if key in fixed and key not in by_id:
+            continue
         person = trip.assignments.get(key)
         if key not in by_id or person not in people:
             raise PlanningError("У закреплённой вещи отсутствует переносчик или сама вещь. Проверьте закрепления.")
@@ -135,9 +147,25 @@ def distribute(trip: Trip) -> Trip:
                 break
         if not changed:
             break
-    trip.assignments = assignments
-    trip.distribution_hash = fingerprint(trip)
+    trip.assignments = {**fixed, **assignments}
+    trip.distribution_hash = fingerprint(trip) if len(trip.assignments) == len(all_items) else None
     return trip
+
+
+# Approximate protein, fat and carbs per 100 g of the packed product.
+MACROS = {
+    "Соль": (0,0,0), "Чай": (0,0,0), "Приправы": (10,6,39), "Овсяные хлопья": (13,7,64),
+    "Яблоки сушёные": (2,1,59), "Сахар": (0,0,100), "Сухое молоко": (26,26,38),
+    "Гречка": (13,3,65), "Изюм": (3,0.5,71), "Масло растительное": (0,99.9,0),
+    "Рис": (7,1,81), "Курага": (5,0.5,54), "Кускус": (13,1,79), "Овощи сушёные": (10,2,56),
+    "Сухари": (11,3,70), "Чечевица": (25,2,58), "Картофель сушёный": (8,1,75),
+    "Картофельные хлопья": (8,1,75), "Мясо сушёное": (60,17,2), "Макароны": (12,2,71),
+    "Томаты сушёные": (14,3,44), "Сыр": (25,28,2), "Грибы сушёные": (30,4,36),
+    "Орехи": (18,54,11), "Шоколад тёмный": (6,36,50), "Финики": (2,0.5,67),
+    "Пастила фруктовая": (1,0,79), "Семечки очищенные": (21,50,12), "Рисовые хлопья": (7,1,78),
+    "Галеты": (10,8,70), "Овощная намазка": (2,10,8), "Рисовые хлебцы": (8,3,80),
+    "Хумус": (8,14,16), "Фасоль консервированная": (7,1,18),
+}
 
 
 def recipe(title: str, kind: str, ingredients: list[tuple], minutes: int = 10, water: int | None = None) -> dict:
@@ -149,7 +177,7 @@ def recipe(title: str, kind: str, ingredients: list[tuple], minutes: int = 10, w
     return {
         "title": title, "kind": kind, "cooking_minutes": minutes, "requires_heat": bool(minutes),
         "water_ml": water if water is not None else (None if minutes else 0),
-        "ingredients": [Ingredient(id=f"i{index}", name=i[0], grams=i[1], kcal_per_100=i[2], tags=list(i[3:])).model_dump() for index, i in enumerate(ingredients)],
+        "ingredients": [Ingredient(id=f"i{index}", name=i[0], grams=i[1], kcal_per_100=i[2], protein_per_100=MACROS[i[0]][0], fat_per_100=MACROS[i[0]][1], carbs_per_100=MACROS[i[0]][2], tags=list(i[3:])).model_dump() for index, i in enumerate(ingredients)],
     }
 
 
@@ -260,9 +288,9 @@ def generated_meals(trip: Trip, variant: str) -> list[Meal]:
     return meals
 
 
-def generate(trip: Trip, variant: str) -> Trip:
+def generate(trip: Trip, variant: str, equipment_only=False) -> Trip:
     trip = trip.model_copy(deep=True)
-    meals = generated_meals(trip, variant)
+    meals = trip.meals if equipment_only else generated_meals(trip, variant)
     n = len(trip.participants)
     gear: list[Gear] = []
     nights = trip.days - 1 if trip.overnights is None else trip.overnights
@@ -283,7 +311,13 @@ def generate(trip: Trip, variant: str) -> Trip:
     if trip.equipment_rules.require_first_aid:
         gear.append(Gear(id="firstaid", name="Групповая аптечка", category="Аптечка", weight_g=900, equipment=GearDetails(found=False)))
     trip.meals = meals
-    trip.gear = plan_equipment(trip, fallback=gear)
+    suggested = plan_equipment(trip, fallback=gear)
+    if equipment_only:
+        existing = {g.id for g in trip.gear}
+        names = {g.name.casefold() for g in trip.gear}
+        trip.gear.extend(g for g in suggested if g.id not in existing and g.name.casefold() not in names and g.category not in {"Ремнабор", "Аптечка"})
+        return trip
+    trip.gear = suggested
     trip.food_packing = {}
     trip.handoffs = []
     trip.assignments, trip.locked_ids, trip.distribution_hash = {}, [], None
@@ -335,19 +369,5 @@ def present(trip: Trip, issues: list[dict] | None = None, mixtures=None) -> dict
 
 
 def demo_trip() -> Trip:
-    trip = Trip(
-        id="demo-khibiny", title="Хибины. За перевалами", region="Кольский полуостров, Мурманская область",
-        start_date="2027-07-12", end_date="2027-07-18",
-        notes="Пеший маршрут с палатками. Все продукты берём со старта. Последний ужин — после выхода с маршрута.",
-        participants=[Participant(id=f"p{i}", name=name, role=role, base_weight_g=base, gender=gender) for i, (name, role, base, gender) in enumerate([
-            ("Алексей", "Организатор", 6200, "male"), ("Мария", "Завпит", 5400, "female"), ("Дмитрий", "Завснар", 6800, "male"),
-            ("Анна", "Медик", 5700, "female"), ("Михаил", "Ремонтник", 6100, "male"), ("София", "Участник", 5200, "female"),
-        ])],
-    )
-    from .food_models import MealSlot
-    trip.skipped_meals = [MealSlot(day=trip.days, kind="Ужин")]
-    trip = generate(trip, "balanced")
-    trip = distribute(trip)
-    for g in trip.gear[:3]:
-        g.packed = True
-    return trip
+    from .summer import summer_trip
+    return summer_trip().model_copy(update={"id": "demo-summer"})

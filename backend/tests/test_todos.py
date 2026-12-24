@@ -5,6 +5,8 @@ from backend.app.main import create_app
 
 def test_group_task_counts_each_person_and_keeps_ordered_open(tmp_path):
     with TestClient(create_app(f"sqlite:///{tmp_path / 'trip.db'}", demo_mode=True)) as client:
+        from backend.tests.summer_fixture import add_training
+        add_training(client)
         client.headers["Origin"] = "http://testserver"
 
         def login(role):
@@ -14,7 +16,7 @@ def test_group_task_counts_each_person_and_keeps_ordered_open(tmp_path):
             client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
 
         login("organizer")
-        path = "/api/trips/demo-login-khibiny-training/todos"
+        path = "/api/trips/demo-login-summer-training/todos"
         version = client.get(path).json()["version"]
         response = client.post(path, json={"version": version, "title": "Подготовить рюкзаки", "everyone": True, "due": "2000-01-01"})
         assert response.status_code == 200, response.text

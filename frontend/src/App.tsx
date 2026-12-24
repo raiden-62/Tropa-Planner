@@ -2,6 +2,7 @@ import { OutingForm, OutingRoster } from './Outings';
 import { ItineraryEditor } from './Itinerary';
 import { Expenses } from './Expenses';
 import { CarryCategories } from './CarryCategories';
+import { AccountProfile } from './AccountProfile';
 import { Medical } from './Medical';
 import { Todos } from './Todos';
 import { PersonalKit } from './PersonalKit';
@@ -16,7 +17,8 @@ import { rebaseGearEdits, reverseGearEdits, trackGearEdits } from './gearConflic
 import type { GearConflict, GearDraft } from './gearConflict';
 import type { CellEdit } from './gridModel';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { ArrowDownToLine, Backpack, CalendarDays, Check, ChevronRight, CircleCheck, CookingPot, LockKeyhole, Menu, Mountain, Plus, RefreshCw, Scale, Settings2, Tent, UnlockKeyhole, X } from 'lucide-react';
+import { ArrowDownToLine, Backpack, Check, ChevronRight, CircleCheck, CookingPot, LockKeyhole, Mountain, Plus, RefreshCw, Scale, Settings2, Tent, UnlockKeyhole, X } from 'lucide-react';
+import { FieldBook, TripBriefing } from './FieldBook';
 import { sectionLabel, WorkspaceNavigation } from './WorkspaceNavigation';
 import type { LucideIcon } from 'lucide-react';
 import { GearEditor, ParticipantEditor, TripEditor } from './Editors';
@@ -31,7 +33,7 @@ import TripExports from './TripExports';
 import AccountGate, { Reauthenticate } from './Auth';
 import { Invitations, JoinInvitation } from './Invitations';
 import type { AccountSession, Cargo, Envelope, Gear, Participant, Permission, Trip, TripBrief, View } from './types';
-import { APIError, balanceKey, dateRange, daysCount, gearWeight, getCargo, kg, menuWarnings, request, setCSRF, weight } from './utils';
+import { APIError, balanceKey, dateRange, daysCount, gearWeight, getCargo, menuWarnings, request, setCSRF, weight } from './utils';
 
 function EditButton({ allowed, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { allowed: boolean }) {
   return allowed ? <button {...props} /> : null;
@@ -69,8 +71,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [mobileNav, setMobileNav] = useState(false);
-  const [modal, setModal] = useState<'new' | 'settings' | 'participant' | 'gear' | 'generate' | 'distribute' | 'export' | null>(null);
+  const [modal, setModal] = useState<'account' | 'new' | 'settings' | 'participant' | 'gear' | 'generate' | 'distribute' | 'gear_only' | 'food_only' | 'food_balance' | 'equipment' | 'export' | null>(null);
   const [expired, setExpired] = useState(false);
   const [inviteToken, setInviteToken] = useState(() => window.location.hash.startsWith('#invite=') ? window.location.hash.slice(8) : '');
   const [loaded, setLoaded] = useState(false);
@@ -111,11 +112,28 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const active = !!trip && trip.status !== 'archived' && !data?.outings?.archived;
   const canEdit = active && data?.access.role === 'organizer';
   const may = (permission: Permission) => active && (canEdit || data?.access.permissions?.includes(permission) === true);
+  const roleNames:Record<string,string> = {equipment_lead:'Завснар',food_lead:'Завпит',repair_lead:'Реммастер',medic:'Медик',finance:'Финансист'};
+  const duties = data?.access.duties?.map(key=>roleNames[key]).filter(Boolean) ?? [];
+  const roleLabel = data?.access.role==='organizer' ? 'Организатор' : duties.join(' · ') || 'Участник';
   const canBalance = may('distribution');
+  const roleLinks: View[] = [];
+  if (may('food')) roleLinks.push('preferences', 'food', 'norms');
+  if (may('equipment')) roleLinks.push('gear');
+  if (canBalance) roleLinks.push('balance');
+  if (may('repair')) roleLinks.push('repair');
+  if (may('first_aid')) roleLinks.push('first-aid');
+  if (data?.access.duties?.includes('medic')) roleLinks.push('medical');
+  if (data?.access.duties?.includes('finance')) roleLinks.push('expenses');
+  const editOwners: Partial<Record<View, string>> = {
+    route: 'руководитель', calendar: 'руководитель', repair: 'реммастер или руководитель',
+    'first-aid': 'медик или руководитель', food: 'завпит или руководитель',
+    norms: 'завпит или руководитель', catalog: 'завпит или руководитель',
+  };
+  const editOwner = editOwners[view];
   const canGear = (category: Gear['category']) => may(gearPermission(category));
   const items = trip ? getCargo(trip) : [];
   const days = trip ? daysCount(trip) : 0;
-  const total = items.reduce((s, i) => s + (i.weight_g ?? 0), 0);
+  const shownCargo = items.filter(i => (cargoFilter === 'Все' || (cargoFilter === 'Продукты' ? i.kind === 'food' : i.kind === 'gear')) && (selectedPerson === 'all' || (selectedPerson === 'none' ? !trip?.assignments[i.id] : trip?.assignments[i.id] === selectedPerson)));
   const assignedAll = trip && items.length > 0 && items.every(i => trip.participants.some(p => p.id === trip.assignments[i.id]));
   const distributionValid = !!(trip?.distribution_hash && data?.summary.distribution_valid && assignedAll);
   const warnings = trip ? dirty && canEdit ? menuWarnings(trip) : data?.summary.warnings ?? [] : [];
@@ -160,10 +178,15 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const close = () => { if (!busy) setModal(null); };
   const navigate = (v: View, filter = '') => {
     if (v !== view && sectionPending && !window.confirm('В этом разделе есть несохранённые правки. Перейти без сохранения?')) return;
+    if (v === 'participants') setParticipantTab(filter === 'invites' ? 'invites' : filter === 'tickets' ? 'tickets' : 'roster');
+    if (v === 'balance') { setSelectedPerson(filter || 'all'); setCargoFilter('Все'); }
     setView(v);
     setViewFilter(filter);
-    setMobileNav(false);
   };
+  useEffect(() => {
+    window.scrollTo(0,0);
+    document.querySelector<HTMLElement>('.page-heading h1')?.focus({preventScroll:true});
+  }, [view, trip?.id]);
   const updateList = (t: Trip) => setTrips(old => [
     { id: t.id, title: t.title, region: t.region, start_date: t.start_date, status: t.status },
     ...old.filter(x => x.id !== t.id),
@@ -302,7 +325,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     if (!trip || !canBalance) return;
     edit(t => { if (participantId) t.assignments[id] = participantId; else { delete t.assignments[id]; t.locked_ids = t.locked_ids.filter(x => x !== id); } }, trip.locked_ids.includes(id) || !participantId);
   }
-  function openProposal(kind: 'generate' | 'distribute') {
+  function openProposal(kind: 'generate' | 'distribute' | 'gear_only' | 'food_only' | 'food_balance' | 'equipment') {
     if (dirty) {
       setError('Сохраните изменения перед расчётом, чтобы сравнить варианты с текущим планом.');
       return;
@@ -338,8 +361,8 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
 
   const groupTitle = trips.find(item => item.id === groupId)?.title ?? trip?.title;
   const outingLabel = isOuting ? trip?.title : 'Основной маршрут';
-  const date = new Date();
-  const today = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const date = new Date(Date.now() + (trip?.utc_offset_minutes ?? -new Date().getTimezoneOffset()) * 60000);
+  const today = [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-');
   const nextEvent = [
     ...(trip?.calendar ?? []).map(event => ({ title: event.title, start: event.start_on, end: event.end_on ?? event.start_on })),
     ...(data?.outings?.entries ?? []).filter(entry => entry.status !== 'archived')
@@ -347,17 +370,15 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   ].filter(event => event.end >= today).sort((a, b) => a.start.localeCompare(b.start))[0];
 
   return <div className="app-shell workspace-shell">
-    <WorkspaceNavigation view={view} open={mobileNav} onClose={() => setMobileNav(false)} navigate={navigate} trips={trips}
-      groupId={groupId} onTrip={switchTrip} busy={busy} session={session} logout={logout}
+    <WorkspaceNavigation view={view} navigate={navigate} trips={trips}
+      groupId={groupId} onTrip={switchTrip} busy={busy} session={session} logout={logout} profile={() => setModal('account')}
       onCreate={() => {
         if (!(dirty || sectionPending) || window.confirm('Создать поход без сохранения текущих правок?')) setModal('new');
       }} />
     <main className="main">
       <header className="topbar">
         <div className="breadcrumbs">
-          <button className="icon-button mobile-menu" aria-label="Меню" aria-expanded={mobileNav} aria-controls="workspace-navigation"
-            onClick={() => setMobileNav(true)}><Menu size={21} /></button>
-          {trip && <><span className="breadcrumb-trip">{groupTitle}</span><ChevronRight size={14} />
+          {trip && <><span className="workspace-role">{roleLabel}</span><span className="breadcrumb-trip">{groupTitle}</span><ChevronRight size={14} />
             <span className="breadcrumb-outing">{outingLabel}</span><ChevronRight size={14} /></>}
           <strong>{sectionLabel(view)}</strong>
         </div>
@@ -379,23 +400,31 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
         {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="Закрыть сообщение"><X size={17} /></button></div>}
         {!trip ? <div className="loading-panel"><Mountain size={44} strokeWidth={1.2} /><h2>{error ? 'Не удалось загрузить походы' : loaded ? 'Начнём новый поход?' : 'Прокладываем тропу…'}</h2>{loaded && !error && <><p>Создайте поход или откройте ссылку-приглашение от организатора.</p><button className="button primary" onClick={() => setModal('new')}>Создать поход</button></>}{error && <button className="button primary" onClick={() => window.location.reload()}>Повторить подключение</button>}</div> : <>
           <div className="page-heading">
-            <div><h1>{view === 'overview' ? trip.title : sectionLabel(view)}</h1>
+            <div><h1 tabIndex={-1}>{view === 'overview' ? trip.title : sectionLabel(view)}</h1>
               <p>{view === 'overview' && trip.region && `${trip.region} · `}{dateRange(trip)} · {days} дн. · {trip.participants.length} чел.</p>
             </div>
             <div className="heading-actions">
               <button className="button secondary export-button" onClick={() => setModal('export')}><ArrowDownToLine size={16} /><span>Экспорт</span></button>
-              <EditButton allowed={active} className="button primary" onClick={() => save()} disabled={!dirty || busy || gridInputActive}
+              <EditButton allowed={active && dirty} className="button primary" onClick={() => save()} disabled={!dirty || busy || gridInputActive}
                 title={gridInputActive ? 'Завершите ввод в ячейке' : undefined}><Check size={17} />{saving ? 'Сохраняем…' : saveFailed ? 'Повторить' : 'Сохранить'}</EditButton>
             </div>
           </div>
-          <div className="access-notice" role="status">{!active ? 'Архивный поход доступен для просмотра.' : canEdit ? 'Вы организатор похода.' : 'Доступ к разделам и задачам зависит от вашей роли в походе.'}</div><fieldset className="workspace" disabled={busy}>
-            {view === 'overview' && <>
-              <section className="panel padded overview-event">
-                <CalendarDays size={18} />
-                <div><h2>Ближайшее событие</h2><p>{nextEvent ? `${nextEvent.title} · ${new Date(`${nextEvent.start}T12:00:00`).toLocaleDateString('ru-RU')}` : 'Событий пока нет.'}</p></div>
-                <button className="button secondary" onClick={() => navigate('calendar')}>Календарь</button>
-              </section>
-              {data && <TripReadiness key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} onDelete={afterDeparture} />}
+          {!active && <div className="access-notice" role="status">Архивный поход доступен для просмотра.</div>}
+          {active && !canEdit && editOwner && !roleLinks.includes(view) && !(view === 'catalog' && may('food')) &&
+            <div className="access-notice">Изменять этот раздел может {editOwner}.</div>}
+          <fieldset className="workspace" disabled={busy}>
+            {view === 'day' && data && <FieldBook key={trip.id} data={{...data,cargo:items}} today={today} go={navigate}/>}
+            {view === 'overview' && data && <div className="trip-overview" key={trip.id}>
+              {canEdit && !isOuting && <div className="workflow-actions prep-shortcuts">
+                <button className="button secondary" onClick={()=>navigate('participants','invites')}>Пригласить участников</button>
+                <button className="button secondary" onClick={()=>navigate('route')}>Заполнить маршрут</button>
+                <button className="button secondary" onClick={()=>navigate('gear')}>Проверить снаряжение</button>
+                <button className="button secondary" onClick={()=>navigate('food')}>Проверить меню</button>
+                <button className="button secondary" onClick={()=>setModal('settings')}>Изменить даты и условия</button>
+              </div>}
+              <TripBriefing data={{...data,cargo:items}} today={today} go={navigate} event={nextEvent}/>
+              <div className="overview-work">
+              <TripReadiness data={data} disabled={dirty || busy} onChange={applySaved} onDelete={afterDeparture} go={navigate}/>
               {data && <PreparationSummary key={trip.id} data={data} open={(target, filter) => {
                 if (target === 'gear' && filter) { setFilter(filter); setSearch(''); }
                 navigate(target, filter);
@@ -407,13 +436,27 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 {trip.conditions && <p>{trip.conditions}</p>}
                 {trip.route_url && /^https?:\/\//i.test(trip.route_url) && <a href={trip.route_url} target="_blank" rel="noreferrer">Открыть маршрут</a>}
               </section>
-            </>}
+              </div>
+            </div>}
             {view === 'settings' && <>
               <div className="segmented" aria-label="Разделы настроек">
                 {([['trip', 'Поход'], ['access', 'Права'], ...(data?.access.role === 'organizer' && !isOuting ? [['templates', 'Шаблоны'] as const] : [])] as const)
                   .map(([id, label]) => <button key={id} className={settingsTab === id ? 'selected' : ''} aria-pressed={settingsTab === id}
                     onClick={() => setSettingsTab(id)}>{label}</button>)}
               </div>
+              {settingsTab === 'trip' && data && <section className="panel workflow-panel role-panel">
+                <h2>{session.user.name} · {roleLabel}</h2>
+                <p>{trip.title} · {dateRange(trip)} · {trip.participants.length} чел.</p>
+                {trip.notes && <p>{trip.notes}</p>}
+                <div className="workflow-actions">
+                  <button className="button secondary" onClick={()=>setModal('account')}>Мой профиль</button>
+                  <button className="button secondary" onClick={()=>navigate('preparation')}>Подготовка</button>
+                  {([['equipment','gear'],['distribution','balance'],['food','food'],['repair','repair'],['first_aid','first-aid']] as const).map(([right,v])=>may(right) && <button className="button secondary" key={v} onClick={()=>navigate(v)}>{sectionLabel(v)}</button>)}
+                  {(canEdit || data.access.duties?.includes('finance')) && <button className="button secondary" onClick={()=>navigate('expenses')}>Расходы</button>}
+                  {(canEdit || data.access.duties?.includes('medic')) && <button className="button secondary" onClick={()=>navigate('medical')}>Меданкеты группы</button>}
+                </div>
+                {!canEdit && <p>Параметры похода и должности меняет организатор.</p>}
+              </section>}
               {settingsTab === 'trip' && <div className="toolbar">
                 <EditButton allowed={canEdit} className="button primary" onClick={() => setModal('settings')}><Settings2 size={17} />Параметры похода</EditButton>
                 {canEdit && !isOuting && !dirty && !busy && <OutingForm key={trip.id} trip={trip} onCreated={applySaved} />}
@@ -459,16 +502,16 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               : <TripCalendar key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} openOuting={switchTrip} />)}
             {view === 'expenses' && data && <Expenses key={trip.id} data={data} onPending={setSectionPending} initialDrafts={viewFilter === 'Черновики'} />}
             {view === 'medical' && data && (isOuting
-              ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId)}>Открыть основной поход</button></div>
-              : <Medical key={trip.id} data={data} onPending={setSectionPending} />)}
+              ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'medical')}>Открыть основной поход</button></div>
+              : <Medical key={trip.id} data={data} applied={applySaved} onPending={setSectionPending} planDirty={dirty} />)}
             {view === 'preferences' && data && (isOuting
               ? <button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'preferences')}>Предпочтения в основном походе</button>
-              : <Members key={trip.id} view="preferences" data={data} disabled={dirty || busy} onChange={applySaved} onLeave={afterDeparture} />)}
+              : <Members key={trip.id} view="preferences" initialReport={viewFilter === 'Сводка'} onPending={setSectionPending} data={data} disabled={dirty || busy} onChange={applySaved} onLeave={afterDeparture} />)}
             {(view === 'food' || view === 'catalog' || view === 'norms') && <FoodPlanning key={`${trip.id}-${view}`}
               initialView={view === 'food' ? viewFilter ? 'packing' : 'menu' : view} initialUnassigned={viewFilter === 'Без назначения'}
               trip={trip} edit={edit} editGrid={saveGridChange} onEditorActive={setGridInputActive} canEdit={may('food')} canBalance={canBalance}
-              generate={canEdit ? () => openProposal('generate') : undefined} assign={assign} toggle={togglePacked}
-              mixtures={data?.mixtures} preparationTask={canEdit && !dirty && !busy ? async title => {
+              generate={may('food') || canBalance ? include => openProposal(include ? 'food_balance' : 'food_only') : undefined} assign={assign} toggle={togglePacked}
+              mixtures={data?.mixtures} preparationTask={(canEdit || (active && duties.length > 0)) && !dirty && !busy ? async title => {
                 applySaved(await request<Envelope>(`/trips/${trip.id}/todos`, 'POST', { version: trip.version, title }));
               } : undefined}
               splitPackage={!dirty && !busy ? async (item, grams, carrier) => {
@@ -477,16 +520,26 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 }));
               } : undefined} />}
             {view === 'tasks' && data && <Todos key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}
-            {view === 'personal-kit' && <PersonalKit key={trip.id} tripId={trip.id} organizer={data?.access.role === 'organizer'} onPending={setSectionPending} />}
+            {view === 'personal-kit' && canEdit && <section className="panel padded">
+              <h2>Обязательно для каждого</h2>
+              {Object.entries(trip.kit_requirements ?? {}).map(([id,title]) => <div key={id} className="toolbar">{title}
+                <button className="button secondary" disabled={sectionPending} onClick={() => edit(t => {delete t.kit_requirements?.[id];}, false)}>Убрать</button></div>)}
+              <form className="toolbar" onSubmit={e => {e.preventDefault(); const field=e.currentTarget.elements.namedItem('item') as HTMLInputElement;
+                const title=field.value.trim(); if(title) edit(t => {t.kit_requirements={...t.kit_requirements,['required_'+crypto.randomUUID()]:title};}, false); field.value='';}}>
+                <input name="item" aria-label="Обязательная вещь" placeholder="Например, гамаши" required maxLength={120}/><button disabled={sectionPending} className="button secondary">Добавить всем</button>
+              </form></section>}
+            {view === 'personal-kit' && dirty && <p>Сохраните изменения похода, чтобы обновить списки группы.</p>}
+            {view === 'personal-kit' && <PersonalKit key={trip.id + trip.version} tripId={trip.id} organizer={data?.access.role === 'organizer'} onPending={setSectionPending} />}
             {view === 'preparation' && data && <div key={trip.id}>
-              <PreparationSummary data={data} own open={navigate} />
-              {!isOuting && <div className="workflow-actions">
-                <button className="button secondary" onClick={() => navigate('participants')}>Мой профиль</button>
-                <button className="button secondary" onClick={() => navigate('preferences')}>Пищевая анкета</button>
-                <button className="button secondary" onClick={() => navigate('medical')}>Медицинская анкета</button>
+              {active && !canEdit && roleLinks.length > 0 && <div className="workflow-actions prep-shortcuts">
+                <strong>{roleLabel}</strong>
+                {roleLinks.map(v => <button key={v} className="button secondary" onClick={()=>navigate(v)}>{sectionLabel(v)}</button>)}
               </div>}
-              <Todos data={data} disabled={dirty || busy} onChange={applySaved} mine />
-              <button className="button secondary" onClick={() => navigate('personal-kit')}>Личное снаряжение</button>
+              <PreparationSummary data={data} own open={navigate} />
+              <div className="workflow-actions prep-shortcuts"><button className="button secondary" onClick={()=>setModal('account')}>Мой профиль</button>
+                <button className="button secondary" onClick={()=>{navigate('participants','tickets')}}>Мои билеты</button>
+                <button className="button secondary" onClick={()=>navigate('balance',data.access.participant_id)}>Мой груз</button></div>
+              <div id="my-todos"><Todos data={data} disabled={dirty || busy} onChange={applySaved} mine={!canEdit} /></div>
               <PersonalTasks data={data} disabled={dirty || busy || !!data.outings?.archived} onChange={applySaved} />
             </div>}
             {view === 'history' && data && <TripHistory key={trip.id} data={data} disabled={dirty || busy} onChange={applySaved} />}
@@ -495,30 +548,31 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               canManageGear={may('equipment')} canManageRepair={may('repair')} canManageFirstAid={may('first_aid')} canConfirm={!!canEdit}
               onEditorActive={setGridInputActive} editGrid={saveGridChange} />}
             {view === 'gear' && <>
-              <GearWorkspace key={trip.id} trip={trip} cargo={items} participantId={data?.access.participant_id}
+              <GearWorkspace key={trip.id+"-gear"} trip={trip} cargo={items} participantId={data?.access.participant_id}
                 canGear={category => !busy && canGear(category)} canBalance={canBalance && !busy} active={active && !busy}
                 dirty={dirty} filter={filter} search={search} onFilter={setFilter} onSearch={setSearch}
                 onEditorActive={setGridInputActive} onEdit={edits => edit(draft => applyGearChanges(draft, edits), true, edits)}
                 onUndo={canUndoGrid ? undoGrid : undefined}
                 onDetails={item => { setGear(item); setModal('gear'); }}
                 onAdd={categories.some(canGear) ? () => { setGear(null); setModal('gear'); } : undefined}
-                onSuggest={canEdit ? () => openProposal('generate') : undefined}
+                onSuggest={may('equipment') ? () => openProposal('equipment') : undefined}
                 onReceive={receiveGear} />
               <details className="gear-workspace__load"><summary>Комплекты, предложения и топливо</summary>
-                <EquipmentPlanning key={trip.id} trip={trip} report={dirty ? undefined : data?.equipment} edit={edit}
+                <EquipmentPlanning key={trip.id+"-sets"} trip={trip} report={dirty ? undefined : data?.equipment} edit={edit}
                   participantId={data?.access.participant_id} canOffer={active} canManageGear={may('equipment')}
                   canManageRepair={may('repair')} canManageFirstAid={may('first_aid')} canConfirm={!!canEdit} />
               </details>
             </>}
-            {view === 'balance' && <><div className="balance-toolbar"><div><span className={`state-pill ${distributionValid ? 'good' : 'waiting'}`}>{distributionValid ? <CircleCheck size={14} /> : <RefreshCw size={14} />}{distributionValid ? 'Распределение актуально' : 'Требуется пересчёт'}</span><p>{distributionValid ? 'Можно перенести вещи вручную и закрепить удачные назначения.' : 'Рассчитайте нагрузку после изменения участников, меню или снаряжения.'}</p></div><EditButton allowed={canBalance} className="button primary" onClick={() => openProposal('distribute')}><RefreshCw size={16} />Распределить вес</EditButton></div><div className="balance-settings"><span><Scale size={18} />Распределяем только общий груз</span><span className="muted">Коэффициенты категорий влияют только на переноску · порции одинаковые</span></div>
-              <LoadBreakdown trip={trip} cargo={items} />
-              <div className="section-heading"><div><h2>Кто что несёт</h2><p>Закреплённые назначения сохраняются при пересчёте.</p></div><span className="count-badge">{items.length} единиц · {kg(total)} кг</span></div><div className="toolbar"><div className="category-tabs compact">{['Все', 'Снаряжение', 'Продукты'].map(c => <button key={c} className={cargoFilter === c ? 'active' : ''} onClick={() => setCargoFilter(c)}>{c}</button>)}</div><select aria-label="Фильтр по участнику" value={selectedPerson} onChange={e => setSelectedPerson(e.target.value)}><option value="all">Все участники</option><option value="none">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Что берём</th><th className="align-right">Вес</th><th>Кто несёт</th><th className="align-center">Закрепить</th><th className="align-center">В рюкзаке</th></tr></thead><tbody>{items.filter(i => (cargoFilter === 'Все' || (cargoFilter === 'Продукты' ? i.kind === 'food' : i.kind === 'gear')) && (selectedPerson === 'all' || (selectedPerson === 'none' ? !trip.assignments[i.id] : trip.assignments[i.id] === selectedPerson))).map(i => <tr key={i.id}><td className="name-cell"><span className={`cargo-symbol ${i.kind === 'food' ? 'sand' : 'sage'}`}>{i.kind === 'food' ? <CookingPot size={14} /> : <Tent size={14} />}</span>{i.name}</td><td className="weight-cell">{weight(i.weight_g)}</td><td><select disabled={!canBalance} className="assignee-select" aria-label={`Кто несёт: ${i.name}`} value={trip.assignments[i.id] || ''} onChange={e => assign(i.id, e.target.value)}><option value="">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></td><td className="align-center"><EditButton allowed={canBalance} className={`icon-button lock-button ${trip.locked_ids.includes(i.id) ? 'locked' : ''}`} aria-label={`${trip.locked_ids.includes(i.id) ? 'Открепить' : 'Закрепить'}: ${i.name}`} disabled={!trip.assignments[i.id]} aria-pressed={trip.locked_ids.includes(i.id)} onClick={() => edit(t => { t.locked_ids = t.locked_ids.includes(i.id) ? t.locked_ids.filter(x => x !== i.id) : [...t.locked_ids, i.id]; })}>{trip.locked_ids.includes(i.id) ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}</EditButton></td><td className="align-center"><input disabled={!canBalance} type="checkbox" aria-label={`В рюкзаке: ${i.name}`} checked={i.packed} onChange={() => togglePacked(i)} /></td></tr>)}</tbody></table></div>{!items.length && <Empty icon={Backpack} title="Пока нечего распределять" text="Сначала составьте меню или добавьте снаряжение." />}</section></>}
+            {view === 'balance' && <><div className="balance-toolbar"><div><span className={`state-pill ${distributionValid ? 'good' : 'waiting'}`}>{distributionValid ? <CircleCheck size={14} /> : <RefreshCw size={14} />}{distributionValid ? 'Распределение актуально' : 'Требуется пересчёт'}</span><p>{!canBalance ? 'Выберите своё имя, чтобы увидеть свой груз. Назначения меняет завснар или руководитель.' : distributionValid ? 'Можно перенести вещи вручную и закрепить удачные назначения.' : 'Рассчитайте нагрузку после изменения участников, меню или снаряжения.'}</p></div><EditButton allowed={canBalance} className="button primary" onClick={() => openProposal('distribute')}><RefreshCw size={16} />Распределить вес</EditButton><EditButton allowed={canBalance} className="button secondary" onClick={() => openProposal('gear_only')}>Без учёта продуктов</EditButton></div><div className="balance-settings"><span><Scale size={18} />Распределяем только общий груз</span><span className="muted">Коэффициенты категорий влияют только на переноску · порции одинаковые</span></div>
+              <details className="load-drawer"><summary>Вес по участникам</summary><LoadBreakdown trip={trip} cargo={items} /></details>
+              <div className="section-heading"><div><h2>Кто что несёт</h2><p>Закреплённые назначения сохраняются при пересчёте.</p></div><span className="count-badge">{shownCargo.length} из {items.length} · {weight(shownCargo.reduce((sum,row)=>sum+(row.weight_g??0),0))}{shownCargo.some(row=>row.weight_g==null) && ' + неизвестный вес'}</span></div><div className="toolbar"><div className="category-tabs compact">{['Все', 'Снаряжение', 'Продукты'].map(c => <button key={c} className={cargoFilter === c ? 'active' : ''} onClick={() => setCargoFilter(c)}>{c}</button>)}</div><select aria-label="Фильтр по участнику" value={selectedPerson} onChange={e => setSelectedPerson(e.target.value)}><option value="all">Все участники</option><option value="none">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div><section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Что берём</th><th className="align-right">Вес</th><th>Кто несёт</th><th className="align-center">Закрепить</th><th className="align-center">В рюкзаке</th></tr></thead><tbody>{shownCargo.map(i => <tr key={i.id}><td className="name-cell"><span className={`cargo-symbol ${i.kind === 'food' ? 'sand' : 'sage'}`}>{i.kind === 'food' ? <CookingPot size={14} /> : <Tent size={14} />}</span>{i.name}</td><td className="weight-cell">{weight(i.weight_g)}</td><td><select disabled={!canBalance} className="assignee-select" aria-label={`Кто несёт: ${i.name}`} value={trip.assignments[i.id] || ''} onChange={e => assign(i.id, e.target.value)}><option value="">Не назначено</option>{trip.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></td><td className="align-center"><EditButton allowed={canBalance} className={`icon-button lock-button ${trip.locked_ids.includes(i.id) ? 'locked' : ''}`} aria-label={`${trip.locked_ids.includes(i.id) ? 'Открепить' : 'Закрепить'}: ${i.name}`} disabled={!trip.assignments[i.id]} aria-pressed={trip.locked_ids.includes(i.id)} onClick={() => edit(t => { t.locked_ids = t.locked_ids.includes(i.id) ? t.locked_ids.filter(x => x !== i.id) : [...t.locked_ids, i.id]; })}>{trip.locked_ids.includes(i.id) ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}</EditButton></td><td className="align-center"><input disabled={!canBalance} type="checkbox" aria-label={`В рюкзаке: ${i.name}`} checked={i.packed} onChange={() => togglePacked(i)} /></td></tr>)}</tbody></table></div>{!!items.length && !shownCargo.length && <p className="padded">По выбранным условиям груза нет. <button className="button secondary" onClick={()=>{setSelectedPerson('all');setCargoFilter('Все')}}>Сбросить фильтры</button></p>}{!items.length && <Empty icon={Backpack} title="Пока нечего распределять" text="Сначала составьте меню или добавьте снаряжение." />}</section></>}
           </fieldset>
           {!!warnings.length && <div className="plan-warnings"><strong>На что обратить внимание</strong>{warnings.map(w => <p key={w}>{w}</p>)}</div>}
         </>}
       </div>
     </main>
     {inviteToken && loaded && !expired && <JoinInvitation token={inviteToken} close={clearInvitation} beforeAccept={() => !dirty || window.confirm('Открыть поход из приглашения без сохранения текущих правок? Сначала можно скачать их через экспорт.')} joined={result => { setData(result); updateList(result.trip); setDirty(false); setModal(null); setView(result.access.role === 'member' ? 'preparation' : 'overview'); clearInvitation(); }} />}
+    {modal === 'account' && <AccountProfile data={data} session={session} close={close} />}
     {expired && <Reauthenticate session={session} restored={result => { setCSRF(result.csrf_token); setExpired(false); setError('Сессия восстановлена. Повторите действие.'); }} />}
     {gearConflict && !expired && <GridConflictDialog title="Изменения в снаряжении" conflicts={gearConflict.conflicts}
       onClose={() => { setGearConflict(null); setError('План изменился на сервере. Черновик сохранён на экране.'); setSaveFailed(true); }}
@@ -528,7 +582,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
         runSave(() => saveRebasedGear(latest, [...independent, ...edits]));
       }} />}
     {toast && <div className="toast" role="status"><CircleCheck size={18} />{toast}<button className="icon-button" aria-label="Закрыть уведомление" onClick={() => setToast('')}><X size={15} /></button></div>}
-    {(modal === 'new' || (modal === 'settings' && canEdit)) && <TripEditor trip={modal === 'settings' ? trip || null : null} close={close} busy={busy} error={error} submit={draft => { if (modal === 'new') void run(async () => { draft.participants[0].name = session.user.name; const result = await request<Envelope>('/trips', 'POST', draft); setData(result); setDirty(false); updateList(result.trip); setModal(null); setView('overview'); setToast('Поход создан. Начните с участников.'); }); else { edit(t => { Object.assign(t, draft); }); setModal(null); } }} />}
+    {(modal === 'new' || (modal === 'settings' && canEdit)) && <TripEditor trip={modal === 'settings' ? trip || null : null} close={close} busy={busy} error={error} submit={(draft, base) => { if (modal === 'new') void run(async () => { draft.participants[0].name = session.user.name; const result = await request<Envelope>(base ? '/trips?starter=true' : '/trips', 'POST', draft); setData(result); setDirty(false); updateList(result.trip); setModal(null); setView('overview'); setToast(base ? 'Поход создан. Пригласите людей на свободные места и назначьте должности.' : 'Поход создан. Начните с участников.'); }); else { edit(t => { Object.assign(t, draft); }); setModal(null); } }} />}
     {canEdit && modal === 'participant' && trip && <ParticipantEditor participant={person} carryCategories={trip.carry_categories ?? defaultCarryCategories} close={close} submit={participant => {
       edit(draft => {
         draft.participants = person ? draft.participants.map(row => row.id === participant.id ? participant : row) : [...draft.participants, participant];
@@ -536,7 +590,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       setModal(null);
     }} />}
     {active && modal === 'gear' && <GearEditor allowedCategories={categories.filter(canGear)} gear={gear} trackingOnly={!!gear && generatedGear(gear)} close={close} submit={g => { edit(t => { t.gear = gear ? t.gear.map(x => x.id === g.id ? { ...g, packed: gearWeight(gear) === gearWeight(g) ? g.packed : false } : x) : [...t.gear, g]; }); setModal(null); }} remove={() => gear && removeCargo(`gear_${gear.id}`, t => { t.gear = t.gear.filter(x => x.id !== gear.id); })} />}
-    {trip && (modal === 'generate' || modal === 'distribute') && <PlanOptions trip={trip} kind={modal === 'generate' ? 'generation' : 'distribution'} close={close} applied={result => {
+    {trip && (modal === 'generate' || modal === 'distribute' || modal === 'gear_only' || modal === 'food_only' || modal === 'food_balance' || modal === 'equipment') && <PlanOptions trip={trip} kind={modal === 'generate' ? 'generation' : modal === 'distribute' ? 'distribution' : modal} close={close} applied={result => {
       applySaved(result);
       setModal(null);
       setToast('Предложение применено и сохранено');

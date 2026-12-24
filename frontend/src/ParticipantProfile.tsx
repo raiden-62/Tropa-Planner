@@ -8,7 +8,7 @@ export type Profile = {
   phone: string; telegram: string; vk: string; metro: string; experience: string;
   contacts: { name: string; phone: string }[];
 };
-const empty: Profile = {
+export const empty: Profile = {
   first_name: '', last_name: '', patronymic: '', birth_date: null, birth_year: null, phone: '', telegram: '', vk: '', metro: '', experience: '', contacts: [],
 };
 const fields = [
@@ -17,7 +17,7 @@ const fields = [
 ] as const;
 
 export function ParticipantProfile({ person, tripId, version, email, editable, onSaved, close }: {
-  person: Participant; tripId: string; version: number; email?: string | null; editable: boolean;
+  person: Pick<Participant, 'id' | 'name' | 'profile'>; tripId: string; version: number; email?: string | null; editable: boolean;
   onSaved: (result: Envelope) => void; close: () => void;
 }) {
   const [profile, setProfile] = useState<Profile>(person.profile ?? empty);
@@ -35,6 +35,27 @@ export function ParticipantProfile({ person, tripId, version, email, editable, o
       } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
     }}>
       <fieldset className="form-fields" disabled={busy}>
+        {editable && <button type="button" className="button secondary" onClick={async ()=>{
+          setBusy(true);setError('');
+          try {
+            const saved=await request<Partial<Profile>>('/profile');
+            if(!Object.keys(saved).length){setError('Сначала заполните данные в разделе «Мой профиль».');return;}
+            if(window.confirm('Заменить контактные данные в этой форме данными из профиля?'))setProfile({...empty,...saved});
+          } catch(e){setError((e as Error).message)} finally{setBusy(false)}
+        }}>Загрузить из моего профиля</button>}
+        <ContactFields profile={profile} setProfile={setProfile} email={email} editable={editable}/>
+        {error && <p role="alert">{error}</p>}
+      </fieldset>
+      <div className="modal-actions"><button type="button" className="button secondary" disabled={busy} onClick={close}>Закрыть</button>
+        {editable && <button className="button primary" disabled={busy}>Сохранить</button>}</div>
+    </form>
+  </Modal>;
+}
+
+export function ContactFields({profile,setProfile,email,editable}: {
+  profile:Profile; setProfile:(value:Profile)=>void; email?:string|null; editable:boolean;
+}) {
+  return <>
         {email && <label>Почта аккаунта <input type="email" value={email} readOnly /></label>}
         {fields.map(([key, label, limit]) => <label key={key}>{label} <input maxLength={limit} value={profile[key]}
           type={key === 'phone' ? 'tel' : 'text'} readOnly={!editable} onChange={e => setProfile({ ...profile, [key]: e.target.value })} /></label>)}
@@ -59,10 +80,5 @@ export function ParticipantProfile({ person, tripId, version, email, editable, o
         {editable && <button className="button secondary" type="button" disabled={profile.contacts.length >= 6} onClick={() => setProfile({
           ...profile, contacts: [...profile.contacts, { name: '', phone: '' }],
         })}>Добавить контакт</button>}
-        {error && <p role="alert">{error}</p>}
-      </fieldset>
-      <div className="modal-actions"><button type="button" className="button secondary" disabled={busy} onClick={close}>Закрыть</button>
-        {editable && <button className="button primary" disabled={busy}>Сохранить</button>}</div>
-    </form>
-  </Modal>;
+  </>;
 }

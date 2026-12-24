@@ -169,6 +169,8 @@ def accept_invitation(data: AcceptInput, user: User = Depends(identity), db: Ses
         trip.distribution_hash = None
         for packing in trip.food_packing.values():
             packing.packed = False
+    from .account import apply_defaults, seed_kit
+    kit = apply_defaults(db, user.id, next(p for p in trip.participants if p.id == participant_id))
     # Lock the trip first, as participant removal does, then claim the invitation.
     persist_trip(db, before, trip, user, "member_joined", "Участник присоединился к походу")
     claimed = db.execute(update(Invitation).where(Invitation.id == invite.id, Invitation.used_by.is_(None), Invitation.revoked.is_(False)).values(used_by=user.id))
@@ -179,6 +181,7 @@ def accept_invitation(data: AcceptInput, user: User = Depends(identity), db: Ses
         details.active_email = None
     member = Membership(trip_id=trip.id, user_id=user.id, participant_id=participant_id, role="member")
     db.add(member)
+    seed_kit(db, trip.id, participant_id, kit)
     try:
         db.commit()
     except IntegrityError:

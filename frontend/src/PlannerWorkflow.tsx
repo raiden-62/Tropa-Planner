@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from './Editors';
-import type { Envelope, Readiness, TripStatus } from './types';
+import type { Envelope, Readiness, TripStatus, View } from './types';
 import { request, weight } from './utils';
 
 type Props = { data: Envelope; disabled: boolean; onChange: (result: Envelope) => void };
@@ -29,7 +29,7 @@ function InlineError({ error }: { error: string }) {
   return error ? <p className="inline-error" role="alert">{error}</p> : null;
 }
 
-export function TripReadiness({ data, onChange, disabled, onDelete }: Props & { onDelete: () => void }) {
+export function TripReadiness({ data, onChange, disabled, onDelete, go }: Props & { go: (v:View, filter?:string)=>void; onDelete: () => void }) {
   const { busy, error, act } = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [title, setTitle] = useState('');
@@ -41,10 +41,23 @@ export function TripReadiness({ data, onChange, disabled, onDelete }: Props & { 
   const setStatus = (next: TripStatus) => { void act(async () => {
     onChange(await request<Envelope>(`/trips/${trip.id}/status`, 'POST', { version: trip.version, status: next }));
   }); };
-  return <section className="panel workflow-panel">
+  const groups = new Map<View,string[]>();
+  for (const issue of check?.blockers ?? []) {
+    const target: View = /анкет/i.test(issue) ? 'participants' : /фасов/i.test(issue) ? 'food' :
+      /меню|пищев|блюд/i.test(issue) ? 'food' : /переносчик|распредел/i.test(issue) ? 'balance' :
+      /аптеч/i.test(issue) ? 'first-aid' : /ремнабор/i.test(issue) ? 'repair' : 'gear';
+    groups.set(target,[...(groups.get(target)??[]),issue]);
+  }
+  const labels: Partial<Record<View,string>> = {participants:'Анкеты группы',food:'Питание', gear:'Снаряжение', balance:'Распределение',repair:'Ремнабор','first-aid':'Аптечка'};
+  return <section className="panel workflow-panel departure">
     <div className="section-heading"><h2>Готовность похода</h2><span className="count-badge">{statusNames[status]}</span></div>
-    {!disabled && check && <><p>Задач выполнено: {check.total - check.incomplete} из {check.total}</p>
-      {status !== 'archived' && check.blockers.length > 0 && <ul>{check.blockers.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+    {!disabled && check && <><button className="completion" onClick={()=>go('preparation')}><span>Выполнено задач</span><strong>{check.total-check.incomplete} из {check.total}</strong>
+      <progress value={check.total-check.incomplete} max={check.total||1}/></button>
+      {status !== 'archived' && Array.from(groups,([target,issues])=><div className="issue-row" key={target}>
+        <details><summary>{labels[target]} · {issues.length}</summary><ul>{issues.map(issue=><li key={issue}>{issue}</li>)}</ul></details>
+        <button onClick={()=>go(target,target==='food' && issues.every(i=>/фасов/i.test(i))?'Фасовка':'')}>Открыть</button>
+      </div>)}
+      {!groups.size && check.incomplete>0 && <p>Осталось выполнить задачи группы в разделе «Подготовка».</p>}
     </>}
     {disabled && <p>Сохраните изменения, чтобы обновить проверку готовности.</p>}
     <InlineError error={error} />
@@ -52,9 +65,11 @@ export function TripReadiness({ data, onChange, disabled, onDelete }: Props & { 
       {status === 'archived' ? <button className="button primary" disabled={busy || disabled} onClick={() => setStatus('preparation')}>Вернуть в подготовку</button> : <>
         {status === 'preparation' && <button className="button primary" disabled={busy || disabled || !check?.can_finalize} onClick={() => setStatus('finalized')}>Зафиксировать план</button>}
         {status === 'finalized' && <button className="button primary" disabled={busy || disabled || !check?.can_depart} onClick={() => setStatus('ready')}>Готов к выходу</button>}
-        <button className="button secondary" disabled={busy || disabled} onClick={() => setStatus('archived')}>Архивировать</button>
+
       </>}
-      <button className="button secondary danger" disabled={busy || disabled} onClick={() => { setTitle(''); setConfirmDelete(true); }}>Удалить поход</button>
+      <details className="manage-trip"><summary>Управление походом</summary>
+      {status !== 'archived' && <button className="button secondary" disabled={busy || disabled} onClick={() => setStatus('archived')}>Архивировать</button>}
+      <button className="button secondary danger" disabled={busy || disabled} onClick={() => { setTitle(''); setConfirmDelete(true); }}>Удалить поход</button></details>
     </div>}
     {confirmDelete && <Modal title="Удалить поход?" close={() => { if (!busy) setConfirmDelete(false); }}>
       <form onSubmit={e => { e.preventDefault(); if (title === trip.title) void act(async () => {
@@ -92,7 +107,12 @@ export function PersonalTasks({ data, onChange, disabled }: Props) {
     return () => { active = false; };
   }, [path, data.trip.version, retry]);
   const mine = data.access.participant_id;
-  const tasks = loaded?.tasks.filter(task => mode === 'all' || task.assignee === mine) ?? [];
+  const [query, search] = useState('');
+  const [kind, select] = useState('');
+  const [pending, hideDone] = useState(true);
+  const scope = loaded?.tasks.filter(task => mode === 'all' || task.assignee === mine) ?? [];
+  const tasks = scope.filter(t=>(!pending || !t.done) && (!kind || kind===t.kind) &&
+    [t.title,t.assignee_name || 'Без исполнителя'].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const assigned = data.cargo.filter(row => data.trip.assignments[row.id] === mine);
   const ownTotal = assigned.reduce((sum, row) => sum + (row.weight_g ?? 0), 0);
   return <section className="panel workflow-panel">
@@ -108,8 +128,15 @@ export function PersonalTasks({ data, onChange, disabled }: Props) {
         {!!row.uses?.length && <ul>{row.uses.map((use, index) => <li key={index}>День {use.day}, {use.meal} · {weight(use.grams)}</li>)}</ul>}
       </li>)}</ul> : <p>Переносимых вещей пока нет.</p>}
     </details>}
+    <div className="task-tools">
+      <input type="search" aria-label="Поиск задач" placeholder="Вещь, продукт или имя" value={query} onChange={e=>search(e.target.value)}/>
+      <select aria-label="Вид задачи" value={kind} onChange={e=>select(e.target.value)}><option value="">Все действия</option>
+        {Object.entries(taskNames).map(([id,title])=><option key={id} value={id}>{title} · {scope.filter(t=>t.kind===id && (!pending||!t.done)).length}</option>)}</select>
+      <label><input type="checkbox" checked={pending} onChange={e=>hideDone(e.target.checked)}/> Только невыполненные</label>
+      <span aria-live="polite">Показано {tasks.length} из {scope.length}</span>
+    </div>
     {!loaded && !loadError && <p role="status">Загружаем задачи…</p>}
-    {loaded && !tasks.length && <p>В этом списке пока нет задач.</p>}
+    {loaded && !tasks.length && <p>Нет задач по выбранным условиям.</p>}
     {!!tasks.length && <ul className="workflow-list">{tasks.map(task => <li key={task.id}>
       <label><input type="checkbox" checked={task.done} disabled={disabled || busy || !task.can_update || loaded?.version !== data.trip.version} onChange={e => {
         const done = e.target.checked;

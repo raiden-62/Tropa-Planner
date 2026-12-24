@@ -28,13 +28,32 @@ function Actions({ close, busy, text = 'Готово' }: { close: () => void; bu
   return <div className="modal-actions"><button className="button secondary" type="button" onClick={close} disabled={busy}>Отмена</button><button className="button primary" disabled={busy}>{busy ? 'Подождите…' : text}</button></div>;
 }
 
-export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | null; close: () => void; submit: (trip: Trip) => void; busy: boolean; error?: string }) {
+function summerEnd(start: string) {
+  return start ? new Date(Date.parse(start) + 2 * 86400000).toISOString().slice(0, 10) : '';
+}
+
+export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | null; close: () => void; submit: (trip: Trip, base?: boolean) => void; busy: boolean; error?: string }) {
+  const [baseTrip, setBaseTrip] = useState(!trip);
+  const today = new Date().toISOString().slice(0, 10);
+  const year = Number(today.slice(0, 4)) + (today.slice(5) > '08-29' ? 1 : 0);
+  const start = today.slice(5) >= '06-01' && today.slice(5) <= '08-29' ? today : year + '-07-16';
   const [draft, set] = useState<Trip>(() => trip ? structuredClone(trip) : {
-    schema_version: 2, id: uid(), version: 0, title: '', region: '', start_date: new Date().toISOString().slice(0, 10), end_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+    schema_version: 2, id: uid(), version: 0, title: 'Летний поход · 3 дня', region: '',
+    start_date:start, end_date:summerEnd(start), season:'summer', overnights:2, hot_meals:'breakfast_dinner',
     notes: '', participants: [{ id: uid(), name: 'Организатор', role: 'Организатор', base_weight_g: 6000, gender: 'unspecified', load_factor: 1, exclusions: [] }],
     meals: [], gear: [], assignments: {}, locked_ids: [], distribution_hash: null, food_packing: {},
   });
   const [validation, setValidation] = useState('');
+  const other = useRef<Trip | null>(null);
+  function chooseTemplate(base: boolean) {
+    if (base === baseTrip) return;
+    const next = other.current ?? {...draft, title:'', region:'', start_date:today, end_date:summerEnd(today),
+      season: 'unspecified' as const, overnights:null, hot_meals:'all' as const, conditions:'', notes:'', route_url:null};
+    other.current = draft;
+    set(next);
+    setBaseTrip(base);
+    setValidation('');
+  }
   const [shiftStages, setShiftStages] = useState(true);
   return <Modal title={trip ? 'Настройки похода' : 'Новый поход'} close={close}>
     <form onSubmit={e => {
@@ -55,23 +74,36 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
           ...stage, start_date: shift(stage.start_date), end_date: shift(stage.end_date),
         }));
       }
-      submit(resized);
+      submit(resized, baseTrip);
     }}>
       <fieldset disabled={busy} className="form-fields">
-        <label>Название<input autoFocus required maxLength={120} value={draft.title} onChange={e => set({ ...draft, title: e.target.value })} placeholder="Например, выходные на Ладоге" /></label>
+        {!trip && <>
+          <div className="segmented" aria-label="Способ создания">
+            {[true,false].map(base => <button key={String(base)} type="button" aria-pressed={base === baseTrip}
+              className={base === baseTrip ? 'selected' : ''} onClick={() => chooseTemplate(base)}>
+              {base ? 'По шаблону' : 'С нуля'}</button>)}
+          </div>
+          <p className="form-help">{baseTrip
+            ? 'Лето · 3 дня · 7 человек. Уже есть меню, палатки, кухня, аптечка, ремнабор и распределение груза. Всё можно изменить после создания.'
+            : 'Начните с названия и дат. Участников, снаряжение и меню можно добавить позже.'}</p>
+        </>}
+        <label>Название<input autoFocus required maxLength={120} value={draft.title} onChange={e => set({ ...draft, title: e.target.value })} placeholder="Например, летний поход" /></label>
         <label>Район похода<input maxLength={160} value={draft.region} onChange={e => set({ ...draft, region: e.target.value })} placeholder="Где будем идти" /></label>
-        <div className="form-row"><label>Начало<input required type="date" value={draft.start_date} onChange={e => set({ ...draft, start_date: e.target.value })} /></label><label>Окончание<input required type="date" value={draft.end_date} onChange={e => set({ ...draft, end_date: e.target.value })} /></label></div>
+        <div className="form-row"><label>Начало<input required type="date" value={draft.start_date} onChange={e => set({ ...draft, start_date: e.target.value, end_date: baseTrip ? summerEnd(e.target.value) : draft.end_date })} /></label><label>Окончание<input readOnly={baseTrip} required type="date" value={draft.end_date} onChange={e => set({ ...draft, end_date: e.target.value })} /></label></div>
         {trip && draft.start_date !== trip.start_date && <label className="choice"><input type="checkbox" checked={shiftStages} onChange={e => setShiftStages(e.target.checked)} />Сдвинуть даты этапов вместе с меню</label>}
+        <details open={!!trip}><summary style={{cursor:'pointer', fontWeight:600}}>Условия, маршрут и заметки</summary>
+        <div className="form-fields">
         <div className="form-row">
-          <label>Ночёвки<input type="number" min={0} max={29} step={1} placeholder="По длительности похода" value={draft.overnights ?? ''} onChange={e => set({ ...draft, overnights: e.target.value === '' ? null : Number(e.target.value) })} /></label>
-          <label>Сезон<select value={draft.season ?? 'unspecified'} onChange={e => set({ ...draft, season: e.target.value as Season })}><option value="unspecified">Не указан</option><option value="spring">Весна</option><option value="summer">Лето</option><option value="autumn">Осень</option><option value="winter">Зима</option></select></label>
+          <label>Ночёвки<input readOnly={baseTrip} type="number" min={0} max={29} step={1} placeholder="По длительности похода" value={draft.overnights ?? ''} onChange={e => set({ ...draft, overnights: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+          <label>Сезон<select disabled={baseTrip} value={draft.season ?? 'unspecified'} onChange={e => set({ ...draft, season: e.target.value as Season })}><option value="unspecified">Не указан</option><option value="spring">Весна</option><option value="summer">Лето</option><option value="autumn">Осень</option><option value="winter">Зима</option></select></label>
         </div>
-        <label>Горячее питание<select value={draft.hot_meals ?? 'all'} onChange={e => set({ ...draft, hot_meals: e.target.value as HotMeals })}><option value="all">Любые приёмы пищи</option><option value="breakfast_dinner">Завтрак и ужин</option><option value="none">Без приготовления</option></select></label>
+        <label>Горячее питание<select disabled={baseTrip} value={draft.hot_meals ?? 'all'} onChange={e => set({ ...draft, hot_meals: e.target.value as HotMeals })}><option value="all">Любые приёмы пищи</option><option value="breakfast_dinner">Завтрак и ужин</option><option value="none">Без приготовления</option></select></label>
         <label>Ожидаемые условия<textarea rows={2} maxLength={1000} value={draft.conditions ?? ''} onChange={e => set({ ...draft, conditions: e.target.value })} /></label>
         <label>Ссылка на маршрут<input type="url" maxLength={2083} value={draft.route_url ?? ''} onChange={e => set({ ...draft, route_url: e.target.value || null })} /></label>
         <label>Заметка<textarea rows={3} maxLength={2000} value={draft.notes} onChange={e => set({ ...draft, notes: e.target.value })} placeholder="Особенности маршрута и подготовки" /></label>
         <label>Смещение от UTC, минут<input type="number" min={-720} max={840} value={draft.utc_offset_minutes ?? 180}
           onChange={e => set({ ...draft, utc_offset_minutes: Number(e.target.value) })} /></label>
+        </div></details>
         {trip && <p className="form-help">При сокращении периода меню и связанные назначения остаются в резерве. При расширении прежние дни восстанавливаются.</p>}
         {(validation || error) && <p className="inline-error" role="alert">{validation || error}</p>}
       </fieldset><Actions close={close} busy={busy} text={trip ? 'Применить' : 'Создать поход'} />

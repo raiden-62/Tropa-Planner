@@ -65,7 +65,7 @@ export function FoodSurvey({ answers, update, onProgress, onEditorActive }: {
   const [filter, setFilter] = useState<Filters>('all');
   const [closed, setClosed] = useState<string[]>([]);
   const [selected, setSelected] = useState('');
-  const [listed, setListed] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [listed, setListed] = useState(false);
   const allQuestions = sections.flatMap(current => current.questions);
   const total = allQuestions.length;
   const answeredCount = allQuestions.filter(question => answered(answers[question.id], question.kind)).length;

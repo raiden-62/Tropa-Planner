@@ -13,7 +13,7 @@ from .itinerary import itinerary_report
 from .workflow_state import readiness
 
 Section = Literal["food", "equipment", "repair", "first_aid", "distribution"]
-Duty = Literal["food_lead", "equipment_lead", "repair_lead", "medic"]
+Duty = Literal["food_lead", "equipment_lead", "repair_lead", "medic", "finance"]
 SECTION_NAMES = {
     "food": "питание",
     "equipment": "снаряжение и топливо",
@@ -58,7 +58,7 @@ def permissions_for(db: Session, member: Membership) -> set[str]:
         sections.update(settings.grants)
         sections.update(DUTY_SECTIONS[duty] for duty in settings.duties if duty in DUTY_SECTIONS)
         if "equipment_lead" in settings.duties:
-            sections.add("repair")
+            sections.add("distribution")
     return sections
 
 
@@ -72,7 +72,7 @@ def require_permission(db: Session, member: Membership, section: Section):
 
 def can_view_other_questionnaires(db: Session, member: Membership) -> bool:
     settings = db.get(MemberAccess, (member.trip_id, member.user_id))
-    return settings is not None and "food_lead" in settings.duties
+    return member.role == "organizer" or settings is not None and "food_lead" in settings.duties
 
 
 def preserve_redacted_profiles(member: Membership, before: Trip, submitted: Trip):
@@ -125,6 +125,9 @@ def envelope(trip: Trip, member: Membership, db: Session, projection=None):
 
     result["outings"] = outing_context(db, member.trip_id)
     result["access"] = {"role": member.role, "participant_id": member.participant_id, "can_edit": member.role == "organizer"}
+    assignment = db.get(MemberAccess, (member.trip_id, member.user_id))
+    if assignment and assignment.duties:
+        result["access"]["duties"] = assignment.duties
     sections = permissions_for(db, member)
     if sections:
         result["access"]["permissions"] = sorted(sections)
@@ -138,6 +141,7 @@ def envelope(trip: Trip, member: Membership, db: Session, projection=None):
     # A saved projection is shared between requests. Redact copies of its rows.
     participants = [person.copy() for person in base["trip"]["participants"]]
     result["trip"] = {**base["trip"], "participants": participants}
+    result["trip"].pop("medical_questions", None)
     for person in participants:
         if member.role != "organizer" and person["id"] != member.participant_id:
             person.pop("profile", None)

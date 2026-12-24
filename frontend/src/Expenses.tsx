@@ -16,10 +16,9 @@ const timestamp = (date: Date) => date.toLocaleTimeString('ru-RU', { hour: '2-di
 
 export function Expenses({ data, onPending, initialDrafts }: Props) {
   const [all, setAll] = useState(false);
-  const [tab, setTab] = useState<'purchases' | 'balances'>('purchases');
+  const [tab, setTab] = useState<'purchases' | 'balances' | 'transfers'>('purchases');
   const [charges, setCharges] = useState(false);
   const [draftsOnly, setDraftsOnly] = useState(initialDrafts);
-  const [phoneGrid, setPhoneGrid] = useState(false);
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [pending, setPending] = useState<ExpenseChange[]>([]);
   const [undo, setUndo] = useState<ExpenseChange[] | null>(null);
@@ -32,7 +31,7 @@ export function Expenses({ data, onPending, initialDrafts }: Props) {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [conflict, setConflict] = useState<{ latest: Ledger; conflicts: CellConflict[]; edits: CellEdit[] } | null>(null);
   const path = `/trips/${data.trip.id}/expenses`;
-  const organizer = data.access.role === 'organizer';
+  const organizer = data.access.role === 'organizer' || !!data.access.duties?.includes('finance');
   const ownId = data.access.participant_id;
   const canEdit = ledger?.can_add === true && !all && !data.outings?.archived;
   const unsaved = pending.length > 0 || !!draft || editing;
@@ -138,6 +137,7 @@ export function Expenses({ data, onPending, initialDrafts }: Props) {
       <div className="segmented" aria-label="Вкладки расходов">
         <button aria-pressed={tab === 'purchases'} className={tab === 'purchases' ? 'selected' : ''} disabled={editing} onClick={() => setTab('purchases')}>Покупки</button>
         <button aria-pressed={tab === 'balances'} className={tab === 'balances' ? 'selected' : ''} disabled={editing} onClick={() => setTab('balances')}>Балансы</button>
+        <button className={tab === 'transfers' ? 'selected' : ''} disabled={editing} onClick={() => setTab('transfers')}>Кто кому переводит</button>
       </div>
       <label><input type="checkbox" checked={all} disabled={unsaved || busy} onChange={event => {
         setAll(event.target.checked); setLedger(null); setError(''); setSelectedId('');
@@ -164,13 +164,12 @@ export function Expenses({ data, onPending, initialDrafts }: Props) {
           <option value="shares">Доли</option><option value="money">Начислено, ₽</option>
         </select></label>
         <label><input type="checkbox" checked={draftsOnly} disabled={editing} onChange={event => setDraftsOnly(event.target.checked)} /> Только черновики</label>
-        <button className="button secondary expense-workspace__phone" onClick={() => setPhoneGrid(old => !old)}>{phoneGrid ? 'Журнал' : 'Таблица'}</button>
         {canEdit && selected?.can_edit && <div className="expense-workspace__desktop-actions">
           <button className="button secondary" disabled={busy || unsaved} onClick={() => { setError(''); setDraft(selected); }}>Карточка покупки</button>{' '}
           <button className="button secondary" disabled={busy || unsaved} onClick={() => { void remove(selected); }}>Удалить покупку</button>
         </div>}
       </div>
-      <div className={phoneGrid ? '' : 'expense-workspace__desktop'}>
+      <div>
         <EditableGrid label="Покупки" groups={groups} columns={columns} rowLabel={row => row.title || 'Черновик'}
           onSelectRow={setSelectedId} onEditorActive={setEditing} emptyText={draftsOnly ? 'Черновиков пока нет.' : 'Расходов пока нет.'}
           onUndo={undo && !busy ? () => { setPending(undo); setUndo(null); setError(''); } : undefined}
@@ -181,14 +180,8 @@ export function Expenses({ data, onPending, initialDrafts }: Props) {
             setError('');
           }} />
       </div>
-      {!phoneGrid && <ul className="expense-workspace__phone workflow-list" aria-label="Журнал покупок">
-        {rows.map(row => <li key={expenseRowId(row)}>
-          <div><strong>{row.title || 'Черновик'}</strong><small>{row.date ?? 'Без даты'} · {money(row.amount)} · {row.posted ? 'Проведено' : 'Черновик'}</small></div>
-          {canEdit && row.can_edit && <button className="button secondary" disabled={busy || unsaved}
-            onClick={() => { setError(''); setDraft(row); }}>Открыть</button>}
-        </li>)}
-      </ul>}
     </>}
+    {preview && tab === 'transfers' && <Transfers rows={Object.values(preview.balances)} />}
     {preview && tab === 'balances' && <div className="table-scroll"><table>
       <thead><tr><th>Участник</th><th>Оплата</th><th>Начислено</th><th>Баланс</th></tr></thead>
       <tbody>{Object.entries(preview.balances).map(([id, row]) => <tr key={id}><td>{row.name}</td>
@@ -227,4 +220,21 @@ export function Expenses({ data, onPending, initialDrafts }: Props) {
       </form>
     </Modal>}
   </section>;
+}
+
+function Transfers({rows}: {rows: {name:string; balance:number}[]}) {
+  const receivers = rows.filter(r => r.balance > 0).map(r => ({...r}));
+  const transfers = [];
+  for (const payer of rows) {
+    let debt = -payer.balance;
+    for (const receiver of receivers) {
+      const amount = Math.min(debt, receiver.balance);
+      if (amount <= 0) continue;
+      transfers.push(<tr key={transfers.length}><td>{payer.name}</td><td>{receiver.name}</td><td>{money(amount)}</td></tr>);
+      debt -= amount;
+      receiver.balance -= amount;
+    }
+  }
+  return transfers.length ? <div className="table-scroll"><table><thead><tr><th>Отправитель</th><th>Получатель</th><th>Сумма</th></tr></thead>
+    <tbody>{transfers}</tbody></table></div> : <p>Все рассчитались.</p>;
 }

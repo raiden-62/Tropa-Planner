@@ -7,7 +7,7 @@ import type { CellAddress, CellEdit, GridColumn, GridIssue, GridRow } from './gr
 import './grid.css';
 
 type Selection = { anchor: CellAddress; focus: CellAddress };
-type Editor = { cell: CellAddress; text: string; mobile: boolean };
+type Editor = { cell: CellAddress; text: string };
 type RowGroup<Row> = { id: string; label?: string; rows: Row[]; collapsed?: boolean };
 type Props<Row> = {
   label: string;
@@ -45,7 +45,6 @@ export function EditableGrid<Row extends GridRow>({
   const mouseAnchor = useRef<CellAddress | null>(null);
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null);
   const nextFocus = useRef<CellAddress | null>(null);
-  const mobileDialog = useRef<HTMLDialogElement>(null);
   const descriptionId = useId();
   const editorId = useId();
   const rows = groups.flatMap(group => group.collapsed ? [] : group.rows);
@@ -112,13 +111,10 @@ export function EditableGrid<Row extends GridRow>({
   const openCellKey = editor && editorPosition ? cellKey(editor.cell) : null;
   useLayoutEffect(() => {
     if (!openCellKey) return;
-    const dialog = mobileDialog.current;
-    if (dialog && !dialog.open) dialog.showModal();
     inputRef.current?.focus();
     if (inputRef.current instanceof HTMLInputElement || inputRef.current instanceof HTMLTextAreaElement) {
       inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
     }
-    return () => { if (dialog?.open) dialog.close(); };
   }, [openCellKey]);
 
   function select(cell: CellAddress, extend = false) {
@@ -156,7 +152,7 @@ export function EditableGrid<Row extends GridRow>({
     setSelected({ anchor: cell, focus: cell });
     const raw = column.value(row);
     const value = column.inputText?.(raw, row) ?? (column.editor === 'choice' ? String(raw ?? '') : cellText(column, row));
-    setEditor({ cell, text: initial ?? value, mobile: window.matchMedia('(max-width: 767px)').matches });
+    setEditor({ cell, text: initial ?? value });
   }
 
   function closeEditor(destination?: CellAddress) {
@@ -253,7 +249,7 @@ export function EditableGrid<Row extends GridRow>({
     setColumnWidths(previous => ({ ...previous, [id]: Math.max(80, Math.min(600, width)) }));
   }
 
-  function editorForm(mobile: boolean) {
+  function editorForm() {
     if (!editor || !editorPosition) return null;
     const column = columns[editorPosition.column];
     const row = rows[editorPosition.row];
@@ -262,13 +258,13 @@ export function EditableGrid<Row extends GridRow>({
     if (column.editor === 'date') {
       try { calendarDate = gridDate(editor.text) ?? ''; } catch { /* The text field can hold an unfinished date. */ }
     }
-    const accept = (up = false) => confirmEditor(offsetCell(editorPosition.row + (mobile ? 0 : up ? -1 : 1), editorPosition.column));
+    const accept = (up = false) => confirmEditor(offsetCell(editorPosition.row + (up ? -1 : 1), editorPosition.column));
     return <div className={`work-grid__editor${column.editor === 'multiline' ? ' work-grid__editor--multiline' : ''}`} onPointerDown={event => event.stopPropagation()} onKeyDown={event => {
       if (event.key === 'Escape') {
         event.preventDefault();
         setIssues([]);
         closeEditor();
-      } else if (event.key === 'Tab' && !mobile) {
+      } else if (event.key === 'Tab') {
         const toDatePicker = column.editor === 'date' && !event.shiftKey && event.target === inputRef.current;
         const fromDatePicker = column.editor === 'date' && event.shiftKey && event.target instanceof HTMLInputElement && event.target.type === 'date';
         if (!toDatePicker && !fromDatePicker) {
@@ -282,7 +278,7 @@ export function EditableGrid<Row extends GridRow>({
       }
       event.stopPropagation();
     }}>
-      <label id={mobile ? editorId : undefined} htmlFor={`${editorId}-field`} className={mobile ? undefined : 'sr-only'}>{title}</label>
+      <label htmlFor={`${editorId}-field`} className="sr-only">{title}</label>
       {column.editor === 'choice' ?
         <select ref={node => { inputRef.current = node; }} id={`${editorId}-field`} value={editor.text}
           onChange={event => setEditor({ ...editor, text: event.target.value })}>
@@ -300,9 +296,7 @@ export function EditableGrid<Row extends GridRow>({
       {column.options && column.editor !== 'choice' && <datalist id={`${editorId}-options`}>
         {column.options(row).map(option => <option value={option.value} key={option.value} />)}
       </datalist>}
-      {mobile && issues.length > 0 && <p role="alert">{issues[0].message}</p>}
-      <button className="work-grid__confirm" type="button" aria-label="Готово" onClick={() => accept()}>{mobile ? 'Готово' : '✓'}</button>
-      {mobile && <button className="button secondary" type="button" onClick={() => { setIssues([]); closeEditor(); }}>Отмена</button>}
+      <button className="work-grid__confirm" type="button" aria-label="Готово" onClick={() => accept()}>✓</button>
     </div>;
   }
 
@@ -389,7 +383,7 @@ export function EditableGrid<Row extends GridRow>({
                   }
                 }}
                 onDoubleClick={() => { if (!editor) startEditor(cell); }}>
-                {editor && openCellKey === key && !editor.mobile ? editorForm(false)
+                {editor && openCellKey === key ? editorForm()
                   : column.quickToggle && editable(column, row) ? <button className="work-grid__toggle" type="button" tabIndex={-1}
                     aria-label={`${rowLabel(row)}, ${column.label}`} aria-pressed={column.value(row) === true}
                     onClick={event => { event.stopPropagation(); select(cell); startEditor(cell); }}>
@@ -404,7 +398,5 @@ export function EditableGrid<Row extends GridRow>({
       </table>
     </div>
     {summary && <div className="work-grid__summary">{summary}</div>}
-    {editor?.mobile && editorPosition && <dialog className="work-grid__sheet" ref={mobileDialog} aria-labelledby={editorId}
-      onCancel={event => { event.preventDefault(); setIssues([]); closeEditor(); }}>{editorForm(true)}</dialog>}
   </section>;
 }

@@ -371,7 +371,13 @@ export default function EquipmentPlanning({ trip, report, edit, participantId, c
     {panel === 'sets' && <section className="panel equipment-panel">
       <div className="equipment-actions"><h3>{kitCategory ?? 'Палатки, ремнаборы и аптечки'}</h3>{setCategories.filter(category => (!kitCategory || category === kitCategory) && canEditCategory(category)).map(category =>
         <button className="button secondary" key={category} disabled={groups.length >= 80} onClick={() => addSet(category)}>Добавить · {category === 'Лагерь' ? 'Палатка' : category}</button>)}</div>
-      {!groups.some(group => !kitCategory || group.category === kitCategory) && <p>Комплекты пока отсутствуют.</p>}
+      {kitCategory && trip.gear.filter(g=>g.category===kitCategory && !g.equipment?.set_id).map(g=>
+        <div className="equipment-actions" key={g.id}>
+          <div><strong>{g.name}</strong> · {weight(g.weight_g)} · {trip.participants.find(p=>p.id===trip.assignments['gear_'+g.id])?.name ?? 'Без назначения'}
+          <p>В общем грузе одной позицией. Состав не расписан.</p></div>
+          {canEditCategory(g.category) && <button className="button secondary" onClick={()=>setEditor({kind:'details',value:g})}>Характеристики</button>}
+        </div>)}
+      {!groups.some(group => !kitCategory || group.category === kitCategory) && <p>{kitCategory ? 'Комплектов с перечнем содержимого пока нет.' : 'Комплекты пока отсутствуют.'}</p>}
       {kitCategory ? groups.filter(group => group.category === kitCategory).map(group => <section key={group.id} className="workflow-panel">
         <div className="equipment-actions"><h3>{group.name}</h3>
           {canEditCategory(group.category) && <button className="button secondary" onClick={() => setEditor({ kind: 'set', value: group })}>Параметры комплекта</button>}

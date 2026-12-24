@@ -6,5 +6,5 @@
 .access-notice{padding:12px 16px;background:#edf3e5;border:1px solid #dfe8d4;border-radius:6px;font-size:12px;line-height:1.7;margin-bottom:22px;color:#617a4e}
 .invitation-list{padding:0 27px 24px;display:flex;flex-direction:column;gap:12px}.invitation-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid #e6ecdc;font-size:13px}.invitation-list small{display:block;margin-top:6px;color:#748168;font-size:11px;line-height:1.7}
 .loading-panel>p{max-width:420px;line-height:1.8;margin:12px 0 20px}.form-fields input[readonly]{background:#f0f3eb;color:#748168}
-@media(max-width:600px){.topbar-end{gap:8px}.topbar-end .button{padding:8px;font-size:11px}.toolbar-info{flex-wrap:wrap;gap:8px}.invitation-list>div{align-items:flex-start}.auth-page{padding:14px}}
+
 @media print{.account-controls,.access-notice,.diet-tags{display:none!important}}

@@ -27,9 +27,14 @@ def check_plan_edits(db, member, before, after):
         raise HTTPException(422, "Состояние похода меняется через действия на странице подготовки.")
     preserve_redacted_profiles(member, before, after)
     # Tasks and each participant's completion are maintained through their own actions.
+    after.medical_questions = before.medical_questions
     after.todos = before.todos
     after.calendar = before.calendar
     if member.role == "organizer":
+        original = {p.id: p for p in before.participants}
+        for p in after.participants:
+            if p.id != member.participant_id and p.id in original and p.model_dump(exclude={"role"}) != original[p.id].model_dump(exclude={"role"}):
+                raise HTTPException(403, "У другого участника можно изменить только должность.")
         return
     rights = permissions_for(db, member)
     previous = before.model_dump()

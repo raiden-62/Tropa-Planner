@@ -88,7 +88,7 @@ class AuthAttempt(Base):
     started_at = Column(DateTime(timezone=True), nullable=False)
 
 
-LATEST_SCHEMA = 7
+LATEST_SCHEMA = 9
 
 
 def migrate(engine):
@@ -109,6 +109,8 @@ def migrate(engine):
         (5, (MedicalRecord,)),
         (6, (KitRecord,)),
         (7, (InvitationDetails,)),
+        (8, (AccountProfile,)),
+        (9, (AccountPack,)),
     )
     with engine.begin() as connection:
         SchemaMigration.__table__.create(connection, checkfirst=True)
@@ -118,3 +120,16 @@ def migrate(engine):
                     Base.metadata.create_all(connection, tables=[model.__table__ for model in models])
                     db.add(SchemaMigration(version=version, applied_at=datetime.now(timezone.utc)))
                     db.flush()
+
+
+class AccountProfile(Base):
+    __tablename__ = "account_profiles"
+    user_id = Column(String(80), ForeignKey("users.id"), primary_key=True)
+    payload = Column(JSON, nullable=False)
+
+
+class AccountPack(Base):
+    __tablename__ = "account_packs"
+    user_id = Column(String(80), ForeignKey("users.id"), primary_key=True)
+    version = Column(Integer, nullable=False)
+    payload = Column(JSON, nullable=False)

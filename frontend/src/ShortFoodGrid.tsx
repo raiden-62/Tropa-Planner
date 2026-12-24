@@ -26,11 +26,10 @@ export function ShortFoodGrid({ trip, products, canEdit, canBalance, edit, openM
   const people = trip.participants.map((person, index) => ({ value: person.id,
     label: trip.participants.filter(other => other.name === person.name).length > 1 ? `${person.name} · №${index + 1}` : person.name,
   }));
-  const narrow = window.matchMedia('(max-width: 767px)').matches;
   const catalog = new Map(products.map(product => [foodProductKey(product.name), product]));
   const columns: GridColumn<Row>[] = [
-    { id: 'meal', label: 'Приём пищи', width: 125, pinned: !narrow, value: row => row.meal?.kind ?? 'На выезд' },
-    { id: 'product', label: 'Продукт', width: narrow ? 145 : 205, pinned: true, value: row => row.product,
+    { id: 'meal', label: 'Приём пищи', width: 125, pinned: true, value: row => row.meal?.kind ?? 'На выезд' },
+    { id: 'product', label: 'Продукт', width: 205, pinned: true, value: row => row.product,
       canEdit: row => canEdit && !!row.item, options: () => products.map(product => ({ value: product.name, label: product.name })),
       parse: text => {
         const value = text.trim();

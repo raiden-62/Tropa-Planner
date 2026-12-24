@@ -29,8 +29,3 @@
 .trip-calendar__agenda section { display: grid; justify-items: start; gap: 4px; padding: 10px; border: 1px solid #dce4df; border-radius: 8px; }
 .trip-calendar__agenda h2 { margin: 0; font-size: 15px; }
 .trip-calendar__agenda .trip-calendar__event { margin: 0; white-space: normal; }
-@media (max-width: 767px) {
-  .trip-calendar__day, .trip-calendar__event { min-height: 44px; }
-  .trip-calendar__controls { gap: 6px; }
-  .trip-calendar__controls .button { margin-left: 0; }
-}

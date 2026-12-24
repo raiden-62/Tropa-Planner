@@ -17,5 +17,5 @@
 .equipment-parts{display:grid;gap:8px}
 .equipment-part{display:grid;gap:8px}
 .form-fields .equipment-check{display:flex;flex-direction:row;align-items:center;gap:6px}
-@media(max-width:540px){.equipment-panel{padding:14px}.equipment-actions .button{font-size:12px}.equipment-tabs button{font-size:11px}}
+
 @media print{.equipment-planning button,.equipment-tabs{display:none!important}.equipment-panel{padding:8px}}

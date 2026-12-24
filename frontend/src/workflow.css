@@ -20,7 +20,7 @@
 .export-sheet { padding: 24px; color: #172019; }
 .export-sheet table { width: 100%; border-collapse: collapse; }
 .export-sheet td, .export-sheet th { border-bottom: 1px solid #b1b8aa; text-align: left; padding: 7px; }
-@media (max-width: 480px) { .workflow-form .form-row { grid-template-columns: minmax(0, 1fr); } }
+
 @media (max-height: 850px) { .sidebar-note { display: none; } }
 @media print {
   body:has(.export-sheet) .app-shell { display: block !important; }

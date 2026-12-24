@@ -44,6 +44,8 @@ class Ticket(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     status: Literal["unknown", "planned", "bought", "unneeded"] = "unknown"
     note: str = Field(default="", max_length=500)
+    carriage: str = Field(default="", pattern=r"^(?:0*[1-9][0-9]*)?$", max_length=3)
+    seat: str = Field(default="", pattern=r"^(?:0*[1-9][0-9]*)?$", max_length=3)
 
 
 class Tickets(BaseModel):

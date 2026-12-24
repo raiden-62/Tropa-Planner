@@ -14,7 +14,7 @@ function DemoSignIn({ authenticated, accounts, reconnect = false }: {
   const [passwordLogin, setPasswordLogin] = useState(false);
   if (!accounts.length) return null;
   return <section className="form-fields demo-sign-in" aria-label="Демонстрационные аккаунты">
-    {!reconnect && <><h2>Учебный режим</h2><p>Откройте готовые походы с меню, снаряжением и назначениями.</p></>}
+    {!reconnect && <><h2>Учебный режим</h2><p>Летний поход на три дня. Выберите участника группы.</p></>}
     {error && <p className="inline-error" role="alert">{error}</p>}
     {!passwordLogin && accounts.map(account => <button key={account.id} className="button secondary" disabled={busy} onClick={async () => {
       setBusy(true);

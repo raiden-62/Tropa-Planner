@@ -8,7 +8,8 @@ type InviteList = { invitations: Invite[]; linked_participant_ids: string[] };
 
 export function Invitations({ trip, disabled }: { trip: Trip; disabled: boolean }) {
   const [data, setData] = useState<InviteList>({ invitations: [], linked_participant_ids: [] });
-  const [participantId, setParticipantId] = useState('');
+  const [participantId, setParticipantId] = useState<string | null>(null);
+  const free = trip.participants.filter(p => !data.linked_participant_ids.includes(p.id));
   const [email, setEmail] = useState('');
   const [recipient, setRecipient] = useState<string | null>(null);
   const [link, setLink] = useState('');
@@ -23,12 +24,16 @@ export function Invitations({ trip, disabled }: { trip: Trip; disabled: boolean 
     try { await task(); } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось выполнить действие'); } finally { setBusy(false); }
   }
   return <section className="panel workflow-panel"><form onSubmit={e => { e.preventDefault(); if (disabled) return; void act(async () => {
-    const created = await request<Invite & { token: string }>(`/trips/${trip.id}/invitations`, 'POST', { participant_id: participantId || null, email: email.trim() || null });
+    const created = await request<Invite & { token: string }>(`/trips/${trip.id}/invitations`, 'POST', { participant_id: participantId === '+' ? null : participantId || null, email: email.trim() || null });
     setRecipient(created.email);
     setLink(`${window.location.origin}/#invite=${created.token}`); setCopied(false); await load();
   }); }}><fieldset className="form-fields" disabled={busy || loading || disabled}>
-    <label>Кого приглашаем<select value={participantId} onChange={e => setParticipantId(e.target.value)}><option value="">Новый участник — добавить после принятия</option>{trip.participants.filter(p => !data.linked_participant_ids.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name} — связать с аккаунтом</option>)}</select></label>
-    <label>Почта приглашённого<input type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
+    {!loading && free.length > 0 && <p className="form-help">В плане есть свободные места ({free.length}). Выберите место, чтобы сохранить груз и поручения. После вступления назначьте должность в составе группы.</p>}
+    <label>Кого приглашаем<select required value={participantId ?? (free.length ? '' : '+')} onChange={e => { setParticipantId(e.target.value); setLink(''); setCopied(false); }}>
+      {free.length > 0 && <option value="" disabled>Выберите место или добавьте человека</option>}
+      {free.map(p => <option key={p.id} value={p.id}>{p.name} — занять место</option>)}
+      <option value="+">Добавить нового участника · станет {trip.participants.length + 1} чел.</option></select></label>
+    <label>Почта приглашённого (необязательно)<input type="email" maxLength={254} value={email} onChange={e => { setEmail(e.target.value); setLink(''); setCopied(false); }} /></label>
     <p className="form-help">Ссылка без срока действия. Её можно использовать один раз или отозвать. Приглашённый сможет просматривать и скачивать план.</p>
     <button className="button primary" type="submit">Создать ссылку</button>
     {link && recipient && <a className="button secondary" href={`mailto:${encodeURIComponent(recipient).replace('%40', '@')}?subject=${encodeURIComponent(`Приглашение в поход «${trip.title}»`)}&body=${encodeURIComponent(link)}`}>Открыть письмо</a>}
@@ -41,7 +46,7 @@ export function Invitations({ trip, disabled }: { trip: Trip; disabled: boolean 
         {i.email && i.participant_id && <small>{i.email}</small>}
         <small>{new Date(i.created_at).toLocaleString('ru-RU')} · {{ active: 'Ожидает ответа', used: 'Иду', revoked: 'Отозвано', declined: 'Не иду' }[i.status]}</small></span>
       {(i.status === 'revoked' || i.status === 'declined') && <button className="button secondary" disabled={busy || disabled}
-        onClick={() => { setParticipantId(i.participant_id && !data.linked_participant_ids.includes(i.participant_id) ? i.participant_id : ''); setEmail(i.email ?? ''); setLink(''); }}>Заполнить повторно</button>}
+        onClick={() => { setParticipantId(i.participant_id && !data.linked_participant_ids.includes(i.participant_id) ? i.participant_id : '+'); setEmail(i.email ?? ''); setLink(''); }}>Заполнить повторно</button>}
       {i.status === 'active' && <button className="button secondary" disabled={busy || disabled} onClick={() => { void act(async () => {
         await request(`/trips/${trip.id}/invitations/${i.id}`, 'DELETE'); setLink(''); await load();
       }); }}>Отозвать</button>}

@@ -29,7 +29,7 @@ export function FoodMatrix({ trip, packing, onSelect, onOpen, edit, canEdit, can
   onEditorActive: (active: boolean) => void;
 }) {
   const days = daysCount(trip);
-  const [showNorms, setShowNorms] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
+  const [showNorms, setShowNorms] = useState(true);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const dayNumbers = Array.from({ length: days }, (_, index) => index + 1);
   const products = foodMatrixRows(trip);

@@ -11,7 +11,3 @@
 .survey-actions { position: sticky; z-index: 4; bottom: 0; background: #fff; align-items: center; flex-wrap: wrap; }
 .survey-actions small { margin-right: auto; }
 .food-survey { min-width: 0; }
-@media (max-width: 767px) {
-  .survey-legend { position: static; }
-  .survey-choices .button, .survey-actions .button { min-height: 44px; }
-}

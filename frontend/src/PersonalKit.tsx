@@ -33,7 +33,7 @@ export function PersonalKit({ tripId, organizer, onPending }: { tripId: string; 
   const [group, setGroup] = useState(organizer);
   const [statusOnly, setStatusOnly] = useState(false);
   const [unready, setUnready] = useState(false);
-  const [listed, setListed] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [listed, setListed] = useState(false);
   const [selected, setSelected] = useState('');
   const [editing, setEditing] = useState(false);
   const path = `/trips/${tripId}/personal-kit`;
@@ -96,11 +96,11 @@ export function PersonalKit({ tripId, organizer, onPending }: { tripId: string; 
     }),
   ];
   const columns: GridColumn<KitItem>[] = [
-    { id: 'title', label: 'Вещь', pinned: true, width: 184, value: row => row.title, parse: customText(120, true) },
+    { id: 'title', label: 'Вещь', pinned: true, width: 184, canEdit: row => !row.id.startsWith('required_'), value: row => row.title, parse: customText(120, true) },
     { id: 'weekend', label: 'ПВД', width: 72, value: row => template.get(row.id)?.weekend ?? null },
     { id: 'norm', label: 'Норма', width: 100, value: row => template.get(row.id)?.norm ?? null },
     { id: 'purpose', label: 'Зачем', width: 155, value: row => template.get(row.id)?.purpose ?? null },
-    { id: 'status', label: 'Статус', width: 155, editor: 'choice', value: row => row.status, options: () => options,
+    { id: 'status', label: 'Статус', width: 155, editor: 'choice', value: row => row.status, options: row => options.filter(o => o.value !== 'skip' || !row.id.startsWith('required_')),
       display: value => states[value as KitItem['status']] },
     { id: 'note', label: 'Модель или заметка', width: 200, editor: 'multiline', value: row => row.note, parse: customText(500) },
     { id: 'quantity', label: 'Кол-во', width: 94, editor: 'number', value: row => row.quantity, parse: text => gridNumber(text, 1, 999, true) ?? 1 },
@@ -138,6 +138,22 @@ export function PersonalKit({ tripId, organizer, onPending }: { tripId: string; 
     {draft && !group && <>
       <fieldset disabled={busy || !view?.can_edit}>
         <legend>Мой список</legend>
+        <button className="button secondary" disabled={editing} onClick={async ()=>{
+          setBusy(true);setError('');
+          try {
+            const {details}=await request<{details:{version:number;kit:Kit}}>('/account');
+            if(!details.version)throw Error('Сначала сохраните личные вещи в профиле.');
+            const next=new Map(draft.items.map(item=>[item.id,item]));
+            for(const item of details.kit.items){
+              const old=next.get(item.id);
+              next.set(item.id,{...item,status:old?.status??'unchecked',packed:old?.packed??false});
+            }
+            if(next.size>200)throw Error('В списке больше 200 вещей. Сократите его перед загрузкой.');
+            if(window.confirm('Добавить вещи из профиля и обновить названия, вес, количество и заметки совпадающих позиций? Отметки сборов сохранятся.')){
+              edit({...draft,items:Array.from(next.values())});
+            }
+          } catch(e){setError((e as Error).message)} finally{setBusy(false)}
+        }}>Загрузить из моего профиля</button>
         <p>Готово {active.length} из {draft.items.filter(row => row.status !== 'skip').length} · Общий вес {weight(mass(active))}
           {' · В рюкзаке '}{weight(mass(active.filter(row => row.packed)))}
           {active.some(row => row.unit_weight_g === null) && ' · Вес части вещей неизвестен'}</p>
@@ -151,7 +167,7 @@ export function PersonalKit({ tripId, organizer, onPending }: { tripId: string; 
             <select aria-label={`Состояние: ${row.title}`} disabled={!editable} value={row.status} onChange={e => {
               const status = e.target.value as KitItem['status'];
               update(row.id, { status, packed: status === 'ready' && row.packed });
-            }}>{options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select>
+            }}>{options.filter(o => o.value !== 'skip' || !row.id.startsWith('required_')).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select>
             <label><input type="checkbox" disabled={!editable || row.status !== 'ready'} checked={row.packed} onChange={e => update(row.id, { packed: e.target.checked })} /> В рюкзаке</label>
           </li>)}</ul> : <EditableGrid label="Моё личное снаряжение" groups={rows.length ? [{ id: 'personal', rows }] : []}
             columns={columns} onChange={apply} rowLabel={row => row.title} onSelectRow={setSelected} onEditorActive={setEditing} emptyText="В этом списке вещей нет." />}
@@ -163,7 +179,7 @@ export function PersonalKit({ tripId, organizer, onPending }: { tripId: string; 
             edit({ ...draft, items: [...draft.items, { id, title: 'Новая вещь', status: 'unchecked', quantity: 1, unit_weight_g: null, packed: false, note: '' }] });
             setSelected(id); setListed(false);
           }}>Добавить вещь</button>
-          {!listed && current && editable && <button className="button secondary" onClick={() => {
+          {!listed && current && !current.id.startsWith('required_') && editable && <button className="button secondary" onClick={() => {
             if (window.confirm(`Удалить вещь «${current.title}»?`)) edit({ ...draft, items: draft.items.filter(item => item.id !== current.id) });
           }}>Удалить · {current.title}</button>}
           <button className="button primary" disabled={!dirty || !editable || editing} onClick={() => void save(draft)}>Сохранить личный список</button>

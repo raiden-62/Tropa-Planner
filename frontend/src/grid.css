@@ -141,31 +141,12 @@
 .work-grid__editor :is(input, select) { flex: 1; width: 100%; min-width: 0; min-height: 0; padding: 0 4px; }
 .work-grid__editor input.work-grid__date { flex: 0 0 28px; width: 28px; padding: 0; color: transparent; position: relative; }
 .work-grid__date::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
-.work-grid__sheet input.work-grid__date { flex-basis: auto; width: 100%; color: #182d26; padding: 4px; }
-.work-grid__sheet .work-grid__date::-webkit-calendar-picker-indicator { position: static; }
+
 .work-grid__editor--multiline { min-height: 84px; z-index: 1; }
 .work-grid__editor--multiline textarea { flex: 1; min-width: 0; padding: 4px; resize: none; }
 .work-grid__confirm { border: 0; background: var(--grid-focus); color: white; border-radius: 4px; padding: 0 8px; cursor: pointer; }
 .work-grid__summary { border-bottom: 1px solid var(--grid-border); }
 .work-grid__viewport .work-grid__empty { padding: 10px; white-space: normal; }
-
-.work-grid__sheet {
-  position: fixed;
-  inset: auto 0 0;
-  margin: 0;
-  max-width: 100%;
-  width: 100%;
-  max-height: 70dvh;
-  overflow: auto;
-  padding: 16px;
-  border: 0;
-  border-radius: 12px 12px 0 0;
-}
-
-.work-grid__sheet::backdrop { background: #182d2655; }
-.work-grid__sheet .work-grid__editor { position: static; display: grid; gap: 10px; padding: 0; outline: 0; }
-.work-grid__sheet :is(input, select, button) { min-height: 44px; }
-.work-grid__sheet :is(input, select) { font-size: 16px; }
 
 .gear-workspace { margin-bottom: 20px; min-width: 0; }
 .gear-workspace__heading,
@@ -196,14 +177,3 @@
 }
 .gear-workspace__columns > div label { padding: 5px 0; }
 .gear-workspace__load { margin-top: 12px; }
-
-@media (max-width: 767px) {
-  .work-grid__viewport { max-height: 60dvh; }
-  .work-grid__viewport :is(td, th) { height: 44px; }
-  .work-grid__group button { min-height: 44px; }
-  .work-grid__commands .button { min-height: 44px; }
-  .work-grid__hint { display: none; }
-  .work-grid__resize { display: none; }
-  .work-grid__toggle { min-height: 44px; }
-  .gear-workspace :is(.button, select, input[type='search']) { min-height: 44px; }
-}

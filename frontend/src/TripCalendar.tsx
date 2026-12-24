@@ -24,7 +24,7 @@ export function TripCalendar({ data, disabled, onChange, openOuting }: {
   const [error, setError] = useState('');
   const trip = data.trip;
   const today = localDate(new Date());
-  const [agenda, setAgenda] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [agenda, setAgenda] = useState(false);
   const [date, setDate] = useState(trip.start_date);
   const [selected, setSelected] = useState('');
   const organizer = data.access.role === 'organizer';

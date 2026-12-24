@@ -10,7 +10,7 @@ const meal = (day: number, name: string): Meal => ({
 describe('long trip food matrix', () => {
   it('calculates the 1785 g breakfast subtotal and the last 455 g without a carrier', () => {
     const trip: Trip = {
-      id: 'trip', schema_version: 2, version: 1, title: 'Хибины', region: '', notes: '',
+      id: 'trip', schema_version: 2, version: 1, title: 'Летний поход', region: '', notes: '',
       start_date: '2027-07-01', end_date: '2027-07-10', gear: [], food_packing: {}, distribution_hash: null,
       locked_ids: [], assignments: { 'food_m4:portion': 'p0', 'food_m5:portion': 'p0', 'food_m9:portion': 'p0' },
       participants: Array.from({ length: 7 }, (_, index) => ({

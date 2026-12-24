@@ -8,7 +8,7 @@ def test_trip_template_copies_selected_lists_without_people_or_assignments(tmp_p
         client.headers["Origin"] = "http://testserver"
         login = client.post("/api/auth/demo", json={"account": "organizer"})
         client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
-        path = "/api/trips/demo-login-khibiny"
+        path = "/api/trips/demo-login-summer"
         request = {"id": "copy-id", "title": "Из шаблона", "start_date": "2027-07-01", "end_date": "2027-07-10"}
         response = client.post(f"{path}/copy", json=request)
         assert response.status_code == 201, response.text

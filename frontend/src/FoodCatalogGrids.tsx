@@ -18,7 +18,7 @@ export function RecipeNorms({ recipes, edit, add, update, onEditorActive }: {
 }) {
   const [kind, setKind] = useState<Meal['kind']>('Завтрак');
   const [chosen, setChosen] = useState('');
-  const [one, setOne] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [one, setOne] = useState(false);
   const variants = recipes.filter(recipe => recipe.kind === kind);
   const selected = variants.find(recipe => recipe.id === chosen) ?? variants[0];
   const visible = one ? variants.filter(recipe => recipe === selected) : variants;

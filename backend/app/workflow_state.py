@@ -54,6 +54,14 @@ def readiness(trip, *, items=None, procurement=None, equipment=None, food_issues
     items = cargo(trip) if items is None else items
     if not trip.meals:
         blockers.append("Составьте меню перед фиксацией плана.")
+    from .domain import MEAL_KINDS
+    from .food_models import day_people
+    filled = {(m.day, m.kind) for m in trip.meals if m.ingredients}
+    filled.update((slot.day, slot.kind) for slot in trip.skipped_meals)
+    missing = [(day, kind) for day in range(1, trip.days + 1) if day_people(trip, day)
+               for kind in MEAL_KINDS if (day, kind) not in filled]
+    if missing:
+        blockers.append(f"Заполните меню или отметьте пропуск: день {missing[0][0]}, {missing[0][1].lower()}. Осталось: {len(missing)}.")
     if any(not p.questionnaire_complete for p in trip.participants):
         blockers.append("Есть участники с неподтверждёнными анкетами.")
     if any(item["weight_g"] is None for item in items):

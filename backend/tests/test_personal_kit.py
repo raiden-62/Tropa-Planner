@@ -5,6 +5,8 @@ from backend.app.main import create_app
 
 def test_personal_kit_projects_only_template_status_and_weight_for_organizers(tmp_path):
     with TestClient(create_app(f"sqlite:///{tmp_path / 'trip.db'}", demo_mode=True)) as client:
+        from backend.tests.summer_fixture import add_training
+        add_training(client)
         client.headers["Origin"] = "http://testserver"
 
         def login(role):
@@ -14,7 +16,7 @@ def test_personal_kit_projects_only_template_status_and_weight_for_organizers(tm
             client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
 
         login("member")
-        path = "/api/trips/demo-login-khibiny-training/personal-kit"
+        path = "/api/trips/demo-login-summer-training/personal-kit"
         original = client.get(path).json()
         assert original["own"]["version"] == 0
         assert original["group"] == []
