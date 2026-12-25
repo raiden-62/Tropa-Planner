@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Backpack, CalendarDays, ChevronLeft, ChevronRight, CookingPot, MapPinned, Printer, Route, Scale } from 'lucide-react';
 import type { Cargo, Envelope, View, Trip } from './types';
 import { foodMealPeople, foodDayPeople } from './food';
 import { daysCount, weight } from './utils';
+
+const RouteCanvas = lazy(() => import('./RouteCanvas'));
 
 type Props = { data: Envelope; go: (view: View, filter?: string) => void; today: string };
 const dateOf = (date: string, n: number) => new Date(Date.parse(date) + n * 86400000).toISOString().slice(0, 10);
@@ -52,9 +54,13 @@ export function FieldBook({data,go,today}: Props) {
   const {trip, cargo, access} = data;
   const days = daysCount(trip);
   const [day,setDay] = useState(today >= trip.start_date && today <= trip.end_date ? 1+(Date.parse(today)-Date.parse(trip.start_date))/86400000 : 1);
+  const [mapOpen, setMapOpen] = useState(false);
   const date = dateOf(trip.start_date,day-1);
   const stages = trip.itinerary?.stages ?? [];
   const selected = stages.filter(s=>s.start_date && s.start_date <= date && (s.end_date ?? s.start_date) >= date);
+  const stageIds = selected.map(stage => stage.id);
+  const track = trip.itinerary?.map_tracks?.main_route;
+  const showMap = track && (track.segments.length > 0 || track.waypoints.some(point => point.stage_id != null && stageIds.includes(point.stage_id)));
   const undated = stages.filter(s=>!s.start_date);
   const me = access.participant_id;
   const own = cargo.filter(c=>trip.assignments[c.id]===me);
@@ -84,6 +90,12 @@ export function FieldBook({data,go,today}: Props) {
       {!!undated.length && <p>Без даты · {undated.map(s=>s.title).join(', ')}</p>}
       {trip.itinerary?.simplified_route && <p>Упрощённая нитка · {trip.itinerary.simplified_route}</p>}
       {trip.conditions && <p>{trip.conditions}</p>}</section>
+      {showMap && <details open={mapOpen} onToggle={event => setMapOpen(event.currentTarget.open)}>
+        <summary>Карта дня</summary>
+        {mapOpen && <Suspense fallback={<p role="status">Загружаем карту…</p>}>
+          <RouteCanvas key={date} track={track} focus={stageIds} />
+        </Suspense>}
+      </details>}
       <section><h2><CookingPot/>Еда на день <button onClick={()=>go('food')}>Раскладка</button></h2>
         <p>На питании · {foodDayPeople(trip,day).length} чел.</p>
         {(['Завтрак','Обед','Перекус','Ужин'] as const).map(kind=>{

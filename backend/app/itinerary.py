@@ -1,6 +1,6 @@
 from datetime import date, time
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -62,6 +62,41 @@ class RouteAssessment(BaseModel):
         return self
 
 
+class MapPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    ele: float | None = Field(default=None, ge=-100000, le=100000)
+
+
+class RouteWaypoint(MapPoint):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    name: str = Field(min_length=1, max_length=120)
+    stage_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+
+
+TrackSegment = Annotated[list[MapPoint], Field(min_length=2, max_length=12000)]
+RouteBranch = Literal["main_route", "simplified_route"]
+
+
+class RouteTrack(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    segments: list[TrackSegment] = Field(default_factory=list, max_length=200)
+    waypoints: list[RouteWaypoint] = Field(default_factory=list, max_length=200)
+
+    @model_validator(mode="after")
+    def validate_track(self):
+        if sum(map(len, self.segments)) > 12000:
+            raise ValueError("На одной нитке может быть не более 12000 точек трека")
+        if len({point.id for point in self.waypoints}) != len(self.waypoints):
+            raise ValueError("Путевые точки должны иметь уникальные ID")
+        return self
+
+
 class Itinerary(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
 
@@ -70,11 +105,16 @@ class Itinerary(BaseModel):
     map_scale: float = Field(default=1.05, gt=0, le=100)
     stages: list[Stage] = Field(default_factory=list, max_length=200)
     assessment: RouteAssessment = Field(default_factory=RouteAssessment)
+    map_tracks: dict[RouteBranch, RouteTrack] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def unique_stages(self):
-        if len({stage.id for stage in self.stages}) != len(self.stages):
+        stage_ids = {stage.id for stage in self.stages}
+        if len(stage_ids) != len(self.stages):
             raise ValueError("Этапы маршрута должны иметь уникальные ID")
+        if any(point.stage_id is not None and point.stage_id not in stage_ids
+               for track in self.map_tracks.values() for point in track.waypoints):
+            raise ValueError("Путевая точка ссылается на отсутствующий этап")
         return self
 
 

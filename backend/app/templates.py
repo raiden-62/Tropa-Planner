@@ -34,12 +34,18 @@ def build_template(source: Trip, options: TemplateInput, organizer_name: str) ->
         draft.route_url = source.route_url
         draft.itinerary = source.itinerary.model_copy(deep=True)
         shift = draft.start_date - source.start_date
+        route_stage_ids = {}
         for stage in draft.itinerary.stages:
-            stage.id = new_id()
+            next_id = new_id()
+            route_stage_ids[stage.id] = next_id
+            stage.id = next_id
             if stage.start_date:
                 stage.start_date += shift
             if stage.end_date:
                 stage.end_date += shift
+        for track in draft.itinerary.map_tracks.values():
+            for point in track.waypoints:
+                point.stage_id = route_stage_ids.get(point.stage_id)
     if options.copy_gear:
         draft.equipment_rules = source.equipment_rules.model_copy(deep=True)
         draft.fuel_plan = source.fuel_plan.model_copy(deep=True)

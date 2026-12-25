@@ -496,6 +496,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 <Invitations key={trip.id} trip={trip} disabled={dirty || busy || !canEdit} />}
             </>}
             {view === 'route' && <ItineraryEditor key={trip.id} trip={trip} editable={!!canEdit} onEditorActive={setGridInputActive}
+              updateUrl={url => edit(draft => { draft.route_url = url; }, false)}
               update={(itinerary, automatic) => edit(draft => { draft.itinerary = itinerary; }, false, undefined, automatic)} />}
             {view === 'calendar' && data && (isOuting
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'calendar')}>Открыть календарь похода</button></div>

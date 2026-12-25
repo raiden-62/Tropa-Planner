@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { EditableGrid } from './EditableGrid';
 import { gridDate, gridNumber } from './gridModel';
 import type { CellEdit, GridColumn } from './gridModel';
 import { uid, type Trip } from './types';
+import type { RouteBranch, RouteTrack } from './routeTrack';
+
+const RouteMapEditor = lazy(() => import('./RouteMapEditor'));
 
 type Stage = {
   id: string; title: string; hiking: boolean; distance_source: 'km' | 'map';
@@ -15,7 +18,8 @@ type RouteAssessment = {
   distance_km?: number | null; ascent_m?: number | null; descent_m?: number | null; methodology: string; category: string | null; autonomy_days: number | null; regional_factor: number | null;
   elevation_factor: number | null; overall_score: number | null; obstacles: RouteObstacle[];
 };
-export type Itinerary = { main_route: string; simplified_route: string; map_scale: number; stages: Stage[]; assessment?: RouteAssessment };
+export type Itinerary = { main_route: string; simplified_route: string; map_scale: number; stages: Stage[]; assessment?: RouteAssessment;
+  map_tracks?: Partial<Record<RouteBranch, RouteTrack>> };
 
 const empty: Itinerary = { main_route: '', simplified_route: '', map_scale: 1.05, stages: [] };
 const numberText = (value: number | null) => value === null ? '—' : value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
@@ -105,16 +109,28 @@ function Classification({ value, editable, update: save, stages }: { stages: (St
   </section>;
 }
 
-export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
-  trip: Trip; editable: boolean; update: (itinerary: Itinerary, automatic?: boolean) => void; onEditorActive?: (active: boolean) => void;
+export function ItineraryEditor({ trip, editable, update, updateUrl, onEditorActive }: {
+  trip: Trip; editable: boolean; update: (itinerary: Itinerary, automatic?: boolean) => void;
+  updateUrl: (url: string | null) => void; onEditorActive?: (active: boolean) => void;
 }) {
   const [view, setView] = useState<'schedule' | 'map' | 'category'>('schedule');
   const [listed, setListed] = useState(false);
-  const [branch, setBranch] = useState<'main_route' | 'simplified_route'>('main_route');
+  const [branch, setBranch] = useState<RouteBranch>('main_route');
   const [selected, setSelected] = useState('');
   const route = trip.itinerary ?? empty;
   const updateStage = (index: number, patch: Partial<Stage>) =>
     update({ ...route, stages: route.stages.map((stage, i) => i === index ? { ...stage, ...patch } : stage) });
+
+  function removeStage(id: string) {
+    if (!window.confirm('Удалить этап?')) return;
+    const map_tracks = { ...route.map_tracks };
+    for (const key of ['main_route', 'simplified_route'] as const) {
+      const track = map_tracks[key];
+      if (track) map_tracks[key] = { ...track, waypoints: track.waypoints.map(point =>
+        point.stage_id === id ? { ...point, stage_id: null } : point) };
+    }
+    update({ ...route, map_tracks, stages: route.stages.filter(stage => stage.id !== id) });
+  }
 
   function move(index: number, next: number) {
     if (index < 0 || next < 0 || next >= route.stages.length || index === next) return;
@@ -178,11 +194,11 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
       {([['schedule', 'График'], ['map', 'Схема'], ['category', 'Категория']] as const).map(([id, label]) =>
         <button key={id} aria-pressed={view === id} className={view === id ? 'selected' : ''} onClick={() => setView(id)}>{label}</button>)}
     </div>
-    {view === 'map' && <section className="panel padded">
-      {trip.route_url ? <a href={trip.route_url} target="_blank" rel="noreferrer">Открыть карту</a> : <p>Добавьте ссылку на карту в настройках похода.</p>}
-      {route.main_route && <p>{route.main_route}</p>}
-      {route.simplified_route && <p>Упрощённая нитка · {route.simplified_route}</p>}
-    </section>}
+    {view === 'map' && <Suspense fallback={<p role="status">Загружаем карту…</p>}>
+      <RouteMapEditor route={route} branch={branch} chooseBranch={setBranch} url={trip.route_url ?? null} title={trip.title}
+        updateUrl={editable ? updateUrl : undefined}
+        update={editable ? track => update({ ...route, map_tracks: { ...route.map_tracks, [branch]: track } }) : undefined} />
+    </Suspense>}
     {view === 'category' && <Classification stages={rows} value={route.assessment ?? emptyAssessment} editable={editable} update={assessment => update({ ...route, assessment })} />}
     {view === 'schedule' && <>
     <div className="toolbar">
@@ -236,7 +252,7 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
       {editable && <div className="toolbar">
         <button className="button secondary" disabled={index === 0} onClick={() => move(index, index - 1)}>Выше</button>
         <button className="button secondary" disabled={index === rows.length - 1} onClick={() => move(index, index + 1)}>Ниже</button>
-        <button className="button secondary" onClick={() => { if (window.confirm('Удалить этап?')) update({ ...route, stages: route.stages.filter(item => item.id !== stage.id) }); }}>Удалить</button>
+        <button className="button secondary" onClick={() => removeStage(stage.id)}>Удалить</button>
       </div>}
     </details>)}
     {listed && <><p>Все этапы · {totals(rows)}</p><p>Ходовые этапы · {totals(rows.filter(row => row.hiking))}</p></>}
