@@ -1,3326 +1,3070 @@
 [
   {
     "schema_version": 2,
-    "id": "khibiny-zhdanov-2026",
-    "version": 1,
-    "title": "Хибины · Жданов · 2 к.с. · 2026",
-    "region": "Хибины, Кольский полуостров",
-    "start_date": "2026-08-01",
-    "end_date": "2026-08-10",
-    "notes": "Источник: Хибины Жданов 2кс 2026.xlsx. Использованы только листы «Состав», «Снаряга Хибины», «питание Хибины». 7 участников по фактическому распределению снаряжения и питания. Филатова Екатерина и Ларина Елизавета не включены: для них нет снаряжения и порций в плане. Морозов Данила — финансист (в приложении роль «Участник»). Меню на 10 дней. В дни 1–4 норма 1, в дни 5–10 норма 2. Порции одинаковы для всех. Количество продуктов рассчитано по отметкам всех 10 дней: часть итоговых формул Excel учитывает только 8 дней. Переносчики сохранены из таблицы; можно пересчитать распределение. Масло, сухое молоко, сахар двух видов, соль, приправы и чай — общие запасы на весь поход. Дневные допы и карпит объединены в перекус; точное время их расхода не задано. Масса упаковки и личного снаряжения не указана: пока 0 г, требуется уточнение. Джерки 199,5 г округлены до 200 г. «На руках» перенесено как «Собрано». Калорийность взята из справочника на листе питания. Плановый маршрут: https://nakarte.me/#m=12/67.76947/33.48152&l=Co&nktl=VQaKExcwOez-RFNGsFK8hw\nФактический маршрут: https://nakarte.me/#m=11/67.74627/33.53130&l=O/C&nktl=qSxbtYEyaq73B9WeLU3Neg",
+    "id": "demo-summer",
+    "version": 0,
+    "title": "Летний поход · 3 дня",
+    "region": "",
+    "start_date": "2027-07-16",
+    "end_date": "2027-07-18",
+    "notes": "Две ночёвки в палатках. Горячие завтраки и ужины, обеды без варки. Вся еда со старта. Перед закупкой уточните ограничения и условия хранения. Массы и расход газа примерные.",
+    "overnights": 2,
+    "season": "summer",
+    "conditions": "",
+    "hot_meals": "breakfast_dinner",
+    "route_url": null,
+    "itinerary": {
+      "main_route": "",
+      "simplified_route": "",
+      "map_scale": 1.05,
+      "stages": [
+        {
+          "id": "ed30eada05dd4804a38e3a12563e32c2",
+          "title": "Старт → первая стоянка",
+          "start_date": "2027-07-16",
+          "end_date": null,
+          "start_time": null,
+          "end_time": null,
+          "hiking": true,
+          "distance_source": "km",
+          "distance_km": null,
+          "map_cm": null,
+          "ascent_m": null,
+          "descent_m": null,
+          "schedule": "Сбор группы, проверка груза, переход и установка лагеря",
+          "obstacles": "",
+          "alternative": ""
+        },
+        {
+          "id": "22713b346d634a49bb79644b69c54ce8",
+          "title": "Переход ко второй стоянке",
+          "start_date": "2027-07-17",
+          "end_date": null,
+          "start_time": null,
+          "end_time": null,
+          "hiking": true,
+          "distance_source": "km",
+          "distance_km": null,
+          "map_cm": null,
+          "ascent_m": null,
+          "descent_m": null,
+          "schedule": "Сбор лагеря, переход с обедом без варки, вторая ночёвка",
+          "obstacles": "",
+          "alternative": ""
+        },
+        {
+          "id": "6064031241de41a7b7e6c327458f4155",
+          "title": "Выход с маршрута",
+          "start_date": "2027-07-18",
+          "end_date": null,
+          "start_time": null,
+          "end_time": null,
+          "hiking": true,
+          "distance_source": "km",
+          "distance_km": null,
+          "map_cm": null,
+          "ascent_m": null,
+          "descent_m": null,
+          "schedule": "Снять лагерь, проверить стоянку, выйти к транспорту после ужина",
+          "obstacles": "",
+          "alternative": ""
+        }
+      ],
+      "assessment": {
+        "distance_km": null,
+        "ascent_m": null,
+        "descent_m": null,
+        "methodology": "",
+        "category": null,
+        "autonomy_days": null,
+        "regional_factor": null,
+        "elevation_factor": null,
+        "overall_score": null,
+        "obstacles": []
+      }
+    },
+    "utc_offset_minutes": 180,
+    "todos": [
+      {
+        "title": "Уточнить маршрут, стоянки, источники воды, связь и обратный транспорт",
+        "due": "2027-07-13",
+        "assignee": "p0",
+        "everyone": false,
+        "id": "125fb8b686774520b0d6fe9043387b04",
+        "statuses": {},
+        "closed": false
+      },
+      {
+        "title": "Сверить анкеты с меню, сроки и условия хранения продуктов, проверить фасовку",
+        "due": "2027-07-13",
+        "assignee": "p1",
+        "everyone": false,
+        "id": "e6e6796b637448a3910f7bc3c354273f",
+        "statuses": {},
+        "closed": false
+      },
+      {
+        "title": "Согласовать бюджет и собрать чеки за общие покупки",
+        "due": "2027-07-13",
+        "assignee": "p2",
+        "everyone": false,
+        "id": "95d12455584c41c1869229af4e85062e",
+        "statuses": {},
+        "closed": false
+      },
+      {
+        "title": "Проверить меданкеты и дополнить аптечку под состав группы и маршрут",
+        "due": "2027-07-13",
+        "assignee": "p3",
+        "everyone": false,
+        "id": "99e5f26cefe6499396363aedffea1701",
+        "statuses": {},
+        "closed": false
+      },
+      {
+        "title": "Проверить дуги, горелки, совместимость баллонов и ремнабор",
+        "due": "2027-07-13",
+        "assignee": "p4",
+        "everyone": false,
+        "id": "24daefc2a0904846977626ba01789c50",
+        "statuses": {},
+        "closed": false
+      },
+      {
+        "title": "Проверить обе палатки и тент в сборе",
+        "due": "2027-07-13",
+        "assignee": "p5",
+        "everyone": false,
+        "id": "71fd795b40244d8786b89cb9ea170a00",
+        "statuses": {},
+        "closed": false
+      },
+      {
+        "title": "Проверить фильтр, ёмкости для воды и кухонный комплект",
+        "due": "2027-07-13",
+        "assignee": "p6",
+        "everyone": false,
+        "id": "5c89460ead944cf1aeb9dbd12b96865d",
+        "statuses": {},
+        "closed": false
+      },
+      {
+        "title": "Заполнить анкеты и взвесить личные вещи",
+        "due": "2027-07-09",
+        "assignee": null,
+        "everyone": true,
+        "id": "e4e08c643c3c42978b80031f8ade1f5d",
+        "statuses": {},
+        "closed": false
+      }
+    ],
+    "calendar": [],
+    "status": "preparation",
+    "handoffs": [],
     "participants": [
       {
-        "id": "person_r2",
-        "name": "Жданов Илья Сергеевич",
+        "id": "p0",
+        "name": "Алексей",
         "role": "Организатор",
-        "base_weight_g": 0,
-        "gender": "male",
+        "base_weight_g": 6000,
+        "gender": "unspecified",
         "load_factor": 1.0,
-        "exclusions": []
+        "load_category": "standard",
+        "exclusions": [],
+        "preferences": [],
+        "preference_comment": "",
+        "food_answers": {},
+        "questionnaire_complete": false,
+        "profile": {
+          "first_name": "",
+          "last_name": "",
+          "patronymic": "",
+          "birth_date": null,
+          "birth_year": null,
+          "phone": "",
+          "telegram": "",
+          "vk": "",
+          "metro": "",
+          "experience": "",
+          "contacts": []
+        },
+        "tickets": {
+          "outbound": {
+            "status": "unknown",
+            "note": ""
+          },
+          "inbound": {
+            "status": "unknown",
+            "note": ""
+          }
+        }
       },
       {
-        "id": "person_r3",
-        "name": "Гаврин Артём Денисович",
-        "role": "Завснар",
-        "base_weight_g": 0,
-        "gender": "male",
-        "load_factor": 1.0,
-        "exclusions": []
-      },
-      {
-        "id": "person_r5",
-        "name": "Морозов Данила Алексеевич",
-        "role": "Участник",
-        "base_weight_g": 0,
-        "gender": "male",
-        "load_factor": 1.0,
-        "exclusions": []
-      },
-      {
-        "id": "person_r6",
-        "name": "Васильева Юлия Павловна",
+        "id": "p1",
+        "name": "Мария",
         "role": "Завпит",
-        "base_weight_g": 0,
-        "gender": "female",
-        "load_factor": 0.7,
-        "exclusions": []
-      },
-      {
-        "id": "person_r8",
-        "name": "Евтушок Ольга Сергеевна",
-        "role": "Участник",
-        "base_weight_g": 0,
-        "gender": "female",
-        "load_factor": 0.7,
-        "exclusions": []
-      },
-      {
-        "id": "person_r9",
-        "name": "Светлаков Егор Владимирович",
-        "role": "Участник",
-        "base_weight_g": 0,
-        "gender": "male",
+        "base_weight_g": 6000,
+        "gender": "unspecified",
         "load_factor": 1.0,
-        "exclusions": []
+        "load_category": "standard",
+        "exclusions": [],
+        "preferences": [],
+        "preference_comment": "",
+        "food_answers": {},
+        "questionnaire_complete": false,
+        "profile": {
+          "first_name": "",
+          "last_name": "",
+          "patronymic": "",
+          "birth_date": null,
+          "birth_year": null,
+          "phone": "",
+          "telegram": "",
+          "vk": "",
+          "metro": "",
+          "experience": "",
+          "contacts": []
+        },
+        "tickets": {
+          "outbound": {
+            "status": "unknown",
+            "note": ""
+          },
+          "inbound": {
+            "status": "unknown",
+            "note": ""
+          }
+        }
       },
       {
-        "id": "person_r4",
-        "name": "Почтарь Глеб Александрович",
-        "role": "Ремонтник",
-        "base_weight_g": 0,
-        "gender": "male",
+        "id": "p2",
+        "name": "Дмитрий",
+        "role": "Финансист",
+        "base_weight_g": 6000,
+        "gender": "unspecified",
         "load_factor": 1.0,
-        "exclusions": []
+        "load_category": "standard",
+        "exclusions": [],
+        "preferences": [],
+        "preference_comment": "",
+        "food_answers": {},
+        "questionnaire_complete": false,
+        "profile": {
+          "first_name": "",
+          "last_name": "",
+          "patronymic": "",
+          "birth_date": null,
+          "birth_year": null,
+          "phone": "",
+          "telegram": "",
+          "vk": "",
+          "metro": "",
+          "experience": "",
+          "contacts": []
+        },
+        "tickets": {
+          "outbound": {
+            "status": "unknown",
+            "note": ""
+          },
+          "inbound": {
+            "status": "unknown",
+            "note": ""
+          }
+        }
+      },
+      {
+        "id": "p3",
+        "name": "Анна",
+        "role": "Медик",
+        "base_weight_g": 6000,
+        "gender": "unspecified",
+        "load_factor": 1.0,
+        "load_category": "standard",
+        "exclusions": [],
+        "preferences": [],
+        "preference_comment": "",
+        "food_answers": {},
+        "questionnaire_complete": false,
+        "profile": {
+          "first_name": "",
+          "last_name": "",
+          "patronymic": "",
+          "birth_date": null,
+          "birth_year": null,
+          "phone": "",
+          "telegram": "",
+          "vk": "",
+          "metro": "",
+          "experience": "",
+          "contacts": []
+        },
+        "tickets": {
+          "outbound": {
+            "status": "unknown",
+            "note": ""
+          },
+          "inbound": {
+            "status": "unknown",
+            "note": ""
+          }
+        }
+      },
+      {
+        "id": "p4",
+        "name": "Михаил",
+        "role": "Реммастер",
+        "base_weight_g": 6000,
+        "gender": "unspecified",
+        "load_factor": 1.0,
+        "load_category": "standard",
+        "exclusions": [],
+        "preferences": [],
+        "preference_comment": "",
+        "food_answers": {},
+        "questionnaire_complete": false,
+        "profile": {
+          "first_name": "",
+          "last_name": "",
+          "patronymic": "",
+          "birth_date": null,
+          "birth_year": null,
+          "phone": "",
+          "telegram": "",
+          "vk": "",
+          "metro": "",
+          "experience": "",
+          "contacts": []
+        },
+        "tickets": {
+          "outbound": {
+            "status": "unknown",
+            "note": ""
+          },
+          "inbound": {
+            "status": "unknown",
+            "note": ""
+          }
+        }
+      },
+      {
+        "id": "p5",
+        "name": "София",
+        "role": "Участник",
+        "base_weight_g": 6000,
+        "gender": "unspecified",
+        "load_factor": 1.0,
+        "load_category": "standard",
+        "exclusions": [],
+        "preferences": [],
+        "preference_comment": "",
+        "food_answers": {},
+        "questionnaire_complete": false,
+        "profile": {
+          "first_name": "",
+          "last_name": "",
+          "patronymic": "",
+          "birth_date": null,
+          "birth_year": null,
+          "phone": "",
+          "telegram": "",
+          "vk": "",
+          "metro": "",
+          "experience": "",
+          "contacts": []
+        },
+        "tickets": {
+          "outbound": {
+            "status": "unknown",
+            "note": ""
+          },
+          "inbound": {
+            "status": "unknown",
+            "note": ""
+          }
+        }
+      },
+      {
+        "id": "p6",
+        "name": "Елена",
+        "role": "Участник",
+        "base_weight_g": 6000,
+        "gender": "unspecified",
+        "load_factor": 1.0,
+        "load_category": "standard",
+        "exclusions": [],
+        "preferences": [],
+        "preference_comment": "",
+        "food_answers": {},
+        "questionnaire_complete": false,
+        "profile": {
+          "first_name": "",
+          "last_name": "",
+          "patronymic": "",
+          "birth_date": null,
+          "birth_year": null,
+          "phone": "",
+          "telegram": "",
+          "vk": "",
+          "metro": "",
+          "experience": "",
+          "contacts": []
+        },
+        "tickets": {
+          "outbound": {
+            "status": "unknown",
+            "note": ""
+          },
+          "inbound": {
+            "status": "unknown",
+            "note": ""
+          }
+        }
+      }
+    ],
+    "carry_categories": [
+      {
+        "id": "standard",
+        "name": "М",
+        "factor": 1.0
+      },
+      {
+        "id": "light",
+        "name": "Ж1",
+        "factor": 0.7
+      },
+      {
+        "id": "lighter",
+        "name": "Ж2",
+        "factor": 0.6
       }
     ],
     "meals": [
       {
-        "id": "d1_0",
+        "id": "06c24784dc6d4fc7b6163200f44856c5",
         "day": 1,
         "kind": "Завтрак",
-        "title": "Макароны",
+        "title": "Овсянка с яблоком и корицей",
         "ingredients": [
           {
-            "id": "row11",
-            "name": "макароны завтрак",
-            "grams": 65.0,
-            "kcal_per_100": 350.0,
+            "id": "i0",
+            "name": "Овсяные хлопья",
+            "grams": 90.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 370.0,
+            "protein_per_100": 13.0,
+            "fat_per_100": 7.0,
+            "carbs_per_100": 64.0,
+            "composition_known": true,
+            "tags": [
+              "глютен"
+            ],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Яблоки сушёные",
+            "grams": 25.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 250.0,
+            "protein_per_100": 2.0,
+            "fat_per_100": 1.0,
+            "carbs_per_100": 59.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
+            "id": "i2",
+            "name": "Сахар",
+            "grams": 15.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 400.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 100.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "shared"
           },
           {
-            "id": "row15",
-            "name": "сыр завтрак",
+            "id": "i3",
+            "name": "Сухое молоко",
             "grams": 20.0,
-            "kcal_per_100": 627.0,
-            "tags": [],
-            "carry_mode": "meal"
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 490.0,
+            "protein_per_100": 26.0,
+            "fat_per_100": 26.0,
+            "carbs_per_100": 38.0,
+            "composition_known": true,
+            "tags": [
+              "молоко"
+            ],
+            "carry_mode": "shared"
           },
           {
-            "id": "row21",
-            "name": "халва",
-            "grams": 27.0,
-            "kcal_per_100": 534.0,
+            "id": "i4",
+            "name": "Чай",
+            "grams": 2.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
             "tags": [],
-            "carry_mode": "meal"
+            "carry_mode": "shared"
           }
         ],
-        "cooking_minutes": 0
+        "cooking_minutes": 10,
+        "eater_ids": null,
+        "requires_heat": true,
+        "water_ml": 350.0
       },
       {
-        "id": "d1_1",
+        "id": "f644d95f38404e769276a3b4d5408e59",
         "day": 1,
         "kind": "Обед",
-        "title": "Суп борщ",
+        "title": "Галеты с овощной намазкой",
         "ingredients": [
           {
-            "id": "row27",
-            "name": "суп борщ",
-            "grams": 40.0,
-            "kcal_per_100": 270.0,
+            "id": "i0",
+            "name": "Галеты",
+            "grams": 90.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 390.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 8.0,
+            "carbs_per_100": 70.0,
+            "composition_known": true,
+            "tags": [
+              "глютен"
+            ],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Овощная намазка",
+            "grams": 80.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 130.0,
+            "protein_per_100": 2.0,
+            "fat_per_100": 10.0,
+            "carbs_per_100": 8.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row29",
-            "name": "мясо сушеное",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
+            "id": "i2",
+            "name": "Финики",
+            "grams": 45.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 280.0,
+            "protein_per_100": 2.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 67.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row30",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
+            "id": "i3",
+            "name": "Соль",
+            "grams": 1.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "shared"
           },
           {
-            "id": "row32",
-            "name": "сыр к супу",
-            "grams": 30.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row33",
-            "name": "колбаса к супу",
-            "grams": 30.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row38",
-            "name": "хлебцы",
-            "grams": 25.0,
-            "kcal_per_100": 310.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row39",
-            "name": "конфеты шоколадные",
-            "grams": 30.0,
-            "kcal_per_100": 530.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d1_2",
-        "day": 1,
-        "kind": "Ужин",
-        "title": "Гречка",
-        "ingredients": [
-          {
-            "id": "row52",
-            "name": "гречка",
-            "grams": 75.0,
-            "kcal_per_100": 335.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
+            "id": "i4",
+            "name": "Приправы",
+            "grams": 0.5,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 250.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 6.0,
+            "carbs_per_100": 39.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "shared"
-          },
-          {
-            "id": "row59",
-            "name": "пряник",
-            "grams": 25.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
           }
         ],
-        "cooking_minutes": 0
+        "cooking_minutes": 0,
+        "eater_ids": null,
+        "requires_heat": false,
+        "water_ml": 0.0
       },
       {
-        "id": "d1_3",
+        "id": "1ace8f205d4e4320942b45b3ebde4286",
         "day": 1,
         "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
+        "title": "Орехи, сухофрукты и шоколад",
         "ingredients": [
           {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
+            "id": "i0",
+            "name": "Орехи",
+            "grams": 65.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 600.0,
+            "protein_per_100": 18.0,
+            "fat_per_100": 54.0,
+            "carbs_per_100": 11.0,
+            "composition_known": true,
+            "tags": [
+              "орехи"
+            ],
+            "carry_mode": "meal"
           },
           {
-            "id": "row67",
-            "name": "сахар",
-            "grams": 10.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
+            "id": "i1",
+            "name": "Курага",
+            "grams": 50.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 240.0,
+            "protein_per_100": 5.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 54.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
+            "id": "i2",
+            "name": "Шоколад тёмный",
+            "grams": 40.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 550.0,
+            "protein_per_100": 6.0,
+            "fat_per_100": 36.0,
+            "carbs_per_100": 50.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           }
         ],
-        "cooking_minutes": 0
+        "cooking_minutes": 0,
+        "eater_ids": null,
+        "requires_heat": false,
+        "water_ml": 0.0
       },
       {
-        "id": "d2_0",
-        "day": 2,
-        "kind": "Завтрак",
-        "title": "Рис",
+        "id": "aec8825056fa4d22a125496ce445488f",
+        "day": 1,
+        "kind": "Ужин",
+        "title": "Гречка с сушёным мясом",
         "ingredients": [
           {
-            "id": "row10",
-            "name": "рис завтрак",
+            "id": "i0",
+            "name": "Гречка",
+            "grams": 130.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 340.0,
+            "protein_per_100": 13.0,
+            "fat_per_100": 3.0,
+            "carbs_per_100": 65.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Мясо сушёное",
+            "grams": 40.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 400.0,
+            "protein_per_100": 60.0,
+            "fat_per_100": 17.0,
+            "carbs_per_100": 2.0,
+            "composition_known": true,
+            "tags": [
+              "мясо"
+            ],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i2",
+            "name": "Овощи сушёные",
+            "grams": 20.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 280.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 2.0,
+            "carbs_per_100": 56.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i3",
+            "name": "Масло растительное",
+            "grams": 20.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 899.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 99.9,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i4",
+            "name": "Соль",
+            "grams": 1.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i5",
+            "name": "Приправы",
+            "grams": 0.5,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 250.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 6.0,
+            "carbs_per_100": 39.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i6",
+            "name": "Чай",
+            "grams": 2.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          }
+        ],
+        "cooking_minutes": 15,
+        "eater_ids": null,
+        "requires_heat": true,
+        "water_ml": 400.0
+      },
+      {
+        "id": "afcdd2b813db4264966961e496dbfb61",
+        "day": 2,
+        "kind": "Завтрак",
+        "title": "Гречневая каша с изюмом",
+        "ingredients": [
+          {
+            "id": "i0",
+            "name": "Гречка",
+            "grams": 100.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 340.0,
+            "protein_per_100": 13.0,
+            "fat_per_100": 3.0,
+            "carbs_per_100": 65.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Изюм",
+            "grams": 35.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 299.0,
+            "protein_per_100": 3.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 71.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i2",
+            "name": "Сахар",
+            "grams": 15.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 400.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 100.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i3",
+            "name": "Масло растительное",
+            "grams": 15.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 899.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 99.9,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i4",
+            "name": "Чай",
+            "grams": 2.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          }
+        ],
+        "cooking_minutes": 10,
+        "eater_ids": null,
+        "requires_heat": true,
+        "water_ml": 350.0
+      },
+      {
+        "id": "54ad20da375847ad8a043460ad077905",
+        "day": 2,
+        "kind": "Обед",
+        "title": "Рисовые хлебцы с хумусом",
+        "ingredients": [
+          {
+            "id": "i0",
+            "name": "Рисовые хлебцы",
+            "grams": 90.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 380.0,
+            "protein_per_100": 8.0,
+            "fat_per_100": 3.0,
+            "carbs_per_100": 80.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Хумус",
+            "grams": 100.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 220.0,
+            "protein_per_100": 8.0,
+            "fat_per_100": 14.0,
+            "carbs_per_100": 16.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i2",
+            "name": "Курага",
+            "grams": 30.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 240.0,
+            "protein_per_100": 5.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 54.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i3",
+            "name": "Соль",
+            "grams": 1.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i4",
+            "name": "Приправы",
+            "grams": 0.5,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 250.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 6.0,
+            "carbs_per_100": 39.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          }
+        ],
+        "cooking_minutes": 0,
+        "eater_ids": null,
+        "requires_heat": false,
+        "water_ml": 0.0
+      },
+      {
+        "id": "ee276dfd28d849e3b000e78fc28e507e",
+        "day": 2,
+        "kind": "Перекус",
+        "title": "Финики и фруктовые пастилки",
+        "ingredients": [
+          {
+            "id": "i0",
+            "name": "Финики",
+            "grams": 80.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 280.0,
+            "protein_per_100": 2.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 67.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Пастила фруктовая",
             "grams": 60.0,
-            "kcal_per_100": 341.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 320.0,
+            "protein_per_100": 1.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 79.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row14",
-            "name": "мясо сушеное птица",
-            "grams": 20.0,
-            "kcal_per_100": 550.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row20",
-            "name": "вафли",
-            "grams": 20.0,
-            "kcal_per_100": 500.0,
+            "id": "i2",
+            "name": "Семечки очищенные",
+            "grams": 40.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 580.0,
+            "protein_per_100": 21.0,
+            "fat_per_100": 50.0,
+            "carbs_per_100": 12.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           }
         ],
-        "cooking_minutes": 0
+        "cooking_minutes": 0,
+        "eater_ids": null,
+        "requires_heat": false,
+        "water_ml": 0.0
       },
       {
-        "id": "d2_1",
-        "day": 2,
-        "kind": "Обед",
-        "title": "Сыр",
-        "ingredients": [
-          {
-            "id": "row31",
-            "name": "сыр",
-            "grams": 45.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row35",
-            "name": "колбаса",
-            "grams": 45.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row37",
-            "name": "сухарь",
-            "grams": 25.0,
-            "kcal_per_100": 360.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row40",
-            "name": "батончик мюсли",
-            "grams": 50.0,
-            "kcal_per_100": 355.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d2_2",
+        "id": "ec3bdc6d770f4f1c9c0a1b8c4fb21a8c",
         "day": 2,
         "kind": "Ужин",
-        "title": "Булгур",
+        "title": "Рис с чечевицей и овощами",
         "ingredients": [
           {
-            "id": "row51",
-            "name": "булгур",
-            "grams": 75.0,
-            "kcal_per_100": 342.0,
+            "id": "i0",
+            "name": "Рис",
+            "grams": 90.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 360.0,
+            "protein_per_100": 7.0,
+            "fat_per_100": 1.0,
+            "carbs_per_100": 81.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row60",
-            "name": "печенье",
-            "grams": 30.0,
-            "kcal_per_100": 460.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d2_3",
-        "day": 2,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
-          {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d3_0",
-        "day": 3,
-        "kind": "Завтрак",
-        "title": "Гречка",
-        "ingredients": [
-          {
-            "id": "row9",
-            "name": "гречка завтрак",
+            "id": "i1",
+            "name": "Чечевица",
             "grams": 60.0,
-            "kcal_per_100": 335.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 350.0,
+            "protein_per_100": 25.0,
+            "fat_per_100": 2.0,
+            "carbs_per_100": 58.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row13",
-            "name": "молоко сухое",
-            "grams": 10.0,
-            "kcal_per_100": 483.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row16",
-            "name": "изюм",
-            "grams": 10.0,
-            "kcal_per_100": 260.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row19",
-            "name": "козинак",
+            "id": "i2",
+            "name": "Овощи сушёные",
             "grams": 25.0,
-            "kcal_per_100": 576.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 280.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 2.0,
+            "carbs_per_100": 56.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
+          },
+          {
+            "id": "i3",
+            "name": "Масло растительное",
+            "grams": 25.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 899.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 99.9,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i4",
+            "name": "Соль",
+            "grams": 1.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i5",
+            "name": "Приправы",
+            "grams": 0.5,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 250.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 6.0,
+            "carbs_per_100": 39.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i6",
+            "name": "Чай",
+            "grams": 2.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
           }
         ],
-        "cooking_minutes": 0
+        "cooking_minutes": 18,
+        "eater_ids": null,
+        "requires_heat": true,
+        "water_ml": 400.0
       },
       {
-        "id": "d3_1",
+        "id": "6efd94fdc2a449c286a6080143223164",
+        "day": 3,
+        "kind": "Завтрак",
+        "title": "Рисовая каша с курагой",
+        "ingredients": [
+          {
+            "id": "i0",
+            "name": "Рис",
+            "grams": 100.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 360.0,
+            "protein_per_100": 7.0,
+            "fat_per_100": 1.0,
+            "carbs_per_100": 81.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Курага",
+            "grams": 35.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 240.0,
+            "protein_per_100": 5.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 54.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i2",
+            "name": "Сахар",
+            "grams": 15.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 400.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 100.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i3",
+            "name": "Масло растительное",
+            "grams": 15.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 899.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 99.9,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i4",
+            "name": "Чай",
+            "grams": 2.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          }
+        ],
+        "cooking_minutes": 10,
+        "eater_ids": null,
+        "requires_heat": true,
+        "water_ml": 350.0
+      },
+      {
+        "id": "fc71fa439a3d49dda29f85fa17704184",
         "day": 3,
         "kind": "Обед",
-        "title": "Сыр",
+        "title": "Галеты с овощной намазкой",
         "ingredients": [
           {
-            "id": "row31",
-            "name": "сыр",
+            "id": "i0",
+            "name": "Галеты",
+            "grams": 90.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 390.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 8.0,
+            "carbs_per_100": 70.0,
+            "composition_known": true,
+            "tags": [
+              "глютен"
+            ],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i1",
+            "name": "Овощная намазка",
+            "grams": 80.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 130.0,
+            "protein_per_100": 2.0,
+            "fat_per_100": 10.0,
+            "carbs_per_100": 8.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i2",
+            "name": "Финики",
             "grams": 45.0,
-            "kcal_per_100": 365.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 280.0,
+            "protein_per_100": 2.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 67.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row34",
-            "name": "джерки",
-            "grams": 28.5,
-            "kcal_per_100": 311.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row36",
-            "name": "галеты",
-            "grams": 20.0,
-            "kcal_per_100": 360.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row41",
-            "name": "сникерс",
-            "grams": 40.0,
-            "kcal_per_100": 495.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d3_2",
-        "day": 3,
-        "kind": "Ужин",
-        "title": "Рис",
-        "ingredients": [
-          {
-            "id": "row50",
-            "name": "рис",
-            "grams": 75.0,
-            "kcal_per_100": 341.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row53",
-            "name": "рыба сушеная",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row56",
-            "name": "хлопья нори",
-            "grams": 2.0,
-            "kcal_per_100": 550.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
+            "id": "i3",
+            "name": "Соль",
+            "grams": 1.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "shared"
           },
           {
-            "id": "row58",
-            "name": "вафли",
-            "grams": 25.0,
-            "kcal_per_100": 500.0,
+            "id": "i4",
+            "name": "Приправы",
+            "grams": 0.5,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 250.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 6.0,
+            "carbs_per_100": 39.0,
+            "composition_known": true,
             "tags": [],
-            "carry_mode": "meal"
+            "carry_mode": "shared"
           }
         ],
-        "cooking_minutes": 0
+        "cooking_minutes": 0,
+        "eater_ids": null,
+        "requires_heat": false,
+        "water_ml": 0.0
       },
       {
-        "id": "d3_3",
+        "id": "638ae57e7eef4356bace1e3a87021b94",
         "day": 3,
         "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
+        "title": "Орехи, сухофрукты и шоколад",
         "ingredients": [
           {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
+            "id": "i0",
+            "name": "Орехи",
+            "grams": 65.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 600.0,
+            "protein_per_100": 18.0,
+            "fat_per_100": 54.0,
+            "carbs_per_100": 11.0,
+            "composition_known": true,
+            "tags": [
+              "орехи"
+            ],
+            "carry_mode": "meal"
           },
           {
-            "id": "row67",
-            "name": "сахар",
-            "grams": 10.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row71",
-            "name": "перевальный шоколад",
-            "grams": 20.0,
-            "kcal_per_100": 530.0,
+            "id": "i1",
+            "name": "Курага",
+            "grams": 50.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 240.0,
+            "protein_per_100": 5.0,
+            "fat_per_100": 0.5,
+            "carbs_per_100": 54.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d4_0",
-        "day": 4,
-        "kind": "Завтрак",
-        "title": "Кускус",
-        "ingredients": [
-          {
-            "id": "row8",
-            "name": "кускус",
-            "grams": 60.0,
-            "kcal_per_100": 353.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row14",
-            "name": "мясо сушеное птица",
-            "grams": 20.0,
+            "id": "i2",
+            "name": "Шоколад тёмный",
+            "grams": 40.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
             "kcal_per_100": 550.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row21",
-            "name": "халва",
-            "grams": 27.0,
-            "kcal_per_100": 534.0,
+            "protein_per_100": 6.0,
+            "fat_per_100": 36.0,
+            "carbs_per_100": 50.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           }
         ],
-        "cooking_minutes": 0
+        "cooking_minutes": 0,
+        "eater_ids": null,
+        "requires_heat": false,
+        "water_ml": 0.0
       },
       {
-        "id": "d4_1",
-        "day": 4,
-        "kind": "Обед",
-        "title": "Сыр",
-        "ingredients": [
-          {
-            "id": "row31",
-            "name": "сыр",
-            "grams": 45.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row35",
-            "name": "колбаса",
-            "grams": 45.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row38",
-            "name": "хлебцы",
-            "grams": 25.0,
-            "kcal_per_100": 310.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row42",
-            "name": "баунти",
-            "grams": 55.0,
-            "kcal_per_100": 484.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d4_2",
-        "day": 4,
+        "id": "dc9a1272e85d4714a0e966a3dc96358c",
+        "day": 3,
         "kind": "Ужин",
-        "title": "Макароны",
+        "title": "Картофель с сушёными грибами",
         "ingredients": [
           {
-            "id": "row49",
-            "name": "макароны",
-            "grams": 80.0,
-            "kcal_per_100": 350.0,
+            "id": "i0",
+            "name": "Картофельные хлопья",
+            "grams": 130.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 340.0,
+            "protein_per_100": 8.0,
+            "fat_per_100": 1.0,
+            "carbs_per_100": 75.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
           },
           {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row59",
-            "name": "пряник",
+            "id": "i1",
+            "name": "Грибы сушёные",
             "grams": 25.0,
-            "kcal_per_100": 370.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 280.0,
+            "protein_per_100": 30.0,
+            "fat_per_100": 4.0,
+            "carbs_per_100": 36.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d4_3",
-        "day": 4,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
+          },
           {
-            "id": "row66",
-            "name": "сахар кусковой",
+            "id": "i2",
+            "name": "Овощи сушёные",
+            "grams": 20.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 280.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 2.0,
+            "carbs_per_100": 56.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "meal"
+          },
+          {
+            "id": "i3",
+            "name": "Масло растительное",
             "grams": 30.0,
-            "kcal_per_100": 399.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 899.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 99.9,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "shared"
           },
           {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
+            "id": "i4",
+            "name": "Соль",
+            "grams": 1.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
             "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "shared"
           },
           {
-            "id": "row69",
-            "name": "приправы",
+            "id": "i5",
+            "name": "Приправы",
+            "grams": 0.5,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
+            "kcal_per_100": 250.0,
+            "protein_per_100": 10.0,
+            "fat_per_100": 6.0,
+            "carbs_per_100": 39.0,
+            "composition_known": true,
+            "tags": [],
+            "carry_mode": "shared"
+          },
+          {
+            "id": "i6",
+            "name": "Чай",
             "grams": 2.0,
+            "eater_count_override": null,
+            "weight_override_g": null,
+            "packing_note": "",
             "kcal_per_100": 0.0,
+            "protein_per_100": 0.0,
+            "fat_per_100": 0.0,
+            "carbs_per_100": 0.0,
+            "composition_known": true,
             "tags": [],
             "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
           }
         ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d5_0",
-        "day": 5,
-        "kind": "Завтрак",
-        "title": "Геркулес",
-        "ingredients": [
-          {
-            "id": "row7",
-            "name": "геркулес",
-            "grams": 65.0,
-            "kcal_per_100": 385.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row13",
-            "name": "молоко сухое",
-            "grams": 10.0,
-            "kcal_per_100": 483.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row17",
-            "name": "сушеная клубника",
-            "grams": 15.0,
-            "kcal_per_100": 363.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row20",
-            "name": "вафли",
-            "grams": 20.0,
-            "kcal_per_100": 500.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d5_1",
-        "day": 5,
-        "kind": "Обед",
-        "title": "Суп борщ",
-        "ingredients": [
-          {
-            "id": "row27",
-            "name": "суп борщ",
-            "grams": 40.0,
-            "kcal_per_100": 270.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row29",
-            "name": "мясо сушеное",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row30",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row32",
-            "name": "сыр к супу",
-            "grams": 30.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row33",
-            "name": "колбаса к супу",
-            "grams": 30.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row37",
-            "name": "сухарь",
-            "grams": 25.0,
-            "kcal_per_100": 360.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row39",
-            "name": "конфеты шоколадные",
-            "grams": 30.0,
-            "kcal_per_100": 530.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d5_2",
-        "day": 5,
-        "kind": "Ужин",
-        "title": "Чечевица",
-        "ingredients": [
-          {
-            "id": "row48",
-            "name": "чечевица",
-            "grams": 75.0,
-            "kcal_per_100": 350.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 25.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row60",
-            "name": "печенье",
-            "grams": 30.0,
-            "kcal_per_100": 460.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d5_3",
-        "day": 5,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
-          {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row67",
-            "name": "сахар",
-            "grams": 10.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d6_0",
-        "day": 6,
-        "kind": "Завтрак",
-        "title": "Рис",
-        "ingredients": [
-          {
-            "id": "row10",
-            "name": "рис завтрак",
-            "grams": 65.0,
-            "kcal_per_100": 341.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row13",
-            "name": "молоко сухое",
-            "grams": 10.0,
-            "kcal_per_100": 483.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row18",
-            "name": "сушеная вишня",
-            "grams": 15.0,
-            "kcal_per_100": 286.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row19",
-            "name": "козинак",
-            "grams": 25.0,
-            "kcal_per_100": 576.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d6_1",
-        "day": 6,
-        "kind": "Обед",
-        "title": "Суп чечевично-макаронный",
-        "ingredients": [
-          {
-            "id": "row28",
-            "name": "суп чечевично-макаронный",
-            "grams": 40.0,
-            "kcal_per_100": 316.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row29",
-            "name": "мясо сушеное",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row30",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row32",
-            "name": "сыр к супу",
-            "grams": 30.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row33",
-            "name": "колбаса к супу",
-            "grams": 30.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row36",
-            "name": "галеты",
-            "grams": 20.0,
-            "kcal_per_100": 360.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row40",
-            "name": "батончик мюсли",
-            "grams": 50.0,
-            "kcal_per_100": 355.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d6_2",
-        "day": 6,
-        "kind": "Ужин",
-        "title": "Гречка",
-        "ingredients": [
-          {
-            "id": "row52",
-            "name": "гречка",
-            "grams": 80.0,
-            "kcal_per_100": 335.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 25.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row58",
-            "name": "вафли",
-            "grams": 30.0,
-            "kcal_per_100": 500.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d6_3",
-        "day": 6,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
-          {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row67",
-            "name": "сахар",
-            "grams": 10.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d7_0",
-        "day": 7,
-        "kind": "Завтрак",
-        "title": "Макароны",
-        "ingredients": [
-          {
-            "id": "row11",
-            "name": "макароны завтрак",
-            "grams": 70.0,
-            "kcal_per_100": 350.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row15",
-            "name": "сыр завтрак",
-            "grams": 25.0,
-            "kcal_per_100": 627.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row21",
-            "name": "халва",
-            "grams": 27.0,
-            "kcal_per_100": 534.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d7_1",
-        "day": 7,
-        "kind": "Обед",
-        "title": "Суп борщ",
-        "ingredients": [
-          {
-            "id": "row27",
-            "name": "суп борщ",
-            "grams": 40.0,
-            "kcal_per_100": 270.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row29",
-            "name": "мясо сушеное",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row30",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row32",
-            "name": "сыр к супу",
-            "grams": 30.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row33",
-            "name": "колбаса к супу",
-            "grams": 30.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row38",
-            "name": "хлебцы",
-            "grams": 25.0,
-            "kcal_per_100": 310.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row41",
-            "name": "сникерс",
-            "grams": 40.0,
-            "kcal_per_100": 495.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d7_2",
-        "day": 7,
-        "kind": "Ужин",
-        "title": "Булгур",
-        "ingredients": [
-          {
-            "id": "row51",
-            "name": "булгур",
-            "grams": 80.0,
-            "kcal_per_100": 342.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 25.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row59",
-            "name": "пряник",
-            "grams": 30.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d7_3",
-        "day": 7,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
-          {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row71",
-            "name": "перевальный шоколад",
-            "grams": 20.0,
-            "kcal_per_100": 530.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d8_0",
-        "day": 8,
-        "kind": "Завтрак",
-        "title": "Гречка",
-        "ingredients": [
-          {
-            "id": "row9",
-            "name": "гречка завтрак",
-            "grams": 65.0,
-            "kcal_per_100": 335.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row13",
-            "name": "молоко сухое",
-            "grams": 10.0,
-            "kcal_per_100": 483.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row16",
-            "name": "изюм",
-            "grams": 15.0,
-            "kcal_per_100": 260.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row20",
-            "name": "вафли",
-            "grams": 20.0,
-            "kcal_per_100": 500.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d8_1",
-        "day": 8,
-        "kind": "Обед",
-        "title": "Суп чечевично-макаронный",
-        "ingredients": [
-          {
-            "id": "row28",
-            "name": "суп чечевично-макаронный",
-            "grams": 40.0,
-            "kcal_per_100": 316.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row29",
-            "name": "мясо сушеное",
-            "grams": 20.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row30",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row32",
-            "name": "сыр к супу",
-            "grams": 30.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row33",
-            "name": "колбаса к супу",
-            "grams": 30.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row37",
-            "name": "сухарь",
-            "grams": 25.0,
-            "kcal_per_100": 360.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row42",
-            "name": "баунти",
-            "grams": 55.0,
-            "kcal_per_100": 484.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d8_2",
-        "day": 8,
-        "kind": "Ужин",
-        "title": "Рис",
-        "ingredients": [
-          {
-            "id": "row50",
-            "name": "рис",
-            "grams": 80.0,
-            "kcal_per_100": 341.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row53",
-            "name": "рыба сушеная",
-            "grams": 25.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row56",
-            "name": "хлопья нори",
-            "grams": 2.0,
-            "kcal_per_100": 550.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row60",
-            "name": "печенье",
-            "grams": 30.0,
-            "kcal_per_100": 460.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d8_3",
-        "day": 8,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
-          {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row67",
-            "name": "сахар",
-            "grams": 10.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d9_0",
-        "day": 9,
-        "kind": "Завтрак",
-        "title": "Кускус",
-        "ingredients": [
-          {
-            "id": "row8",
-            "name": "кускус",
-            "grams": 65.0,
-            "kcal_per_100": 353.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row14",
-            "name": "мясо сушеное птица",
-            "grams": 25.0,
-            "kcal_per_100": 550.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row19",
-            "name": "козинак",
-            "grams": 25.0,
-            "kcal_per_100": 576.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d9_1",
-        "day": 9,
-        "kind": "Обед",
-        "title": "Сыр",
-        "ingredients": [
-          {
-            "id": "row31",
-            "name": "сыр",
-            "grams": 50.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row35",
-            "name": "колбаса",
-            "grams": 50.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row36",
-            "name": "галеты",
-            "grams": 20.0,
-            "kcal_per_100": 360.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row39",
-            "name": "конфеты шоколадные",
-            "grams": 30.0,
-            "kcal_per_100": 530.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d9_2",
-        "day": 9,
-        "kind": "Ужин",
-        "title": "Макароны",
-        "ingredients": [
-          {
-            "id": "row49",
-            "name": "макароны",
-            "grams": 85.0,
-            "kcal_per_100": 350.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 25.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row58",
-            "name": "вафли",
-            "grams": 30.0,
-            "kcal_per_100": 500.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d9_3",
-        "day": 9,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
-          {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d10_0",
-        "day": 10,
-        "kind": "Завтрак",
-        "title": "Геркулес",
-        "ingredients": [
-          {
-            "id": "row7",
-            "name": "геркулес",
-            "grams": 65.0,
-            "kcal_per_100": 385.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row12",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row13",
-            "name": "молоко сухое",
-            "grams": 10.0,
-            "kcal_per_100": 483.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row17",
-            "name": "сушеная клубника",
-            "grams": 15.0,
-            "kcal_per_100": 363.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row21",
-            "name": "халва",
-            "grams": 27.0,
-            "kcal_per_100": 534.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d10_1",
-        "day": 10,
-        "kind": "Обед",
-        "title": "Сыр",
-        "ingredients": [
-          {
-            "id": "row31",
-            "name": "сыр",
-            "grams": 50.0,
-            "kcal_per_100": 365.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row35",
-            "name": "колбаса",
-            "grams": 50.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row38",
-            "name": "хлебцы",
-            "grams": 25.0,
-            "kcal_per_100": 310.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row40",
-            "name": "батончик мюсли",
-            "grams": 50.0,
-            "kcal_per_100": 355.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d10_2",
-        "day": 10,
-        "kind": "Ужин",
-        "title": "Чечевица",
-        "ingredients": [
-          {
-            "id": "row48",
-            "name": "чечевица",
-            "grams": 75.0,
-            "kcal_per_100": 350.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row54",
-            "name": "мясо сушеное ужин",
-            "grams": 25.0,
-            "kcal_per_100": 565.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row55",
-            "name": "овощи сушеные",
-            "grams": 10.0,
-            "kcal_per_100": 366.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row57",
-            "name": "масло топленое",
-            "grams": 5.0,
-            "kcal_per_100": 895.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row59",
-            "name": "пряник",
-            "grams": 30.0,
-            "kcal_per_100": 370.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
-      },
-      {
-        "id": "d10_3",
-        "day": 10,
-        "kind": "Перекус",
-        "title": "Дневной запас и карманное питание",
-        "ingredients": [
-          {
-            "id": "row66",
-            "name": "сахар кусковой",
-            "grams": 30.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row67",
-            "name": "сахар",
-            "grams": 10.0,
-            "kcal_per_100": 399.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row68",
-            "name": "соль",
-            "grams": 5.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row69",
-            "name": "приправы",
-            "grams": 2.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row70",
-            "name": "чай",
-            "grams": 6.0,
-            "kcal_per_100": 0.0,
-            "tags": [],
-            "carry_mode": "shared"
-          },
-          {
-            "id": "row74",
-            "name": "орехи",
-            "grams": 20.0,
-            "kcal_per_100": 650.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row75",
-            "name": "сухофрукты",
-            "grams": 20.0,
-            "kcal_per_100": 290.0,
-            "tags": [],
-            "carry_mode": "meal"
-          },
-          {
-            "id": "row76",
-            "name": "карамель",
-            "grams": 10.0,
-            "kcal_per_100": 386.0,
-            "tags": [],
-            "carry_mode": "meal"
-          }
-        ],
-        "cooking_minutes": 0
+        "cooking_minutes": 7,
+        "eater_ids": null,
+        "requires_heat": true,
+        "water_ml": 400.0
       }
     ],
+    "food_norms": {},
+    "food_second_period_day": null,
+    "food_attendance": {},
+    "food_mixtures": [],
+    "meal_reserve": {
+      "meals": [],
+      "skipped_meals": [],
+      "food_packing": {},
+      "assignments": {},
+      "locked_ids": [],
+      "handoffs": []
+    },
+    "products": [],
+    "recipes": [],
+    "use_builtin_recipes": true,
+    "purchase_settings": {
+      "галеты": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "гречка": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "грибы сушеные": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "изюм": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "картофельные хлопья": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "курага": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "масло растительное": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "мясо сушеное": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "овощи сушеные": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "овощная намазка": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "овсяные хлопья": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "орехи": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "пастила фруктовая": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "приправы": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "рис": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "рисовые хлебцы": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "сахар": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "семечки очищенные": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "соль": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "сухое молоко": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "финики": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "хумус": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "чай": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      },
+      "чечевица": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p6",
+        "purchased": false
+      },
+      "шоколад темный": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p1",
+        "purchased": false
+      },
+      "яблоки сушеные": {
+        "in_stock_g": 0.0,
+        "package_g": null,
+        "yield_percent": 100.0,
+        "reserve_percent": 0.0,
+        "reserve_g": 0.0,
+        "buyer_id": "p5",
+        "purchased": false
+      }
+    },
+    "medical_questions": null,
+    "kit_requirements": {
+      "required_pack": "Рюкзак",
+      "required_sleep": "Спальник",
+      "required_mat": "Коврик",
+      "required_rain": "Дождевик",
+      "required_warm": "Тёплый слой",
+      "required_dry": "Сухая сменная одежда",
+      "required_socks": "Треккинговые носки",
+      "required_cap": "Головной убор",
+      "required_boots": "Походная обувь",
+      "required_lamp": "Налобный фонарь",
+      "required_bottle": "Бутылка для воды",
+      "required_mug": "Кружка",
+      "required_bowl": "Миска",
+      "required_spoon": "Ложка",
+      "required_hygiene": "Средства гигиены",
+      "required_sun": "Защита от солнца и насекомых",
+      "required_docs": "Документы в гермопакете"
+    },
+    "nutrition_targets": {
+      "kcal": {
+        "minimum": null,
+        "maximum": null
+      },
+      "protein": {
+        "minimum": null,
+        "maximum": null
+      },
+      "fat": {
+        "minimum": null,
+        "maximum": null
+      },
+      "carbs": {
+        "minimum": null,
+        "maximum": null
+      }
+    },
+    "skipped_meals": [],
     "gear": [
       {
-        "id": "xlsx_r2",
-        "name": "FMS-X2",
+        "id": "261826aa035241d5b8f0af6bdf7eee9d",
+        "name": "Палатка на 4 места с дугами и колышками",
+        "description": "",
+        "category": "Лагерь",
+        "weight_g": 3600,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "tent",
+          "seats": 4,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
+      },
+      {
+        "id": "e86ca3d1dc6344d4b47af2d69647aea9",
+        "name": "Палатка на 3 места с дугами и колышками",
+        "description": "",
+        "category": "Лагерь",
+        "weight_g": 2900,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "tent",
+          "seats": 3,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
+      },
+      {
+        "id": "f95a7943c49641759879456acc5ebdff",
+        "name": "Тент с оттяжками",
+        "description": "",
+        "category": "Лагерь",
+        "weight_g": 850,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
+      },
+      {
+        "id": "2a96d411757d4a26837ff76f0378fec3",
+        "name": "Газовая горелка со шлангом №1",
+        "description": "",
         "category": "Кухня",
-        "weight_g": 600,
-        "owner": "Илья",
-        "packed": true
+        "weight_g": 310,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "stove",
+          "seats": null,
+          "volume_l": null,
+          "connection": "Резьба EN 417",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r3",
-        "name": "Горелка",
+        "id": "cd1451c9181243a4be591b88d42f356d",
+        "name": "Газовая горелка со шлангом №2",
+        "description": "",
         "category": "Кухня",
-        "weight_g": 246,
-        "owner": "Илья",
-        "packed": true
+        "weight_g": 310,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "stove",
+          "seats": null,
+          "volume_l": null,
+          "connection": "Резьба EN 417",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r4",
-        "name": "Палатка 4-х местная Tramp Mountain 4 (Тент)",
-        "category": "Лагерь",
-        "weight_g": 2530,
-        "owner": "Склад",
-        "packed": false
+        "id": "9d10fc742b9645a7be1b8ad55f2c0506",
+        "name": "Котёл с крышкой 5 л",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 620,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "pot",
+          "seats": null,
+          "volume_l": 5.0,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r5",
-        "name": "Палатка 4-х местная Tramp Mountain 4 (Не тент)",
-        "category": "Лагерь",
-        "weight_g": 1955,
-        "owner": "Склад",
-        "packed": true
+        "id": "ccc1356af01443c390f33748f1c52961",
+        "name": "Котёл для чая 3 л",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 450,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "pot",
+          "seats": null,
+          "volume_l": 3.0,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r6",
-        "name": "Палатка 4-х местная Tramp Mountain (палки)",
-        "category": "Лагерь",
-        "weight_g": 1000,
-        "owner": "Склад",
-        "packed": false
+        "id": "455fb574bc87487c9a8fe717b6b8f961",
+        "name": "Две зажигалки и спички в гермоупаковке",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 65,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r7",
-        "name": "Палатка 3-х местная opalus Тент",
-        "category": "Лагерь",
-        "weight_g": 1955,
-        "owner": "Склад",
-        "packed": true
+        "id": "2ecd1fa2647449fe99b30a065a857e80",
+        "name": "Половник, лопатка и прихватки",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 190,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r8",
-        "name": "Палактка 3-х местная opalus не тент",
-        "category": "Лагерь",
-        "weight_g": 1200,
-        "owner": "Склад",
-        "packed": false
+        "id": "528bcdbc10c249339534cf1a4044e3b4",
+        "name": "Нож и разделочная доска",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 210,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r9",
-        "name": "зубная паста",
+        "id": "187e6b05e8ff447b963de50a9d395244",
+        "name": "Фильтр для воды",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 330,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
+      },
+      {
+        "id": "6a2f6b9c7ee64bd983dc53da0716d2f8",
+        "name": "Две складные ёмкости для воды по 5 л",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 240,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
+      },
+      {
+        "id": "6f99d69589254ba995ab49587ca6bf59",
+        "name": "Губка, мыло и полотенце",
+        "description": "",
+        "category": "Кухня",
+        "weight_g": 145,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
+      },
+      {
+        "id": "1c90bb31099b40ea805907b23ce01b97",
+        "name": "Плотные пакеты для мусора",
+        "description": "",
+        "category": "Другое",
+        "weight_g": 100,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
+      },
+      {
+        "id": "fc1c3c2c0887447889da3ad9e1c6b86e",
+        "name": "Карта в гермочехле и компас",
+        "description": "",
         "category": "Другое",
         "weight_g": 150,
-        "owner": "Не указан",
-        "packed": false
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r10",
-        "name": "Веревка 8мм 30 метров",
-        "category": "Лагерь",
-        "weight_g": 585,
-        "owner": "Антон",
-        "packed": false
+        "id": "35dda398216e4b90a0a34d776f0a572b",
+        "name": "Внешний аккумулятор и кабели",
+        "description": "",
+        "category": "Другое",
+        "weight_g": 460,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r11",
-        "name": "Ремнабор",
-        "category": "Ремнабор",
-        "weight_g": 1000,
-        "owner": "Глеб",
-        "packed": true
+        "id": "ac631193c72f49a39a4bad02e44e0de8",
+        "name": "Сапёрная лопатка для санитарных нужд",
+        "description": "",
+        "category": "Другое",
+        "weight_g": 160,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r12",
+        "id": "set_2e0245c5a2d8404693faf86d8c6b92ef",
         "name": "Аптечка",
+        "description": "",
         "category": "Аптечка",
-        "weight_g": 1500,
-        "owner": "Не указан",
-        "packed": false
+        "weight_g": 630,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": "2e0245c5a2d8404693faf86d8c6b92ef",
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r13",
-        "name": "Хознабор",
-        "category": "Кухня",
-        "weight_g": 126,
-        "owner": "Не указан",
-        "packed": false
+        "id": "set_0cdaef86546f42ab87aa60df12f9bbe8",
+        "name": "Ремнабор",
+        "description": "",
+        "category": "Ремнабор",
+        "weight_g": 550,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "generic",
+          "seats": null,
+          "volume_l": null,
+          "connection": "",
+          "fuel_g": null,
+          "equipment_type": "",
+          "source": "",
+          "found": false,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": "0cdaef86546f42ab87aa60df12f9bbe8",
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r15",
-        "name": "ветрозащита",
-        "category": "Кухня",
-        "weight_g": 200,
-        "owner": "Илья",
-        "packed": true
-      },
-      {
-        "id": "xlsx_r16",
-        "name": "Навигатор garmin",
-        "category": "Другое",
-        "weight_g": 147,
-        "owner": "Не указан",
-        "packed": true
-      },
-      {
-        "id": "xlsx_r17",
-        "name": "батарейки к навигатору",
-        "category": "Другое",
-        "weight_g": 400,
-        "owner": "самый крутой руковод",
-        "packed": true
-      },
-      {
-        "id": "xlsx_r18",
-        "name": "Набор руководителя",
-        "category": "Другое",
-        "weight_g": 300,
-        "owner": "Не указан",
-        "packed": true
-      },
-      {
-        "id": "xlsx_r19",
-        "name": "горелка запасная",
-        "category": "Кухня",
-        "weight_g": 100,
-        "owner": "Илья",
-        "packed": true
-      },
-      {
-        "id": "xlsx_r20",
-        "name": "котелок 3.5 л",
-        "category": "Кухня",
-        "weight_g": 588,
-        "owner": "Илья",
-        "packed": false
-      },
-      {
-        "id": "xlsx_r21",
-        "name": "Баллон резьбовой 450 1",
+        "id": "fuel_calc_1",
+        "name": "Полный баллон 230 г · 1",
+        "description": "",
         "category": "Топливо",
-        "weight_g": 440,
-        "owner": "Илья",
-        "packed": true
+        "weight_g": 380,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "fuel",
+          "seats": null,
+          "volume_l": null,
+          "connection": "Резьба EN 417",
+          "fuel_g": 230.0,
+          "equipment_type": "",
+          "source": "Расчёт топлива",
+          "found": true,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r22",
-        "name": "Баллон резьбовой 450 2",
+        "id": "fuel_calc_2",
+        "name": "Полный баллон 230 г · 2",
+        "description": "",
         "category": "Топливо",
-        "weight_g": 440,
-        "owner": "Илья",
-        "packed": false
+        "weight_g": 380,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "fuel",
+          "seats": null,
+          "volume_l": null,
+          "connection": "Резьба EN 417",
+          "fuel_g": 230.0,
+          "equipment_type": "",
+          "source": "Расчёт топлива",
+          "found": true,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       },
       {
-        "id": "xlsx_r23",
-        "name": "Баллон резьбовой 450 3",
+        "id": "fuel_calc_3",
+        "name": "Полный баллон 230 г · 3",
+        "description": "",
         "category": "Топливо",
-        "weight_g": 660,
-        "owner": "Не указан",
-        "packed": false
-      },
-      {
-        "id": "xlsx_r24",
-        "name": "Баллон резьбовой 450 4",
-        "category": "Топливо",
-        "weight_g": 660,
-        "owner": "Не указан",
-        "packed": false
-      },
-      {
-        "id": "xlsx_r25",
-        "name": "Баллон резьбовой 450 5",
-        "category": "Топливо",
-        "weight_g": 660,
-        "owner": "Глеб",
-        "packed": true
-      },
-      {
-        "id": "xlsx_r26",
-        "name": "Баллон резьбовой 450 6",
-        "category": "Топливо",
-        "weight_g": 660,
-        "owner": "Не указан",
-        "packed": false
-      },
-      {
-        "id": "xlsx_r27",
-        "name": "Баллон резьбовой 450 7",
-        "category": "Топливо",
-        "weight_g": 660,
-        "owner": "Не указан",
-        "packed": false
-      },
-      {
-        "id": "xlsx_r28",
-        "name": "Баллон резьбовой 450 8",
-        "category": "Топливо",
-        "weight_g": 360,
-        "owner": "Не указан",
-        "packed": true
+        "weight_g": 380,
+        "weight_factor": 1.0,
+        "owner": "Общее",
+        "holder": "",
+        "returned_on": null,
+        "in_reserve": false,
+        "packed": false,
+        "equipment": {
+          "kind": "fuel",
+          "seats": null,
+          "volume_l": null,
+          "connection": "Резьба EN 417",
+          "fuel_g": 230.0,
+          "equipment_type": "",
+          "source": "Расчёт топлива",
+          "found": true,
+          "offer_id": null,
+          "offer_unit": null,
+          "set_id": null,
+          "part_name": null
+        }
       }
     ],
+    "equipment_offers": [],
+    "equipment_sets": [
+      {
+        "id": "2e0245c5a2d8404693faf86d8c6b92ef",
+        "name": "Аптечка",
+        "category": "Аптечка",
+        "carry_mode": "whole",
+        "owner": "Общее",
+        "source": "",
+        "seats": null,
+        "whole_weight_g": null,
+        "parts": [
+          {
+            "id": "b7b1a020d18c4608983bd0b20f9ec05b",
+            "name": "Гермочехол",
+            "quantity": 1,
+            "weight_g": 80,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "5322bf076e5a4f6ba4c5796037bde7a4",
+            "name": "Перчатки",
+            "quantity": 1,
+            "weight_g": 40,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "2b0a4a8ba055426f9826b7cd0a1941fa",
+            "name": "Бинты и стерильные салфетки",
+            "quantity": 1,
+            "weight_g": 160,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "43bc149e3eb341beba23f699162217f5",
+            "name": "Пластыри",
+            "quantity": 1,
+            "weight_g": 70,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "a1077f6d6ef14106b4c5fed5c0cc5616",
+            "name": "Антисептик",
+            "quantity": 1,
+            "weight_g": 100,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "656504d927364123a9650c1d9e39f6d5",
+            "name": "Ножницы и пинцет",
+            "quantity": 1,
+            "weight_g": 60,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "020ace7c4edb4a148771beab855aec80",
+            "name": "Спасательные одеяла",
+            "quantity": 1,
+            "weight_g": 120,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          }
+        ],
+        "required_parts": [
+          "Гермочехол",
+          "Перчатки",
+          "Бинты и стерильные салфетки",
+          "Пластыри",
+          "Антисептик",
+          "Ножницы и пинцет",
+          "Спасательные одеяла"
+        ],
+        "repair_for": [],
+        "confirmed": false
+      },
+      {
+        "id": "0cdaef86546f42ab87aa60df12f9bbe8",
+        "name": "Ремнабор",
+        "category": "Ремнабор",
+        "carry_mode": "whole",
+        "owner": "Общее",
+        "source": "",
+        "seats": null,
+        "whole_weight_g": null,
+        "parts": [
+          {
+            "id": "ade0942735cb4a1f8ef950cc239215f6",
+            "name": "Чехол",
+            "quantity": 1,
+            "weight_g": 50,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "4bc8245601664bc0ac170ea4eb655fda",
+            "name": "Мультитул",
+            "quantity": 1,
+            "weight_g": 180,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "aea7eaa43ead4501bcf9c1aa3a117dfa",
+            "name": "Армированный скотч",
+            "quantity": 1,
+            "weight_g": 75,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "35e7c83dce364e2b8dd456ba6e423bd0",
+            "name": "Нитки, иглы и булавки",
+            "quantity": 1,
+            "weight_g": 25,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "c74eb341e2dc4d4598b62e1da70a6fb9",
+            "name": "Заплаты и клей",
+            "quantity": 1,
+            "weight_g": 60,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "8c45dbdf1e2c4a2f8b02d58a8c923605",
+            "name": "Шнур и стяжки",
+            "quantity": 1,
+            "weight_g": 90,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "26ed685b6805463f94ea02616019e663",
+            "name": "Втулка для дуг",
+            "quantity": 1,
+            "weight_g": 25,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          },
+          {
+            "id": "83ef95ee72c9444c88b388cc16dfa1a3",
+            "name": "Ремкомплект горелок",
+            "quantity": 1,
+            "weight_g": 45,
+            "found": false,
+            "unit": "",
+            "availability": null,
+            "sources": "",
+            "extra_sources": [],
+            "section": "",
+            "purpose": "",
+            "note": "",
+            "usage": "",
+            "instructions": "",
+            "assembled": null
+          }
+        ],
+        "required_parts": [
+          "Чехол",
+          "Мультитул",
+          "Армированный скотч",
+          "Нитки, иглы и булавки",
+          "Заплаты и клей",
+          "Шнур и стяжки",
+          "Втулка для дуг",
+          "Ремкомплект горелок"
+        ],
+        "repair_for": [],
+        "confirmed": false
+      }
+    ],
+    "fuel_plan": {
+      "mode": "menu",
+      "water_l": null,
+      "drinks_l": 10.5,
+      "grams_per_l": 15.0,
+      "extended_g": 60.0,
+      "reserve_factor": 1.2,
+      "cylinder_g": 230.0,
+      "cylinder_weight_g": 380,
+      "connection": "Резьба EN 417",
+      "confirmed_full_count": null,
+      "source": "Оценка на 6 готовок и чай. Уточнить расход на своих горелках."
+    },
+    "equipment_rules": {
+      "pot_l_per_person": 0.5,
+      "require_repair": true,
+      "require_first_aid": true,
+      "tent_template": [
+        "Тент",
+        "Внутренняя палатка",
+        "Дуги и колышки"
+      ],
+      "repair_template": [
+        "Мультитул",
+        "Ремонтная лента",
+        "Запасные элементы"
+      ],
+      "first_aid_template": [
+        "Перевязочные материалы",
+        "Перчатки",
+        "Пластыри"
+      ]
+    },
     "food_packing": {
-      "food_d1_0:row11": {
-        "packaging_g": 0,
-        "packed": false
+      "food_06c24784dc6d4fc7b6163200f44856c5:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
       },
-      "stock_масло топленое": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_0:row15": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_0:row21": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_1:row27": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_1:row29": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_1:row32": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_1:row33": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_1:row38": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_1:row39": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_2:row52": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_2:row59": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "stock_сахар кусковой": {
-        "packaging_g": 0,
-        "packed": false
+      "food_06c24784dc6d4fc7b6163200f44856c5:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
       },
       "stock_сахар": {
-        "packaging_g": 0,
-        "packed": false
+        "packaging_g": 15,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
       },
-      "stock_соль": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "stock_приправы": {
-        "packaging_g": 0,
-        "packed": false
+      "stock_сухое молоко": {
+        "packaging_g": 15,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
       },
       "stock_чай": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d1_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_0:row10": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_0:row14": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_0:row20": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_1:row31": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_1:row35": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_1:row37": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_1:row40": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_2:row51": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_2:row60": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d2_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_0:row9": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "stock_молоко сухое": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_0:row16": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_0:row19": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_1:row31": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_1:row34": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_1:row36": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_1:row41": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_2:row50": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_2:row53": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_2:row56": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_2:row58": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_3:row71": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d3_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_0:row8": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_0:row14": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_0:row21": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_1:row31": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_1:row35": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_1:row38": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_1:row42": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_2:row49": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_2:row59": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d4_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_0:row7": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_0:row17": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_0:row20": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_1:row27": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_1:row29": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_1:row32": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_1:row33": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_1:row37": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_1:row39": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_2:row48": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_2:row60": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d5_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_0:row10": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_0:row18": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_0:row19": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_1:row28": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_1:row29": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_1:row32": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_1:row33": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_1:row36": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_1:row40": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_2:row52": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_2:row58": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d6_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_0:row11": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_0:row15": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_0:row21": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_1:row27": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_1:row29": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_1:row32": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_1:row33": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_1:row38": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_1:row41": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_2:row51": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_2:row59": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_3:row71": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d7_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_0:row9": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_0:row16": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_0:row20": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_1:row28": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_1:row29": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_1:row32": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_1:row33": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_1:row37": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_1:row42": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_2:row50": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_2:row53": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_2:row56": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_2:row60": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d8_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_0:row8": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_0:row14": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_0:row19": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_1:row31": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_1:row35": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_1:row36": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_1:row39": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_2:row49": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_2:row58": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d9_3:row76": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_0:row7": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_0:row17": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_0:row21": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_1:row31": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_1:row35": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_1:row38": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_1:row40": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_2:row48": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_2:row54": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_2:row55": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_2:row59": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_3:row74": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_3:row75": {
-        "packaging_g": 0,
-        "packed": false
-      },
-      "food_d10_3:row76": {
-        "packaging_g": 0,
-        "packed": false
+        "packaging_g": 15,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_f644d95f38404e769276a3b4d5408e59:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_f644d95f38404e769276a3b4d5408e59:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_f644d95f38404e769276a3b4d5408e59:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "stock_соль": {
+        "packaging_g": 15,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "stock_приправы": {
+        "packaging_g": 15,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_1ace8f205d4e4320942b45b3ebde4286:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_1ace8f205d4e4320942b45b3ebde4286:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_1ace8f205d4e4320942b45b3ebde4286:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_aec8825056fa4d22a125496ce445488f:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_aec8825056fa4d22a125496ce445488f:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_aec8825056fa4d22a125496ce445488f:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "stock_масло растительное": {
+        "packaging_g": 15,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_afcdd2b813db4264966961e496dbfb61:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_afcdd2b813db4264966961e496dbfb61:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_54ad20da375847ad8a043460ad077905:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_54ad20da375847ad8a043460ad077905:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_54ad20da375847ad8a043460ad077905:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_ee276dfd28d849e3b000e78fc28e507e:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_ee276dfd28d849e3b000e78fc28e507e:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_ee276dfd28d849e3b000e78fc28e507e:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_ec3bdc6d770f4f1c9c0a1b8c4fb21a8c:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_ec3bdc6d770f4f1c9c0a1b8c4fb21a8c:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_ec3bdc6d770f4f1c9c0a1b8c4fb21a8c:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_6efd94fdc2a449c286a6080143223164:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_6efd94fdc2a449c286a6080143223164:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_fc71fa439a3d49dda29f85fa17704184:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_fc71fa439a3d49dda29f85fa17704184:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_fc71fa439a3d49dda29f85fa17704184:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_638ae57e7eef4356bace1e3a87021b94:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_638ae57e7eef4356bace1e3a87021b94:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_638ae57e7eef4356bace1e3a87021b94:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_dc9a1272e85d4714a0e966a3dc96358c:i0": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_dc9a1272e85d4714a0e966a3dc96358c:i1": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
+      },
+      "food_dc9a1272e85d4714a0e966a3dc96358c:i2": {
+        "packaging_g": 5,
+        "packed": false,
+        "packer_id": "p1",
+        "portioned": false,
+        "handed_over": false
       }
     },
     "assignments": {
-      "gear_xlsx_r2": "person_r3",
-      "gear_xlsx_r3": "person_r2",
-      "gear_xlsx_r4": "person_r5",
-      "gear_xlsx_r5": "person_r4",
-      "gear_xlsx_r6": "person_r3",
-      "gear_xlsx_r7": "person_r2",
-      "gear_xlsx_r8": "person_r9",
-      "gear_xlsx_r9": "person_r4",
-      "gear_xlsx_r10": "person_r8",
-      "gear_xlsx_r11": "person_r4",
-      "gear_xlsx_r12": "person_r9",
-      "gear_xlsx_r13": "person_r6",
-      "gear_xlsx_r15": "person_r9",
-      "gear_xlsx_r16": "person_r2",
-      "gear_xlsx_r17": "person_r2",
-      "gear_xlsx_r18": "person_r2",
-      "gear_xlsx_r19": "person_r8",
-      "gear_xlsx_r20": "person_r6",
-      "gear_xlsx_r21": "person_r3",
-      "gear_xlsx_r22": "person_r5",
-      "gear_xlsx_r23": "person_r8",
-      "gear_xlsx_r24": "person_r6",
-      "gear_xlsx_r25": "person_r3",
-      "gear_xlsx_r26": "person_r8",
-      "gear_xlsx_r27": "person_r6",
-      "gear_xlsx_r28": "person_r3",
-      "food_d1_0:row11": "person_r4",
-      "stock_масло топленое": "person_r5",
-      "food_d1_0:row15": "person_r9",
-      "food_d1_0:row21": "person_r9",
-      "food_d1_1:row27": "person_r3",
-      "food_d1_1:row29": "person_r4",
-      "food_d1_1:row32": "person_r6",
-      "food_d1_1:row33": "person_r5",
-      "food_d1_1:row38": "person_r9",
-      "food_d1_1:row39": "person_r6",
-      "food_d1_2:row52": "person_r2",
-      "food_d1_2:row54": "person_r8",
-      "food_d1_2:row55": "person_r5",
-      "food_d1_2:row59": "person_r3",
-      "stock_сахар кусковой": "person_r8",
-      "stock_сахар": "person_r5",
-      "stock_соль": "person_r9",
-      "stock_приправы": "person_r5",
-      "stock_чай": "person_r2",
-      "food_d1_3:row74": "person_r5",
-      "food_d1_3:row75": "person_r3",
-      "food_d1_3:row76": "person_r8",
-      "food_d2_0:row10": "person_r4",
-      "food_d2_0:row14": "person_r3",
-      "food_d2_0:row20": "person_r4",
-      "food_d2_1:row31": "person_r3",
-      "food_d2_1:row35": "person_r6",
-      "food_d2_1:row37": "person_r8",
-      "food_d2_1:row40": "person_r5",
-      "food_d2_2:row51": "person_r2",
-      "food_d2_2:row54": "person_r5",
-      "food_d2_2:row55": "person_r6",
-      "food_d2_2:row60": "person_r9",
-      "food_d2_3:row74": "person_r9",
-      "food_d2_3:row75": "person_r9",
-      "food_d2_3:row76": "person_r3",
-      "food_d3_0:row9": "person_r3",
-      "stock_молоко сухое": "person_r9",
-      "food_d3_0:row16": "person_r3",
-      "food_d3_0:row19": "person_r8",
-      "food_d3_1:row31": "person_r9",
-      "food_d3_1:row34": "person_r4",
-      "food_d3_1:row36": "person_r6",
-      "food_d3_1:row41": "person_r5",
-      "food_d3_2:row50": "person_r2",
-      "food_d3_2:row53": "person_r4",
-      "food_d3_2:row55": "person_r3",
-      "food_d3_2:row56": "person_r3",
-      "food_d3_2:row58": "person_r6",
-      "food_d3_3:row71": "person_r9",
-      "food_d3_3:row74": "person_r4",
-      "food_d3_3:row75": "person_r5",
-      "food_d3_3:row76": "person_r6",
-      "food_d4_0:row8": "person_r5",
-      "food_d4_0:row14": "person_r6",
-      "food_d4_0:row21": "person_r8",
-      "food_d4_1:row31": "person_r3",
-      "food_d4_1:row35": "person_r9",
-      "food_d4_1:row38": "person_r3",
-      "food_d4_1:row42": "person_r4",
-      "food_d4_2:row49": "person_r2",
-      "food_d4_2:row54": "person_r9",
-      "food_d4_2:row55": "person_r3",
-      "food_d4_2:row59": "person_r6",
-      "food_d4_3:row74": "person_r9",
-      "food_d4_3:row75": "person_r4",
-      "food_d4_3:row76": "person_r6",
-      "food_d5_0:row7": "person_r3",
-      "food_d5_0:row17": "person_r4",
-      "food_d5_0:row20": "person_r3",
-      "food_d5_1:row27": "person_r9",
-      "food_d5_1:row29": "person_r5",
-      "food_d5_1:row32": "person_r4",
-      "food_d5_1:row33": "person_r9",
-      "food_d5_1:row37": "person_r6",
-      "food_d5_1:row39": "person_r4",
-      "food_d5_2:row48": "person_r2",
-      "food_d5_2:row54": "person_r6",
-      "food_d5_2:row55": "person_r6",
-      "food_d5_2:row60": "person_r8",
-      "food_d5_3:row74": "person_r5",
-      "food_d5_3:row75": "person_r5",
-      "food_d5_3:row76": "person_r4",
-      "food_d6_0:row10": "person_r4",
-      "food_d6_0:row18": "person_r6",
-      "food_d6_0:row19": "person_r4",
-      "food_d6_1:row28": "person_r5",
-      "food_d6_1:row29": "person_r6",
-      "food_d6_1:row32": "person_r9",
-      "food_d6_1:row33": "person_r9",
-      "food_d6_1:row36": "person_r9",
-      "food_d6_1:row40": "person_r3",
-      "food_d6_2:row52": "person_r2",
-      "food_d6_2:row54": "person_r3",
-      "food_d6_2:row55": "person_r6",
-      "food_d6_2:row58": "person_r8",
-      "food_d6_3:row74": "person_r5",
-      "food_d6_3:row75": "person_r6",
-      "food_d6_3:row76": "person_r3",
-      "food_d7_0:row11": "person_r3",
-      "food_d7_0:row15": "person_r2",
-      "food_d7_0:row21": "person_r9",
-      "food_d7_1:row27": "person_r9",
-      "food_d7_1:row29": "person_r5",
-      "food_d7_1:row32": "person_r5",
-      "food_d7_1:row33": "person_r2",
-      "food_d7_1:row38": "person_r6",
-      "food_d7_1:row41": "person_r6",
-      "food_d7_2:row51": "person_r4",
-      "food_d7_2:row54": "person_r8",
-      "food_d7_2:row55": "person_r4",
-      "food_d7_2:row59": "person_r2",
-      "food_d7_3:row71": "person_r9",
-      "food_d7_3:row74": "person_r3",
-      "food_d7_3:row75": "person_r5",
-      "food_d7_3:row76": "person_r8",
-      "food_d8_0:row9": "person_r3",
-      "food_d8_0:row16": "person_r5",
-      "food_d8_0:row20": "person_r5",
-      "food_d8_1:row28": "person_r6",
-      "food_d8_1:row29": "person_r6",
-      "food_d8_1:row32": "person_r5",
-      "food_d8_1:row33": "person_r9",
-      "food_d8_1:row37": "person_r3",
-      "food_d8_1:row42": "person_r2",
-      "food_d8_2:row50": "person_r4",
-      "food_d8_2:row53": "person_r9",
-      "food_d8_2:row55": "person_r8",
-      "food_d8_2:row56": "person_r8",
-      "food_d8_2:row60": "person_r2",
-      "food_d8_3:row74": "person_r9",
-      "food_d8_3:row75": "person_r8",
-      "food_d8_3:row76": "person_r4",
-      "food_d9_0:row8": "person_r2",
-      "food_d9_0:row14": "person_r9",
-      "food_d9_0:row19": "person_r8",
-      "food_d9_1:row31": "person_r5",
-      "food_d9_1:row35": "person_r3",
-      "food_d9_1:row36": "person_r5",
-      "food_d9_1:row39": "person_r9",
-      "food_d9_2:row49": "person_r4",
-      "food_d9_2:row54": "person_r6",
-      "food_d9_2:row55": "person_r2",
-      "food_d9_2:row58": "person_r6",
-      "food_d9_3:row74": "person_r3",
-      "food_d9_3:row75": "person_r9",
-      "food_d9_3:row76": "person_r3",
-      "food_d10_0:row7": "person_r2",
-      "food_d10_0:row17": "person_r2",
-      "food_d10_0:row21": "person_r3",
-      "food_d10_1:row31": "person_r9",
-      "food_d10_1:row35": "person_r5",
-      "food_d10_1:row38": "person_r6",
-      "food_d10_1:row40": "person_r3",
-      "food_d10_2:row48": "person_r4",
-      "food_d10_2:row54": "person_r6",
-      "food_d10_2:row55": "person_r4",
-      "food_d10_2:row59": "person_r8",
-      "food_d10_3:row74": "person_r5",
-      "food_d10_3:row75": "person_r9",
-      "food_d10_3:row76": "person_r6"
+      "gear_set_0cdaef86546f42ab87aa60df12f9bbe8": "p4",
+      "gear_set_2e0245c5a2d8404693faf86d8c6b92ef": "p3",
+      "gear_261826aa035241d5b8f0af6bdf7eee9d": "p0",
+      "gear_e86ca3d1dc6344d4b47af2d69647aea9": "p1",
+      "food_aec8825056fa4d22a125496ce445488f:i0": "p2",
+      "food_dc9a1272e85d4714a0e966a3dc96358c:i0": "p5",
+      "gear_f95a7943c49641759879456acc5ebdff": "p6",
+      "stock_масло растительное": "p4",
+      "food_54ad20da375847ad8a043460ad077905:i1": "p3",
+      "food_6efd94fdc2a449c286a6080143223164:i0": "p6",
+      "food_afcdd2b813db4264966961e496dbfb61:i0": "p2",
+      "food_06c24784dc6d4fc7b6163200f44856c5:i0": "p2",
+      "food_54ad20da375847ad8a043460ad077905:i0": "p5",
+      "food_ec3bdc6d770f4f1c9c0a1b8c4fb21a8c:i0": "p3",
+      "food_f644d95f38404e769276a3b4d5408e59:i0": "p5",
+      "food_fc71fa439a3d49dda29f85fa17704184:i0": "p6",
+      "gear_9d10fc742b9645a7be1b8ad55f2c0506": "p4",
+      "food_ee276dfd28d849e3b000e78fc28e507e:i0": "p4",
+      "food_f644d95f38404e769276a3b4d5408e59:i1": "p3",
+      "food_fc71fa439a3d49dda29f85fa17704184:i1": "p5",
+      "food_1ace8f205d4e4320942b45b3ebde4286:i0": "p3",
+      "food_638ae57e7eef4356bace1e3a87021b94:i0": "p2",
+      "gear_35dda398216e4b90a0a34d776f0a572b": "p6",
+      "gear_ccc1356af01443c390f33748f1c52961": "p4",
+      "food_ec3bdc6d770f4f1c9c0a1b8c4fb21a8c:i1": "p6",
+      "food_ee276dfd28d849e3b000e78fc28e507e:i1": "p2",
+      "gear_fuel_calc_1": "p5",
+      "gear_fuel_calc_2": "p1",
+      "gear_fuel_calc_3": "p4",
+      "food_1ace8f205d4e4320942b45b3ebde4286:i1": "p3",
+      "food_638ae57e7eef4356bace1e3a87021b94:i1": "p6",
+      "gear_187e6b05e8ff447b963de50a9d395244": "p2",
+      "stock_сахар": "p3",
+      "food_f644d95f38404e769276a3b4d5408e59:i2": "p1",
+      "food_fc71fa439a3d49dda29f85fa17704184:i2": "p5",
+      "gear_2a96d411757d4a26837ff76f0378fec3": "p4",
+      "gear_cd1451c9181243a4be591b88d42f356d": "p6",
+      "food_1ace8f205d4e4320942b45b3ebde4286:i2": "p2",
+      "food_638ae57e7eef4356bace1e3a87021b94:i2": "p5",
+      "food_aec8825056fa4d22a125496ce445488f:i1": "p0",
+      "food_ee276dfd28d849e3b000e78fc28e507e:i2": "p1",
+      "food_6efd94fdc2a449c286a6080143223164:i1": "p4",
+      "food_afcdd2b813db4264966961e496dbfb61:i1": "p3",
+      "gear_6a2f6b9c7ee64bd983dc53da0716d2f8": "p2",
+      "food_54ad20da375847ad8a043460ad077905:i2": "p6",
+      "gear_528bcdbc10c249339534cf1a4044e3b4": "p5",
+      "gear_2ecd1fa2647449fe99b30a065a857e80": "p4",
+      "food_06c24784dc6d4fc7b6163200f44856c5:i1": "p1",
+      "food_dc9a1272e85d4714a0e966a3dc96358c:i1": "p0",
+      "food_ec3bdc6d770f4f1c9c0a1b8c4fb21a8c:i2": "p3",
+      "gear_ac631193c72f49a39a4bad02e44e0de8": "p5",
+      "stock_сухое молоко": "p2",
+      "gear_fc1c3c2c0887447889da3ad9e1c6b86e": "p6",
+      "food_aec8825056fa4d22a125496ce445488f:i2": "p1",
+      "food_dc9a1272e85d4714a0e966a3dc96358c:i2": "p0",
+      "gear_6f99d69589254ba995ab49587ca6bf59": "p4",
+      "gear_1c90bb31099b40ea805907b23ce01b97": "p6",
+      "stock_чай": "p3",
+      "gear_455fb574bc87487c9a8fe717b6b8f961": "p5",
+      "stock_соль": "p2",
+      "stock_приправы": "p5"
     },
-    "locked_ids": [],
-    "distribution_hash": "fe76f3b565802fffb00f958b85eb2f1384ab7e8cc62c636e02bd7e6300485a63"
+    "locked_ids": [
+      "gear_set_2e0245c5a2d8404693faf86d8c6b92ef",
+      "gear_set_0cdaef86546f42ab87aa60df12f9bbe8"
+    ],
+    "distribution_hash": "63d1aa4835fde7e0f3235517d380a681efe7a8d3fb7aae91b9ab681b214f277f"
   }
 ]

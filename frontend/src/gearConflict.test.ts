@@ -9,7 +9,7 @@ const weightEdit = { rowId: 'tent', columnId: 'weight', value: 2500 };
 const volumeEdit = { rowId: 'stove', columnId: 'volume', value: 3.5 };
 function trip(): Trip {
   return {
-    id: 'trip', schema_version: 2, version: 3, title: 'Хибины', region: '', notes: '',
+    id: 'trip', schema_version: 2, version: 3, title: 'Летний поход', region: '', notes: '',
     start_date: '2027-07-01', end_date: '2027-07-02',
     gear: [
       { id: 'tent', name: 'Палатка', owner: 'Склад', category: 'Лагерь', weight_g: 2200, packed: false },

@@ -81,7 +81,7 @@ def test_private_questionnaires_and_profile_write_access(tmp_path):
         assert result.status_code == 200
         assert result.json()["trip"]["participants"][1]["preference_comment"] == "Другая заметка"
         assert not organizer.get(path).json()["access"]["questionnaires_pending"]
-        assert "Другая заметка" not in organizer.get(path).text
+        assert "Другая заметка" in organizer.get(path).text
         assert organizer.put(f"{path}/members/b/questionnaire", json=secret).status_code == 403
 
         assert configure(organizer, path, "b", grants=("food",)).status_code == 200

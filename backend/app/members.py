@@ -140,7 +140,7 @@ def update_member(trip_id: str, participant_id: str, data: MemberSettings, user:
         check_other_organizer(db, target)
     after = before.model_copy(deep=True)
     # Keep the prototype's public first-duty label in sync without deriving any rights from it.
-    duty_labels = {"food_lead": "Завпит", "equipment_lead": "Завснар", "repair_lead": "Ремонтник", "medic": "Медик"}
+    duty_labels = {"food_lead": "Завпит", "equipment_lead": "Завснар", "repair_lead": "Реммастер", "medic": "Медик", "finance": "Финансист"}
     label = "Организатор" if data.role == "organizer" else next((duty_labels[duty] for duty in duty_labels if duty in data.duties), "Участник")
     find_participant(after, participant_id).role = label
     persist_trip(db, before, after, user, "member_access", f"Изменены роли и права участника: {participant.name}")
@@ -250,6 +250,15 @@ def remove_member(trip_id: str, participant_id: str, data: RemoveMember, user: U
         if rule:
             db.delete(rule)
             db.flush()
+        from .personal_kit import KitRecord
+        for plan_id in [trip_id, *(r.id for r in outing_records(db, trip_id))]:
+            personal = db.get(KitRecord, (plan_id, participant_id))
+            if personal:
+                db.delete(personal)
+        from .medical import MedicalRecord
+        medical = db.get(MedicalRecord, (trip_id, participant_id))
+        if medical:
+            db.delete(medical)
         db.delete(target)
     invitation_ids = select(Invitation.id).where(
         Invitation.trip_id == trip_id, Invitation.participant_id == participant_id,
@@ -332,12 +341,17 @@ def update_profile(trip_id: str, participant_id: str, data: ProfileUpdate, user:
 @router.put("/members/{participant_id}/tickets")
 def update_tickets(trip_id: str, participant_id: str, data: TicketUpdate, user: User = Depends(identity), db: Session = Depends(database)):
     actor = membership(db, trip_id, user.id)
-    if actor.role != "organizer" and actor.participant_id != participant_id:
+    if actor.participant_id != participant_id:
         raise HTTPException(403, "Можно редактировать только свои билеты.")
     before = get_trip(db, trip_id)
     require_active(before)
     assert_version(before, data.version)
     after = before.model_copy(deep=True)
+    for ticket in (data.tickets.outbound, data.tickets.inbound):
+        if ticket.status == "bought" and not (ticket.carriage and ticket.seat):
+            raise HTTPException(422, "Укажите вагон и место для купленного билета.")
+        if ticket.status != "bought":
+            ticket.carriage = ticket.seat = ""
     find_participant(after, participant_id).tickets = data.tickets
     persist_trip(db, before, after, user, "tickets_updated", "Обновлены билеты выезда")
     db.commit()

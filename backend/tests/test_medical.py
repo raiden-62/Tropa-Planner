@@ -14,13 +14,13 @@ def test_medical_is_private_and_revocation_takes_effect(tmp_path):
             assert response.status_code == 200
             client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
 
-        root = "/api/trips/demo-login-khibiny"
+        root = "/api/trips/demo-login-summer"
         subject = f"{root}/medical/p5"
         login("member")
         draft = client.put(subject, json={"version": 0, "action": "draft", "answers": {"policy": "000123"}})
         assert draft.json()["status"] == "draft"
         login("organizer")
-        assert client.get(subject).status_code == 403
+        assert client.get(subject).status_code == 404
         assert "000123" not in client.get(root).text
 
         def assign_medic(duties):
@@ -37,12 +37,13 @@ def test_medical_is_private_and_revocation_takes_effect(tmp_path):
         assert client.get(subject).json()["answers"] == {"policy": "000123"}
         assert "medical_viewed" not in client.get(f"{root}/history").text
         login("organizer")
+        assert client.get(subject).json()["answers"] == {"policy": "000123"}
         assert assign_medic(["food_lead"]).status_code == 200
         login("food")
         assert client.get(subject).status_code == 403
 
 
-def test_medical_collection_is_off_for_regular_trips(tmp_path):
+def test_medical_collection_is_available_for_regular_trips(tmp_path):
     from backend.tests.helpers import claim, register
 
     with TestClient(create_app(f"sqlite:///{tmp_path / 'regular.db'}", demo_mode=False)) as client:
@@ -54,4 +55,4 @@ def test_medical_collection_is_off_for_regular_trips(tmp_path):
         with Session(client.app.state.engine) as db:
             trip_id = db.scalar(select(TripRecord.id))
         claim(client, trip_id)
-        assert client.get(f"/api/trips/{trip_id}/medical").status_code == 404
+        assert client.get(f"/api/trips/{trip_id}/medical").status_code == 200

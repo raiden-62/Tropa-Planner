@@ -21,7 +21,7 @@ export function KitPartsGrid({ group, editable, update, onEditorActive }: {
 }) {
   const firstAid = group.category === 'Аптечка';
   const [selected, setSelected] = useState('');
-  const [condensed, setCondensed] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [condensed, setCondensed] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [sources, setSources] = useState(2);
   const [error, setError] = useState('');

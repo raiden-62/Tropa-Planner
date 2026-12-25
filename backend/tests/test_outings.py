@@ -12,7 +12,7 @@ def test_outing_keeps_main_plan_and_inherits_access(tmp_path):
             assert response.status_code == 200
             client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
 
-        main_path = "/api/trips/demo-login-khibiny"
+        main_path = "/api/trips/demo-login-summer"
         login("organizer")
         original = client.get(main_path).json()["trip"]
         response = client.post(f"{main_path}/outings", json={
@@ -35,8 +35,7 @@ def test_outing_keeps_main_plan_and_inherits_access(tmp_path):
             "version": edited.json()["trip"]["version"],
             "tickets": {"outbound": {"status": "bought", "note": "Пример"}},
         })
-        assert ticket.status_code == 200, ticket.text
-        assert ticket.json()["trip"]["participants"][1]["tickets"]["outbound"]["status"] == "bought"
+        assert ticket.status_code == 403, ticket.text
         assert client.get(main_path).json()["trip"] == original
         assert outing["id"] not in {row["id"] for row in client.get("/api/trips").json()}
         assert client.post(f"{path}/invitations", json={}).status_code == 409
@@ -52,3 +51,28 @@ def test_outing_keeps_main_plan_and_inherits_access(tmp_path):
         assert client.post(f"{main_path}/status", json={"version": original["version"], "status": "archived"}).status_code == 200
         assert client.get(path).json()["outings"]["archived"]
         assert client.put(path, json=outing["trip"]).status_code == 409
+
+
+def test_rail_ticket_requires_both_numbers_and_clears_cancelled_seat(tmp_path):
+    with TestClient(create_app(f"sqlite:///{tmp_path / 'rail.db'}", demo_mode=True)) as client:
+        client.headers["Origin"] = "http://testserver"
+        login = client.post("/api/auth/demo", json={"account": "member"})
+        client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+        root = "/api/trips/demo-login-summer"
+        url = root + "/members/p5/tickets"
+
+        def save(ticket):
+            version = client.get(root).json()["trip"]["version"]
+            return client.put(url, json={"version": version, "tickets": {"outbound": ticket}})
+
+        ticket = {"status": "bought", "carriage": "05"}
+        assert save(ticket).status_code == 422
+        ticket["seat"] = "12"
+        assert save(ticket).status_code == 200
+        person = client.get(root).json()["trip"]["participants"][5]
+        assert person["tickets"]["outbound"]["carriage"] == "05"
+        assert person["tickets"]["outbound"]["seat"] == "12"
+        assert save({**ticket, "status": "unknown"}).status_code == 200
+        person = client.get(root).json()["trip"]["participants"][5]
+        assert not person["tickets"]["outbound"]["seat"]
+        assert not person["tickets"]["outbound"]["carriage"]

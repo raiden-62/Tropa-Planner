@@ -75,6 +75,12 @@ router = APIRouter(prefix="/api/trips/{plan_id}/expenses", tags=["Расходы
 CONFLICT = "Расход изменился. Обновите список перед сохранением."
 
 
+def manages_expenses(db, member):
+    from .access import MemberAccess
+    access = db.get(MemberAccess, (member.trip_id, member.user_id))
+    return member.role == "organizer" or bool(access and "finance" in access.duties)
+
+
 def edit_context(db, plan_id, user):
     member = membership(db, plan_id, user.id)
     root = db.get(TripRecord, member.trip_id, with_for_update={"read": True}, populate_existing=True)
@@ -83,7 +89,7 @@ def edit_context(db, plan_id, user):
     trip = Trip.model_validate(record.payload)
     require_active(trip)
     people = {person.id: person.name for person in trip.participants}
-    if member.role != "organizer" and member.participant_id not in people:
+    if not manages_expenses(db, member) and member.participant_id not in people:
         raise HTTPException(403, "Вносить расходы могут участники этого выезда.")
     return member, people
 
@@ -119,7 +125,7 @@ def list_expenses(plan_id: str, all_outings: bool = False, user: User = Depends(
         entries.append({
             **data.model_dump(mode="json"), "version": row.version, "id": row.id, "plan_id": row.plan_id,
             "posted": bool(charges), "charges": charges, "names": names,
-            "can_edit": member.role == "organizer" or row.author_id == user.id,
+            "can_edit": manages_expenses(db, member) or row.author_id == user.id,
         })
     entries.sort(key=lambda entry: (entry["date"] or "", entry["id"]), reverse=True)
     for person in balances.values():
@@ -129,7 +135,7 @@ def list_expenses(plan_id: str, all_outings: bool = False, user: User = Depends(
         "recorded": recorded, "posted": posted, "draft": recorded - posted,
         "can_add": not all_outings and root.payload.get("status") != "archived"
         and selected.payload.get("status") != "archived"
-        and (member.role == "organizer" or member.participant_id in people),
+        and (manages_expenses(db, member) or member.participant_id in people),
     }
 
 
@@ -148,7 +154,7 @@ def save_expense_batch(plan_id: str, data: ExpenseBatch, user: User = Depends(id
 def prepare_expense(db, plan_id, member, people, user, expense_id, data, replayable):
     row = db.get(ExpenseRecord, (plan_id, expense_id))
     previous = row.payload if row else {}
-    if row and row.author_id != user.id and member.role != "organizer":
+    if row and row.author_id != user.id and not manages_expenses(db, member):
         raise HTTPException(403, "Можно изменять только свои расходы.")
     payload = data.model_dump(mode="json", exclude={"version", "id"})
     if data.version != (row.version if row else 0):
@@ -157,7 +163,7 @@ def prepare_expense(db, plan_id, member, people, user, expense_id, data, replaya
         }:
             return None
         raise HTTPException(409, CONFLICT)
-    if member.role != "organizer" and data.payer not in {None, member.participant_id, previous.get("payer")}:
+    if not manages_expenses(db, member) and data.payer not in {None, member.participant_id, previous.get("payer")}:
         raise HTTPException(403, "Укажите себя как плательщика.")
     if data.payer is not None and data.payer not in people and data.payer != previous.get("payer"):
         raise HTTPException(422, "Плательщик должен участвовать в выезде.")
@@ -202,7 +208,7 @@ def remove_expense(plan_id: str, expense_id: str, version: int, user: User = Dep
     row = db.get(ExpenseRecord, (plan_id, expense_id))
     if row is None:
         raise HTTPException(404, "Расход не найден.")
-    if row.author_id != user.id and member.role != "organizer":
+    if row.author_id != user.id and not manages_expenses(db, member):
         raise HTTPException(403, "Можно удалять только свои расходы.")
     result = db.execute(delete(ExpenseRecord).where(
         ExpenseRecord.plan_id == plan_id, ExpenseRecord.id == expense_id, ExpenseRecord.version == version,

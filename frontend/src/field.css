@@ -1,0 +1,147 @@
+.workspace-shell {
+  --workspace-primary:#125e50; --workspace-border:#d6e0da; --workspace-muted:#52665e;
+  --ink:#142f29; --paper:#f5f7f4; --pine:#123b34; --line:#dae3de;
+  background:var(--paper); color:var(--ink); font-family:"Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums; accent-color:var(--workspace-primary);
+}
+.workspace-shell .sidebar {background:#fff; padding-top:10px; scrollbar-width:thin; scrollbar-color:#a2b9af transparent}
+.trail-brand {display:flex;align-items:center;gap:8px;color:var(--pine);font-size:23px;letter-spacing:-.03em;font-weight:750;padding:4px 6px 12px}
+.workspace-shell .sidebar-account {background:white;box-shadow:none;border-top:1px solid var(--line);display:flex;align-items:center;padding:6px 0}
+.workspace-shell .sidebar-account button:last-child {width:auto}
+.workspace-shell .sidebar-account button:last-child span {display:none}
+.workspace-shell .sidebar-account button:first-child {min-width:0}
+.sidebar-account button span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workspace-shell .sidebar .nav-link {border:none;font-size:14px;min-height:34px;gap:10px}
+.workspace-shell .sidebar .nav-link.active {background:#dcefe8;color:#0b503f;font-weight:650}
+.workspace-shell .sidebar nav h2 {font-weight:600;font-size:12px;line-height:20px;color:#546b62;margin-block:6px 4px}
+.workspace-shell .sidebar .nav-link:hover {background:#edf4ef;color:#143a2f}
+.workspace-shell :is(.sidebar-fields,.task-tools,.topbar-end,.day-picker) :is(select,input:not([type=checkbox])) {background:white;color:var(--ink);border:1px solid #bdccc4;border-radius:8px;padding:6px 10px;font:inherit;min-width:0}
+.workspace-shell .topbar {background:#fff}
+.workspace-shell .page-heading {margin:4px 0 22px}
+.workspace-shell .page-heading h1 {font:700 28px/1.2 "Segoe UI",system-ui,sans-serif;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere;outline:none}
+.workspace-shell .page-heading p {font-size:14px;line-height:1.55}
+.workspace-shell .workspace {padding:0;border:none;margin:0;min-inline-size:0}
+.workspace-shell .panel,.field-book section,.next-event,.load-preview {box-shadow:none;border:1px solid var(--line);border-radius:13px;background:#fff}
+.workspace-shell .workflow-panel {padding:20px;margin-bottom:16px}
+.workspace-shell .workflow-panel h2,.briefing h2,.field-book h2 {font-size:19px;line-height:1.3;margin:0 0 14px;letter-spacing:-.015em;color:var(--ink)}
+.trip-overview,.book-columns {display:grid;grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);gap:20px;align-items:start}
+.overview-work {grid-row:1;grid-column:1;min-width:0}
+.briefing {display:grid;gap:14px;min-width:0;grid-column:2;grid-row:1}
+.dispatch {background:var(--pine);color:white;padding:20px;border-radius:13px}
+.dispatch-title,.dispatch button,.next-event,.load-preview button,.field-book h2,.field-line,.issue-row,.completion,.task-tools,.day-picker,.day-picker button,.field-book a,.dispatch a {display:flex;align-items:center;gap:10px}
+.dispatch-title strong {font-size:17px}
+.dispatch p {margin:10px 0 18px;font-size:14px;color:#d6eae0}
+.dispatch a,.field-book a {margin-left:auto;color:inherit;text-decoration:underline;text-underline-offset:3px;gap:3px}
+.dispatch button,.next-event,.load-preview button,.completion,.issue-row button,.field-book button {background:none;border:none;color:inherit;cursor:pointer;font:inherit;text-align:left;padding:0}
+.dispatch button {background:#d5eeab;color:#163d30;justify-content:space-between;width:100%;padding:11px 14px;border-radius:8px;font-weight:650}
+.dispatch button:hover {background:#e2fac0}
+.next-event {padding:15px 20px;background:#fff;border:1px solid var(--line);font-size:13px;color:var(--workspace-muted)}
+.next-event strong,.field-line small {display:block}
+.next-event strong {font-size:15px;color:var(--ink)}
+.next-event svg:last-child,.load-preview button svg:last-child {margin-left:auto}
+.load-preview {padding:20px}
+.load-preview button {display:flex;justify-content:space-between;width:100%;flex-wrap:wrap;gap:6px;padding:10px 0;border-bottom:1px solid #edf1ee}
+.load-preview button:last-child {border-bottom:none;padding-bottom:0}
+.load-preview b,.field-line b {font-weight:600}
+.load-legend {display:flex;gap:14px;color:var(--workspace-muted);font-size:12px}
+.load-legend span:before {display:inline-block;content:'';width:9px;height:9px;border-radius:2px;margin-right:5px}
+.mass-line {display:flex;width:100%;height:7px;overflow:hidden;border-radius:4px;background:#edf2ef}
+.mass-line i:first-child,.load-legend span:first-child:before {background:#207964}
+.mass-line i:last-child,.load-legend span:last-child:before {background:#e1a34b}
+.load-preview .missing-load {color:#924c16}
+.departure .section-heading {margin:0 0 16px;align-items:center}
+.departure .section-heading h2 {margin:0}
+.completion {width:100%;flex-wrap:wrap;justify-content:space-between;padding:0 0 15px}
+.completion progress {width:100%;height:8px;border-radius:5px;overflow:hidden;border:0;background:#e8eee9}
+.completion progress::-webkit-progress-bar {background:#e8eee9}
+.completion progress::-webkit-progress-value {background:#19765f}
+.issue-row {border-top:1px solid var(--line);align-items:flex-start}
+.issue-row details {flex:1}
+.issue-row summary,.manage-trip summary {padding:12px 0;cursor:pointer;font-weight:600}
+.issue-row summary::marker {color:#995315}
+.issue-row ul {margin:0 0 14px}
+.issue-row button,.field-book h2 button {color:#116551;font-weight:600;font-size:14px;padding-block:12px}
+.manage-trip {margin-left:auto}
+.manage-trip summary {font-size:13px;color:#50645b}
+.manage-trip button {margin:4px}
+.workflow-panel .workflow-actions {align-items:center}
+.load-preview button:hover,.completion:hover,.issue-row button:hover,.field-book h2 button:hover,.next-event:hover {color:#0e604e;text-decoration:underline}
+.task-tools {flex-wrap:wrap;padding:16px 0;gap:12px}
+.task-tools input[type=search] {flex:1;min-width:160px}
+.task-tools label {display:flex;align-items:center;gap:6px}
+.task-tools span,.field-book small {font-size:13px;color:var(--workspace-muted)}
+.day-picker {flex-wrap:wrap;margin-bottom:16px;background:var(--pine);color:white;border-radius:12px;padding:12px 16px}
+.day-picker button {justify-content:center;min-width:38px;min-height:38px;border-radius:8px}
+.day-picker button:hover {background:#29574e}
+.day-picker button:disabled {opacity:.4;cursor:default}
+.day-picker .print-day {margin-left:auto;padding-inline:8px}
+.book-columns {grid-template-columns:repeat(2,minmax(0,1fr))}
+.field-book section {padding:20px;margin-bottom:16px;overflow-wrap:anywhere}
+.field-book h2 button {margin-left:auto;padding:6px}
+.field-book h2 svg {width:20px;color:var(--workspace-primary)}
+.stage-entry,.meal-line,.field-line {border-top:1px solid var(--line);padding:12px 0;break-inside:avoid}
+.stage-entry h3 {margin:5px 0}
+.field-book p {margin:6px 0;white-space:pre-line;line-height:1.55}
+.meal-line {display:grid;grid-template-columns:85px 1fr}
+.meal-line p {color:var(--workspace-muted);margin:2px 0}
+.field-line {justify-content:space-between}
+.field-line b {text-align:right}
+.field-book .print-title {display:none}
+
+@media print{
+body:has(.field-book):not(:has(.export-sheet)) :is(.sidebar,.topbar,.page-heading,.day-picker,.field-book button,.access-notice) {display:none!important}
+.field-book .print-title {display:block}
+.field-book .book-columns {display:block}
+.field-book section {padding:8px 0;border:none}
+.workspace-shell .main {margin:0}
+}
+
+.roster-head,.roster-head label,.roster-line b,.roster-self b {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.roster-head {justify-content:space-between;margin-bottom:12px}
+.workspace-shell .roster-head h2 {margin:0}
+.roster-line,.roster-labels,.roster-self {display:grid;grid-template-columns:1.15fr repeat(3,1fr) .83fr .83fr;align-items:center;border-bottom:1px solid var(--line);gap:4px}
+.roster-labels {font-size:12px;color:#51665e;padding:6px 0}
+.roster-line button,.roster-self button {border:0;background:none;text-align:left;padding:9px 0;color:#814114;font-size:12px;min-height:44px}
+.roster-line b,.roster-self b {font-weight:500;gap:4px}
+.roster-line button.done,.roster-self button.done {color:#11624e}
+.roster-line button:hover,.roster-self button:hover {background:#f1f5f2;text-decoration:underline}
+.roster-line strong {font-weight:600;overflow-wrap:anywhere}
+.roster-line button span {display:none}
+.roster-self {grid-template-columns:repeat(5,1fr)}
+.roster-self span,.roster-line span {font-weight:600;color:var(--ink);font-size:14px}
+.roster-self b {margin-top:5px}
+#my-todos {scroll-margin-top:70px}
+.next-event {width:100%}
+
+@media screen {
+  .workspace-shell { min-width:1200px; display:grid; grid-template-columns:var(--sidebar-width) minmax(0,1fr); align-items:start }
+  .workspace-shell .sidebar { position:sticky; inset:0 auto auto; height:100dvh }
+  .workspace-shell .main { margin-left:0 }
+}
+
+.workspace-shell .workspace-role {font-size:13px;font-weight:600;color:#145545;background:#e2f0e9;padding:5px 10px;border-radius:6px;white-space:nowrap}
+.workspace-shell .role-panel,.prep-shortcuts {margin-block:16px}
+.modal:has(.account-form) {width:min(980px,90vw);overflow:hidden}
+.account-form {display:flex;flex-direction:column;max-height:calc(100dvh - 135px)}
+.account-form>.segmented {margin:12px 26px;align-self:start;flex-shrink:0}
+.account-form .profile-scroll {overflow:auto;min-height:0;overscroll-behavior:contain}
+.account-form .account-content {overflow:visible;min-width:0;min-height:0;padding:10px 26px 24px;margin:0;border:none;overscroll-behavior:contain}
+.account-content>* {flex-shrink:0;min-width:0}
+.account-form .modal-actions {background:white;flex-shrink:0;padding:14px 26px}
+.account-form .modal-actions span {margin-right:auto}
+.account-form .inline-error {margin:4px 26px}
+.account-content>p {line-height:1.55;margin:0;color:#455c55}
+.account-content>button {align-self:flex-start}
+.account-kit>div {display:grid;grid-template-columns:2fr 72px 100px 2fr auto;align-items:end;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.account-kit label,.account-kit input {min-width:0;width:100%}
+.account-content .work-grid {max-height:390px}
+
+.workspace-shell .segmented button {color:#465b50;font-size:13px}
+.workspace-shell .segmented .selected {color:#0a4f3e;background:#fff;font-weight:650}
+.workspace-shell .form-fields label {color:#45594f}
+.workspace-shell .account-content .choice {display:flex;flex-direction:row;align-items:center}
+.account-content .account-kit label {font-size:12px}
+.account-form .account-kit input:not([type=checkbox]) {padding:8px;min-height:36px}
+.workspace-shell .account-form .account-kit>div {padding:6px 0}
+.workspace-shell .button.secondary {color:#385344}
+.workspace-shell .button.danger {color:#9e3026}

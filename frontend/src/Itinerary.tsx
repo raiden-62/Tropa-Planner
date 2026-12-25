@@ -12,7 +12,7 @@ type Stage = {
 };
 type RouteObstacle = { id: string; name: string; extent: 'local' | 'extended'; grade: string; count: number; points_each: number | null };
 type RouteAssessment = {
-  methodology: string; category: string | null; autonomy_days: number | null; regional_factor: number | null;
+  distance_km?: number | null; ascent_m?: number | null; descent_m?: number | null; methodology: string; category: string | null; autonomy_days: number | null; regional_factor: number | null;
   elevation_factor: number | null; overall_score: number | null; obstacles: RouteObstacle[];
 };
 export type Itinerary = { main_route: string; simplified_route: string; map_scale: number; stages: Stage[]; assessment?: RouteAssessment };
@@ -29,14 +29,45 @@ const textField = (text: string, limit: number, required = false) => {
 };
 const shortDate = (date: string | null) => date ? date.split('-').reverse().join('.') : '';
 
-function Classification({ value, editable, update }: { value: RouteAssessment; editable: boolean; update: (value: RouteAssessment) => void }) {
+const obstacleTypes = ['Перевал','Вершина','Брод','Осыпь','Каньон','Болото','Переправа','Ледник','Траверс'];
+function Classification({ value, editable, update: save, stages }: { stages: (Stage & {km: number | null})[]; value: RouteAssessment; editable: boolean; update: (value: RouteAssessment) => void }) {
+  const hiking = stages.filter(s => s.hiking);
+  const complete = hiking.length > 0 && hiking.every(s => s.km != null && s.ascent_m != null && s.descent_m != null);
+  const update = (next: RouteAssessment) => {
+    if (next.distance_km != null) {
+      const points = next.distance_km + (next.ascent_m ?? 0)/100 + (next.descent_m ?? 0)/200 +
+        next.obstacles.reduce((sum,o) => sum + o.count * (o.points_each ?? 0), 0);
+      next.overall_score = Math.round(points*100)/100;
+      next.category = ['I','II','III','IV','V','VI'][[100,150,200,250,300,350].filter(n => n <= points).length-1] ?? null;
+    }
+    save(next);
+  };
+  function transfer() {
+    const names = hiking.flatMap(s => s.obstacles.split(/[;,\n]/)).map(n => n.trim()).filter(Boolean);
+    const obstacles = value.obstacles.filter(o => !o.id.startsWith('stage_'));
+    for (const [i,name] of names.entries()) {
+      const old = value.obstacles.find(o => o.id === 'stage_'+i && o.name === name);
+      obstacles.push(old ?? {id:'stage_'+i, name, extent:'local', grade:'', count:1, points_each:1});
+    }
+    if (obstacles.length > 80 || names.some(n => n.length > 120)) return window.alert('Можно перенести до 80 препятствий с названиями до 120 символов.');
+    update({...value, methodology:'Пешая · предварительная', obstacles,
+      distance_km: Math.round(hiking.reduce((n,s) => n+(s.km ?? 0),0)*10)/10,
+      ascent_m:hiking.reduce((n,s) => n+(s.ascent_m ?? 0),0), descent_m:hiking.reduce((n,s) => n+(s.descent_m ?? 0),0)});
+  }
   const score = value.obstacles.reduce((total, row) => total + (row.points_each ?? 0) * row.count, 0);
   const updateObstacle = (id: string, patch: Partial<RouteObstacle>) => update({
     ...value, obstacles: value.obstacles.map(row => row.id === id ? { ...row, ...patch } : row),
   });
   return <section className="panel padded">
     <h2>Категория маршрута</h2>
-    <p>Категорию и итог по выбранной методике указывает организатор.</p>
+    {editable && <button className="button primary" disabled={!complete} onClick={transfer}>Перенести ходовые этапы и рассчитать</button>}
+    {!complete && <p>Заполните километраж, подъём и спуск каждого ходового этапа. Для ровных участков укажите 0.</p>}
+    <p>Предварительная шкала для планирования. За 1 км пути, 100 м подъёма или 200 м спуска начисляется 1 балл. Препятствия по умолчанию дают по 1 баллу, оценки можно изменить. Категории I–VI начинаются со 100 баллов с шагом 50. Для спортивной классификации эта шкала не применяется.</p>
+    <datalist id="obstacle-list">{obstacleTypes.map(o => <option key={o}>{o}</option>)}</datalist>
+    {value.distance_km != null && <div className="table-scroll"><table><thead><tr><th>Расстояние</th><th>Подъём</th><th>Спуск</th><th>Баллы</th><th>Категория</th></tr></thead><tbody><tr>
+      <td>{value.distance_km} км</td><td>{value.ascent_m} м</td><td>{value.descent_m} м</td><td>{value.overall_score}</td><td>{value.category ?? 'Вне категории'}</td>
+    </tr></tbody></table><p>После изменения графика перенесите этапы повторно.</p></div>}
+    {value.distance_km == null && <>
     <div className="toolbar">
       <label>Версия методики <input value={value.methodology} maxLength={120} readOnly={!editable} onChange={e => update({ ...value, methodology: e.target.value })} /></label>
       <label>Категория <select value={value.category ?? ''} disabled={!editable} onChange={e => update({ ...value, category: e.target.value || null })}>
@@ -50,10 +81,10 @@ function Classification({ value, editable, update }: { value: RouteAssessment; e
           if (e.currentTarget.validity.valid) update({ ...value, [field]: e.target.value ? e.target.valueAsNumber : null });
         }} /></label>)}
     </div>
-    <div className="table-scroll"><table><thead><tr><th>Препятствие</th><th>Вид</th><th>Сложность</th><th>Количество</th><th>Баллы за единицу</th>
+    </>}<div className="table-scroll"><table><thead><tr><th>Препятствие</th><th>Вид</th><th>Сложность</th><th>Количество</th><th>Баллы за единицу</th>
       {editable && <th><span className="sr-only">Действия</span></th>}</tr></thead>
       <tbody>{value.obstacles.map(row => <tr key={row.id}>
-        <td><input aria-label="Препятствие" maxLength={120} value={row.name} readOnly={!editable} onChange={e => updateObstacle(row.id, { name: e.target.value })} /></td>
+        <td><input list="obstacle-list" aria-label="Препятствие" maxLength={120} value={row.name} readOnly={!editable} onChange={e => updateObstacle(row.id, { name: e.target.value })} /></td>
         <td><select aria-label="Вид препятствия" value={row.extent} disabled={!editable} onChange={e => updateObstacle(row.id, { extent: e.target.value as RouteObstacle['extent'] })}>
           <option value="local">Локальное</option><option value="extended">Протяжённое</option>
         </select></td>
@@ -78,8 +109,7 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
   trip: Trip; editable: boolean; update: (itinerary: Itinerary, automatic?: boolean) => void; onEditorActive?: (active: boolean) => void;
 }) {
   const [view, setView] = useState<'schedule' | 'map' | 'category'>('schedule');
-  const narrow = window.matchMedia('(max-width: 767px)').matches;
-  const [listed, setListed] = useState(narrow);
+  const [listed, setListed] = useState(false);
   const [branch, setBranch] = useState<'main_route' | 'simplified_route'>('main_route');
   const [selected, setSelected] = useState('');
   const route = trip.itinerary ?? empty;
@@ -108,7 +138,7 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
   const columns: GridColumn<typeof rows[number]>[] = [
     { id: 'title', label: 'Этап', width: 215, pinned: true, value: row => row.title, parse: text => textField(text, 300, true) },
     ...([['start_date', 'Дата'], ['end_date', 'До']] as const).map(([field, label]): GridColumn<typeof rows[number]> => ({
-      id: field, label, width: 142, editor: 'date', pinned: field === 'start_date' && !narrow, value: row => row[field],
+      id: field, label, width: 142, editor: 'date', pinned: field === 'start_date', value: row => row[field],
       parse: gridDate, display: value => shortDate(value as string | null),
     })),
     { id: 'weekday', label: 'День', width: 70, computed: true, value: row => row.start_date ?
@@ -153,7 +183,7 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
       {route.main_route && <p>{route.main_route}</p>}
       {route.simplified_route && <p>Упрощённая нитка · {route.simplified_route}</p>}
     </section>}
-    {view === 'category' && <Classification value={route.assessment ?? emptyAssessment} editable={editable} update={assessment => update({ ...route, assessment })} />}
+    {view === 'category' && <Classification stages={rows} value={route.assessment ?? emptyAssessment} editable={editable} update={assessment => update({ ...route, assessment })} />}
     {view === 'schedule' && <>
     <div className="toolbar">
       <label>Нитка <select value={branch} onChange={event => setBranch(event.target.value as typeof branch)}>
@@ -198,6 +228,8 @@ export function ItineraryEditor({ trip, editable, update, onEditorActive }: {
         </label>)}
         <span>Экв. км {numberText(stage.equivalent)}</span>
       </div>
+      {editable && <label>Добавить препятствие <select value="" onChange={e => updateStage(index,{obstacles:[stage.obstacles,e.target.value].filter(Boolean).join('; ')})}>
+        <option value="">Выберите тип…</option>{obstacleTypes.map(o => <option key={o}>{o}</option>)}</select></label>}
       <div className="toolbar">{(['schedule', 'obstacles', 'alternative'] as const).map((field, position) => <label key={field}>
         {['Расписание', 'Препятствия', 'Упрощение'][position]} <textarea value={stage[field]} maxLength={2000} readOnly={!editable} onChange={e => updateStage(index, { [field]: e.target.value })} />
       </label>)}</div>

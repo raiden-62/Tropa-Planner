@@ -23,7 +23,7 @@ type Props = {
   canBalance: boolean;
   initialView?: FoodView;
   initialUnassigned?: boolean;
-  generate?: () => void;
+  generate?: (include: boolean) => void;
   assign: (id: string, person: string) => void;
   toggle: (item: Cargo) => void;
   splitPackage?: (item: Cargo, grams: number, carrier: string | null) => Promise<void>;
@@ -42,7 +42,7 @@ export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, can
   const [view, setView] = useState<FoodView>(initialView);
   const [catalogView, setCatalogView] = useState<'products' | 'recipes' | 'mixtures'>('products');
   const [selectedDay, setDay] = useState(1);
-  const [matrix, setMatrix] = useState(() => !initialUnassigned && !window.matchMedia('(max-width: 767px)').matches);
+  const [matrix, setMatrix] = useState(() => !initialUnassigned);
   const [matrixProduct, setMatrixProduct] = useState('');
   const [slot, setSlot] = useState<Meal['kind']>('Завтрак');
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -88,10 +88,13 @@ export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, can
   return <section className="food-planning">
     <div className="toolbar">
       <div className="segmented" aria-label="Разделы питания">
-        {([['menu', 'Меню'], ['packing', 'Фасовка'], ['shopping', 'Закупка'], ['load', days < 4 ? 'Кто несёт' : 'Нагрузка'], ['norms', 'Нормы'], ['catalog', 'Продукты и рецепты']] as const).map(([id, label]) =>
+        {([['menu', 'Меню'], ['packing', 'Фасовка'], ['load', days < 4 ? 'Кто несёт' : 'Нагрузка'], ['norms', 'Нормы'], ['catalog', 'Продукты и рецепты']] as const).map(([id, label]) =>
           <button key={id} className={view === id ? 'selected' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
       </div>
-      {generate && <button className="button primary" onClick={generate}>Сравнить варианты</button>}
+      {generate && <details><summary className="button primary">Распределить продукты</summary><div className="toolbar">
+        <button className="button secondary" onClick={() => generate(true)}>С учётом снаряжения</button>
+        <button className="button secondary" onClick={() => generate(false)}>Без учёта снаряжения</button>
+      </div></details>}
     </div>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {days >= 4 && (view === 'menu' || view === 'packing') && <div className="toolbar">
@@ -204,8 +207,8 @@ export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, can
         {canEdit && <button className="button secondary" onClick={() => setDialog({ kind: 'targets' })}>Задать целевые диапазоны</button>}
       </section>
     </>}
-    {view === 'shopping' && <section className="panel workflow-panel">
-      <div className="section-heading"><div><h2>Закупка продуктов</h2><p>Вес для покупки учитывает выход после подготовки и отличается от веса в рюкзаках.</p></div>
+    {view === 'packing' && <details className="panel workflow-panel">
+      <summary>Запасы и резерв продуктов</summary><div className="section-heading"><div><h2>Закупка продуктов</h2><p>Вес для покупки учитывает выход после подготовки и отличается от веса в рюкзаках.</p></div>
         {canEdit && <div className="workflow-actions">
           <button className="button secondary" onClick={() => setDialog({ kind: 'purchase' })}>Добавить резерв</button>
           {rows.some(row => row.in_stock_g == null) && <button className="button secondary" onClick={() => {
@@ -229,7 +232,7 @@ export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, can
           <td>{trip.participants.find(p => p.id === row.buyer_id)?.name ?? 'Не назначен'}</td>
           <td>{row.missing_g == null ? 'Уточнить запас' : row.missing_g === 0 ? 'Есть в наличии' : row.purchased ? 'Куплено' : 'Нужно купить'}</td></tr>)}</tbody>
       </table></div> : <p>Добавьте блюда или укажите отдельный резерв продукта.</p>}
-    </section>}
+    </details>}
     {view === 'packing' && <>
       <Packing trip={trip} edit={edit} canEdit={canEdit} canBalance={canBalance} assign={assign} toggle={toggle} day={day} setDay={setDay}
         product={days >= 4 && matrix ? matrixProduct : ''} onClearProduct={() => setMatrixProduct('')} splitPackage={splitPackage}

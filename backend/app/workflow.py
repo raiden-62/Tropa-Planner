@@ -66,7 +66,7 @@ def preparation(trip_id: str, request: Request, user: User = Depends(identity), 
     members = [person.id for person in trip.participants]
     rows = []
     for person in people:
-        kit = kit_summary(deserialize(kits.get(person.id)))
+        kit = kit_summary(deserialize(kits.get(person.id), trip.kit_requirements))
         tasks = [todo for todo in trip.todos if person.id in todo.targets(members)]
         submitted = medical.get(person.id)
         food_draft = bool(person.food_answers or person.preferences or person.preference_comment or person.exclusions)

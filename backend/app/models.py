@@ -25,7 +25,7 @@ class Model(BaseModel):
 class Participant(Model):
     id: str = Field(default_factory=new_id, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=80)
-    role: Literal["Организатор", "Завпит", "Завснар", "Ремонтник", "Медик", "Участник"] = "Участник"
+    role: Literal["Организатор", "Завпит", "Завснар", "Ремонтник", "Реммастер", "Финансист", "Медик", "Участник"] = "Участник"
     base_weight_g: int = Field(default=6000, ge=0, le=100000)
     gender: Literal["male", "female", "unspecified"] = "unspecified"
     load_factor: float = Field(default=1, gt=0, le=3)
@@ -200,6 +200,8 @@ class Trip(Model):
     recipes: list[Meal] = Field(default_factory=list, max_length=100)
     use_builtin_recipes: bool = True
     purchase_settings: dict[str, PurchaseSettings] = Field(default_factory=dict, max_length=1000)
+    medical_questions: dict[str, str] | None = Field(default=None, max_length=60)
+    kit_requirements: dict[str, str] = Field(default_factory=dict, max_length=80)
     nutrition_targets: NutritionTargets = Field(default_factory=NutritionTargets)
     skipped_meals: list[MealSlot] = Field(default_factory=list, max_length=120)
     gear: list[Gear] = Field(default_factory=list, max_length=500)

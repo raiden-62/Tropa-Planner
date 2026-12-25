@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EditableGrid } from './EditableGrid';
-import type { GridColumn } from './gridModel';
+import { CheckCircle2, CircleDashed } from 'lucide-react';
 import type { Envelope, View } from './types';
 import { request } from './utils';
 
@@ -28,27 +27,38 @@ export function PreparationSummary({ data, own, open }: { data: Envelope; own?: 
   const unassigned = cargo.filter(item => item.kind === 'gear' && !trip.assignments[item.id]).length;
   const unpackedFood = cargo.filter(item => item.kind === 'food' && !trip.assignments[item.id]).length;
   const rows = summary?.rows.filter(row => organizer || row.id === access.participant_id) ?? [];
-  const columns: GridColumn<Row>[] = [
-    { id: 'name', label: 'Участник', pinned: true, width: 177, value: row => row.name },
-    { id: 'profile', label: 'Профиль', width: 150, value: row => row.profile ? 'Готов' : 'Нужно заполнить', activate: () => open('participants') },
-    { id: 'food', label: 'Еда', width: 145, value: row => status[row.food], activate: () => open('preferences') },
-    { id: 'medical', label: 'Меданкета', width: 135, value: row => row.medical ? status[row.medical] : null, activate: () => open('medical') },
-    { id: 'kit', label: 'Личные вещи', width: 124, value: row => progress(row.kit), activate: () => open('personal-kit') },
-    { id: 'tasks', label: 'Дела', width: 120, value: row => progress(row.todos), activate: () => open('tasks') },
+  const checks: {label:string; view:View; done:(r:Row)=>boolean; text:(r:Row)=>string}[] = [
+    {label:'Профиль',view:'participants',done:r=>r.profile,text:r=>r.profile?'Готов':'Заполнить'},
+    {label:'Питание',view:'preferences',done:r=>r.food==='submitted',text:r=>status[r.food]},
+    {label:'Меданкета',view:'medical',done:r=>r.medical==='submitted',text:r=>r.medical?status[r.medical]:'—'},
+    {label:'Вещи',view:'personal-kit',done:r=>r.kit.done===r.kit.total,text:r=>progress(r.kit)},
+    {label:'Дела',view:'preparation',done:r=>r.todos.done===r.todos.total,text:r=>progress(r.todos)},
   ];
-
+  const [pending,setPending] = useState(false);
+  const visible = rows.filter(r=>!pending || checks.some(c=>!c.done(r) && c.text(r)!=='—'));
   return <section className="panel workflow-panel preparation-summary">
-    <h2>{organizer ? 'Готовность группы' : 'Готовность'}</h2>
+    <div className="roster-head"><h2>{organizer ? 'Готовность группы' : 'Моя подготовка'}</h2>
+      {organizer && <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/> Только с пропусками</label>}
+    </div>
     {error && <p role="alert">{error} <button className="button secondary" onClick={() => setRetry(number => number + 1)}>Повторить</button></p>}
-    {summary && <><div className="preparation-summary__grid"><EditableGrid label="Готовность участников" columns={columns}
-      groups={rows.length ? [{ id: 'readiness', rows }] : []} emptyText="Ваше участие в выезде ещё не отмечено."
-      rowLabel={row => row.name} onChange={() => {}} /></div>
-      <div className="preparation-summary__list">{rows.map(row => <section key={row.id}><h3>{row.name}</h3>
-        <ul className="workflow-list">{columns.slice(1).map(column => <li key={column.id}>
-          <span>{column.label} · {column.value(row) ?? '—'}</span>
-          <button className="button secondary" onClick={() => column.activate?.(row)}>Открыть</button>
-        </li>)}</ul>
-      </section>)}</div></>}
+    {summary && !visible.length && <p>{pending?'Нет участников с пропусками.':'Ваше участие в выезде ещё не отмечено.'}</p>}
+    {organizer && !!visible.length && <div className="roster-labels"><span>Участник</span>{checks.map(c=><span key={c.view}>{c.label}</span>)}</div>}
+    {visible.map(r=><div key={r.id} className={organizer?'roster-line':'roster-self'}>
+      {organizer && <strong>{r.name}</strong>}
+      {checks.map(c=>{
+        const complete = c.done(r);
+        const Icon=complete ? CheckCircle2 : CircleDashed;
+        const text=c.text(r);
+        return <button key={c.view} className={complete?'done':''} title={c.label+' · '+text} disabled={text==='—'}
+          onClick={()=>{
+            if(own && c.view==='preparation') document.getElementById('my-todos')?.scrollIntoView({block:'start'});
+            else open(c.view, organizer && c.view==='preferences' && access.can_read_food_answers?'Сводка':'');
+          }}>
+          <span>{c.label}</span>
+          <b><Icon size={16}/>{text}</b>
+        </button>;
+      })}
+    </div>)}
     {organizer && <div className="workflow-actions">
       <button className="button secondary" onClick={() => open('participants')}>Открыть состав</button>
       {unknown > 0 && <button className="button secondary" onClick={() => open('gear', 'Без веса')}>Вещи без веса · {unknown}</button>}

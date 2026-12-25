@@ -44,6 +44,9 @@ class RouteObstacle(BaseModel):
 
 class RouteAssessment(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+    distance_km: float | None = Field(default=None, ge=0)
+    ascent_m: int | None = Field(default=None, ge=0)
+    descent_m: int | None = Field(default=None, ge=0)
     methodology: str = Field(default="", max_length=120)
     category: Literal["I", "II", "III", "IV", "V", "VI"] | None = None
     autonomy_days: int | None = Field(default=None, ge=0, le=30)

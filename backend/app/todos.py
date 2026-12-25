@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from .access import envelope, membership
+from .access import MemberAccess, envelope, membership
 from .auth import database, identity
 from .db import TripRecord, User
 from .models import Model, Trip
@@ -22,6 +22,11 @@ class TodoInput(TodoSpec):
 class ProgressInput(Model):
     version: int = Field(ge=1)
     status: TaskStatus
+
+
+def manages_tasks(db, member):
+    access = db.get(MemberAccess, (member.trip_id, member.user_id))
+    return member.role == "organizer" or bool(access and access.duties)
 
 
 def current_plan(db, trip_id):
@@ -45,7 +50,7 @@ def list_todos(trip_id: str, user: User = Depends(identity), db: Session = Depen
             "overdue": completed < total and todo.due is not None and todo.due < today,
             "my_target": target if target in targets else None,
         })
-    return {"version": trip.version, "items": items}
+    return {"version": trip.version, "items": items, "manage": manages_tasks(db, member)}
 
 
 def replace_todo(trip, task):
@@ -63,7 +68,9 @@ def update_todo(trip_id: str, todo_id: str, data: TodoInput, user: User = Depend
 
 
 def save_todo(trip_id, todo_id, data, user, db):
-    member = membership(db, trip_id, user.id, edit=True)
+    member = membership(db, trip_id, user.id)
+    if not manages_tasks(db, member):
+        raise HTTPException(403, "Требуется должность в группе.")
     before = current_plan(db, trip_id)
     require_active(before)
     assert_version(before, data.version)
@@ -110,7 +117,9 @@ def update_progress(trip_id: str, todo_id: str, data: ProgressInput, user: User 
 
 @router.delete("/{todo_id}")
 def remove_todo(trip_id: str, todo_id: str, version: int, user: User = Depends(identity), db: Session = Depends(database)):
-    member = membership(db, trip_id, user.id, edit=True)
+    member = membership(db, trip_id, user.id)
+    if not manages_tasks(db, member):
+        raise HTTPException(403, "Требуется должность в группе.")
     before = current_plan(db, trip_id)
     require_active(before)
     assert_version(before, version)

@@ -14,7 +14,7 @@ def test_calendar_supports_alternate_date_and_individual_answers(tmp_path):
             client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
 
         login("organizer")
-        trip = "/api/trips/demo-login-khibiny"
+        trip = "/api/trips/demo-login-summer"
         calendar = f"{trip}/calendar"
         fields = {"title": "Учебная встреча", "start_on": "2027-07-01", "alternate_on": "2027-07-02", "category": "choice"}
         version = client.get(trip).json()["trip"]["version"]

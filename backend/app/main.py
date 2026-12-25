@@ -10,10 +10,12 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .account import router as account_router, apply_defaults, seed_kit
 from .domain import distribute, food_catalog, generate
 from .models import GenerateRequest, Trip
 from .db import LATEST_SCHEMA, Membership, MigrationBackup, Outing, SchemaMigration, TripRecord, User, migrate
 from .auth import database, identity, router as auth_router
+from .profile_models import ParticipantProfile
 from .access import check_linked_participants, envelope, membership, permissions_for, plan_projection, preserve_redacted_profiles, require_permission
 from .invitations import router as invitations_router
 from .members import router as members_router
@@ -92,7 +94,8 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     app = FastAPI(title="Тропа · API прототипа", version="0.2.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None, swagger_ui_oauth2_redirect_url=None)
     app.state.engine = engine
     app.state.demo_mode = demo_mode
-    app.state.medical_enabled = demo_mode
+    app.state.medical_enabled = True
+    app.include_router(account_router)
     app.include_router(auth_router)
     app.include_router(demo_router)
     app.include_router(invitations_router)
@@ -133,7 +136,7 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
     def get_food_survey(user: User = Depends(identity)):
         return food_survey()
 
-    def save_new_trip(trip: Trip, user: User, db: Session):
+    def save_new_trip(trip: Trip, user: User, db: Session, starter=False):
         def existing_response():
             saved = db.get(TripRecord, trip.id)
             owner = db.get(Membership, (trip.id, user.id))
@@ -145,11 +148,18 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             return existing_response()
         trip.version = 1
         trip.status = "preparation"
+        kit = apply_defaults(db, user.id, trip.participants[0])
+        if starter and trip.days == 3 and len(trip.participants) == 1 and trip.season == "summer":
+            from .summer import summer_trip
+            trip = summer_trip(trip)
+        elif starter:
+            trip = generate(trip, "balanced")
         trip.participants[0].name = user.name
         trip.participants[0].role = "Организатор"
         db.add(TripRecord(id=trip.id, version=1, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
         try:
             db.flush()
+            seed_kit(db, trip.id, trip.participants[0].id, kit)
             member = Membership(trip_id=trip.id, user_id=user.id, participant_id=trip.participants[0].id, role="organizer")
             db.add(member)
             record_event(db, trip.id, user, "trip_created", "Создан поход")
@@ -160,8 +170,8 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
         return envelope(trip, member, db)
 
     @app.post("/api/trips", status_code=201, tags=["Походы"])
-    def create_trip(trip: Trip, user: User = Depends(identity), db: Session = Depends(database)):
-        return save_new_trip(trip, user, db)
+    def create_trip(trip: Trip, starter: bool = False, user: User = Depends(identity), db: Session = Depends(database)):
+        return save_new_trip(trip, user, db, starter)
 
     @app.post("/api/trips/{source_id}/copy", status_code=201, tags=["Походы"])
     def copy_trip(source_id: str, data: TemplateInput, user: User = Depends(identity), db: Session = Depends(database)):
@@ -170,6 +180,19 @@ def create_app(database_url: str | None = None, seed: bool = True, initial_trips
             raise HTTPException(422, "Выберите новый ID похода.")
         source = Trip.model_validate(db.get(TripRecord, source_id).payload)
         return save_new_trip(build_template(source, data, user.name), user, db)
+
+    @app.get("/api/profile")
+    def profile(user: User = Depends(identity), db: Session = Depends(database)):
+        from .db import AccountProfile
+        row = db.get(AccountProfile, user.id)
+        return row.payload if row else {}
+
+    @app.put("/api/profile")
+    def save_profile(data: ParticipantProfile, user: User = Depends(identity), db: Session = Depends(database)):
+        from .db import AccountProfile
+        db.merge(AccountProfile(user_id=user.id, payload=data.model_dump(mode="json")))
+        db.commit()
+        return data
 
     @app.get("/api/trips/{trip_id}", tags=["Походы"])
     def get_trip(trip_id: str, user: User = Depends(identity), db: Session = Depends(database)):

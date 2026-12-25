@@ -16,7 +16,7 @@ export default function LoadBreakdown({ trip, cargo }: { trip: Trip; cargo: Carg
     <h2>Нагрузка по участникам</h2>
     <p>Без назначения {weight(unassigned)}{cargo.some(item => item.weight_g == null) && ' · Предварительные итоги: есть вещи без веса'}</p>
     <div className="table-scroll"><table>
-      <thead><tr><th>Участник</th><th>Личный вес</th><th>Продукты</th><th>Снаряжение</th><th>Общий груз</th><th>Цель</th><th>Отклонение</th></tr></thead>
+      <thead><tr><th>Участник</th><th>Личный вес</th><th>Продукты</th><th>Без еды</th><th>С едой</th><th>Цель</th><th>Отклонение</th></tr></thead>
       <tbody>{trip.participants.map(person => {
         const { food, gear, unknown } = totals.get(person.id)!;
         const total = food + gear;

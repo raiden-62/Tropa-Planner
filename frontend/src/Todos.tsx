@@ -8,7 +8,7 @@ type Todo = {
   id: string; title: string; due: string | null; everyone: boolean; assignee: string | null;
   statuses: Record<string, Progress>; completed: number; total: number; overdue: boolean; my_target: string | null;
 };
-type TodoList = { version: number; items: Todo[] };
+type TodoList = { version: number; manage?: boolean; items: Todo[] };
 type Edit = Pick<Todo, 'id' | 'title' | 'due' | 'everyone' | 'assignee'>;
 const empty: Edit = { id: '', title: '', due: null, everyone: false, assignee: null };
 const filters = [['all', 'Все'], ['mine', 'Мои'], ['late', 'Просрочены']] as const;
@@ -22,7 +22,7 @@ export function Todos({ data, disabled, onChange, mine = false }: { data: Envelo
   const trip = data.trip;
   const path = `/trips/${trip.id}/todos`;
   const locked = disabled || busy || trip.status === 'archived' || !!data.outings?.archived;
-  const organizer = data.access.role === 'organizer';
+  const organizer = data.access.role === 'organizer' || !!list?.manage;
   const stale = list?.version !== trip.version;
   const next = list?.items.filter(task => task.due && task.my_target !== null && task.statuses[task.my_target] !== 'done')
     .sort((a, b) => a.due!.localeCompare(b.due!))[0];

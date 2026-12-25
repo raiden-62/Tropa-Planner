@@ -49,7 +49,7 @@ CONFLICT = "Анкета изменилась. Обновите её перед 
 class MedicalInput(Model):
     version: int = Field(ge=0)
     action: Literal["draft", "submit"]
-    answers: dict[str, str] = Field(max_length=len(QUESTIONS))
+    answers: dict[str, str] = Field(max_length=60)
 
 
 def medical_actor(request, db, trip_id, user):
@@ -57,15 +57,15 @@ def medical_actor(request, db, trip_id, user):
     if not request.app.state.medical_enabled:
         raise HTTPException(404, "Медицинская анкета ещё не включена.")
     access = db.get(MemberAccess, (trip_id, user.id))
-    return actor, access is not None and "medic" in access.duties
+    return actor, actor.role == "organizer" or access is not None and "medic" in access.duties
 
 
-def form(record, questions=False):
+def form(record, questions):
     return {
         "version": record.version if record else 0,
         "status": ("submitted" if record.submitted else "draft") if record else "empty",
-        "answers": record.answers if record else {},
-        **({"questions": QUESTIONS} if questions else {}),
+        "answers": {k: v for k, v in record.answers.items() if k in questions} if record else {},
+        "questions": questions,
     }
 
 
@@ -85,7 +85,7 @@ def read_medical(trip_id: str, participant_id: str, request: Request, user: User
     actor, medic = medical_actor(request, db, trip_id, user)
     own = actor.participant_id == participant_id
     if not own and not medic:
-        raise HTTPException(403, "Доступно только автору и назначенному медику.")
+        raise HTTPException(403, "Доступно только автору, руководителю и назначенному медику.")
     row = db.get(MedicalRecord, (trip_id, participant_id))
     if not own:
         if row is None or not row.submitted or not db.scalar(select(Membership.user_id).where(
@@ -94,7 +94,7 @@ def read_medical(trip_id: str, participant_id: str, request: Request, user: User
             raise HTTPException(404, "Отправленная анкета не найдена.")
         record_event(db, trip_id, user, "medical_viewed", "Открыта отправленная медицинская анкета")
         db.commit()
-    return form(row, questions=True)
+    return form(row, active_questions(db.get(TripRecord, trip_id)))
 
 
 @router.put("/{participant_id}")
@@ -105,7 +105,7 @@ def save_medical(trip_id: str, participant_id: str, data: MedicalInput, request:
         raise HTTPException(403, "Можно редактировать только свою анкету.")
     record = db.get(TripRecord, trip_id, with_for_update={"read": True}, populate_existing=True)
     require_active(Trip.model_validate(record.payload))
-    if any(key not in QUESTIONS or len(value) > 4000 for key, value in data.answers.items()):
+    if any(key not in active_questions(record) or len(value) > 4000 for key, value in data.answers.items()):
         raise HTTPException(422, "Проверьте поля и длину ответов анкеты.")
     row = db.get(MedicalRecord, (trip_id, participant_id))
     if data.version != (row.version if row else 0):
@@ -127,4 +127,44 @@ def save_medical(trip_id: str, participant_id: str, data: MedicalInput, request:
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, CONFLICT)
-    return form(db.get(MedicalRecord, (trip_id, participant_id)), questions=True)
+    return form(db.get(MedicalRecord, (trip_id, participant_id)), active_questions(record))
+
+
+def active_questions(record):
+    questions = record.payload.get("medical_questions")
+    return QUESTIONS if questions is None else questions
+
+
+class QuestionChange(Model):
+    title: str | None = Field(default=None, min_length=1, max_length=180)
+    remove: str | None = None
+    version: int
+
+
+@router.post("/questions/change")
+def change_questions(trip_id: str, data: QuestionChange, request: Request,
+                     user: User = Depends(identity), db: Session = Depends(database)):
+    from .models import new_id
+    from .plan_state import assert_version, persist_trip
+    from .access import envelope
+    actor, allowed = medical_actor(request, db, trip_id, user)
+    if not allowed:
+        raise HTTPException(403, "Только руководитель или медик.")
+    record = db.get(TripRecord, trip_id, with_for_update=True)
+    before = Trip.model_validate(record.payload)
+    assert_version(before, data.version)
+    after = before.model_copy(deep=True)
+    questions = dict(active_questions(record))
+    if data.remove in questions:
+        del questions[data.remove]
+        for row in db.scalars(select(MedicalRecord).where(MedicalRecord.trip_id == trip_id)):
+            row.answers = {k: v for k, v in row.answers.items() if k != data.remove}
+            row.version += 1
+    elif data.title and data.title.strip() and len(questions) < 60 and data.title.strip() not in questions.values():
+        questions["custom_" + new_id()] = data.title.strip()
+    else:
+        raise HTTPException(422, "Проверьте вопрос. Допускается до 60 разных вопросов.")
+    after.medical_questions = questions
+    persist_trip(db, before, after, user, "medical_questions", "Изменены вопросы меданкеты")
+    db.commit()
+    return envelope(after, actor, db)

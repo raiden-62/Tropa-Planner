@@ -12,10 +12,12 @@ def test_cost_split_conserves_kopecks_and_breaks_ties_by_id():
 
 def test_batch_keeps_every_row_unchanged_on_conflict_and_replays_acknowledged_edits(tmp_path):
     with TestClient(create_app(f"sqlite:///{tmp_path / 'trip.db'}", demo_mode=True)) as client:
+        from backend.tests.summer_fixture import add_training
+        add_training(client)
         client.headers["Origin"] = "http://testserver"
         login = client.post("/api/auth/demo", json={"account": "organizer"})
         client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
-        path = "/api/trips/demo-login-khibiny-training/expenses"
+        path = "/api/trips/demo-login-summer-training/expenses"
         batch = [{"id": key * 32, "version": 0, "title": title, "payer": "p0", "amount": amount, "shares": {"p0": "1", "p1": "1"}}
                  for key, title, amount in [("a", "Масло", 100), ("b", "Рис", 250)]]
         result = client.post(f"{path}/batch", json={"changes": batch})
@@ -33,11 +35,13 @@ def test_batch_keeps_every_row_unchanged_on_conflict_and_replays_acknowledged_ed
 
 def test_draft_posted_and_group_totals_are_isolated_by_outing(tmp_path):
     with TestClient(create_app(f"sqlite:///{tmp_path / 'trip.db'}", demo_mode=True)) as client:
+        from backend.tests.summer_fixture import add_training
+        add_training(client)
         client.headers["Origin"] = "http://testserver"
         response = client.post("/api/auth/demo", json={"account": "organizer"})
         client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
-        main = "/api/trips/demo-login-khibiny/expenses"
-        event = "/api/trips/demo-login-khibiny-training/expenses"
+        main = "/api/trips/demo-login-summer/expenses"
+        event = "/api/trips/demo-login-summer-training/expenses"
         key = "a" * 32
         url = f"{event}/{key}"
         purchase = {"title": "Продукты", "payer": "p0", "amount": 100000}

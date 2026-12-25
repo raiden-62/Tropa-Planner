@@ -41,7 +41,7 @@ class KitItem(Model):
 class KitInput(Model):
     version: int = Field(default=0, ge=0)
     actual_weight_g: int | None = Field(default=None, ge=0, le=100000)
-    items: list[KitItem] = Field(default_factory=list, max_length=120)
+    items: list[KitItem] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def item_ids_unique(self):
@@ -78,8 +78,30 @@ def kit_summary(kit):
     }
 
 
-def deserialize(row):
-    return KitInput.model_validate({**row.payload, "version": row.version}) if row else starter_kit()
+def deserialize(row, required=None):
+    kit = KitInput.model_validate({**row.payload, "version": row.version}) if row else starter_kit()
+    required = required or {}
+    standard = {row[0] for row in KIT_TEMPLATE}
+    present = {item.id for item in kit.items}
+    for item in kit.items:
+        original = item.id.removeprefix("required_")
+        if item.id not in required and original in standard and original not in present:
+            item.id = original
+    kit.items = [i for i in kit.items if not i.id.startswith("required_") or i.id in required]
+    existing = {item.id: item for item in kit.items}
+    for key, title in required.items():
+        original = key.removeprefix("required_")
+        if key not in existing and original in standard and original in existing and original not in required:
+            existing[original].id = key
+            existing[original].title = title
+            existing[key] = existing[original]
+        elif key not in existing:
+            kit.items.append(KitItem(id=key, title=title))
+        else:
+            existing[key].title = title
+        if key in existing and existing[key].status == "skip":
+            existing[key].status = "unchecked"
+    return kit
 
 
 router = APIRouter(prefix="/api/trips/{plan_id}/personal-kit", tags=["Личное снаряжение"])
@@ -91,16 +113,17 @@ def read_kit(plan_id: str, user: User = Depends(identity), db: Session = Depends
     member = membership(db, plan_id, user.id)
     plan = db.get(TripRecord, plan_id)
     group = db.get(TripRecord, member.trip_id)
+    required = plan.payload.get("kit_requirements", {})
     roster = plan.payload["participants"]
     owns_kit = any(person["id"] == member.participant_id for person in roster)
-    own = deserialize(db.get(KitRecord, (plan_id, member.participant_id))) if owns_kit else None
+    own = deserialize(db.get(KitRecord, (plan_id, member.participant_id)), required) if owns_kit else None
     readiness = []
     matrix = {}
     if member.role == "organizer":
         rows = {row.participant_id: row for row in db.scalars(select(KitRecord).where(KitRecord.plan_id == plan_id))}
-        template_ids = {row[0] for row in KIT_TEMPLATE}
+        template_ids = {row[0] for row in KIT_TEMPLATE} | set(required)
         for person in roster:
-            kit = deserialize(rows.get(person["id"]))
+            kit = deserialize(rows.get(person["id"]), required)
             readiness.append({"id": person["id"], "name": person["name"], **kit_summary(kit)})
             matrix[person["id"]] = {item.id: {
                 "status": item.status, "quantity": item.quantity, "packed": item.packed,
@@ -109,7 +132,7 @@ def read_kit(plan_id: str, user: User = Depends(identity), db: Session = Depends
     return {
         "own": own, "summary": kit_summary(own) if own else None, "group": readiness,
         "template": [{"id": key, "title": title, "weekend": weekend, "norm": norm, "purpose": purpose}
-                     for key, title, weekend, norm, purpose in KIT_TEMPLATE],
+                     for key, title, weekend, norm, purpose in KIT_TEMPLATE if "required_" + key not in required] + [dict(id=k, title=v, weekend=True, norm="1", purpose="Обязательно") for k,v in required.items()],
         "matrix": matrix,
         "can_edit": owns_kit and plan.payload.get("status") != "archived" and group.payload.get("status") != "archived",
     }
@@ -123,6 +146,9 @@ def save_kit(plan_id: str, data: KitInput, user: User = Depends(identity), db: S
     record = db.get(TripRecord, plan_id, with_for_update={"read": True}, populate_existing=True)
     trip = Trip.model_validate(record.payload)
     require_active(trip)
+    actual = {item.id: item.title for item in data.items if item.status != "skip"}
+    if any(actual.get(key) != title for key, title in trip.kit_requirements.items()):
+        raise HTTPException(422, "Обязательные вещи нельзя пропускать, удалять или переименовывать.")
     participant = member.participant_id
     if not any(person.id == participant for person in trip.participants):
         raise HTTPException(403, "Личный список доступен участникам этого выезда.")

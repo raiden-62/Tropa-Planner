@@ -153,6 +153,8 @@ def test_readiness_tasks_archive_restore_and_delete(tmp_path):
         people = [Participant(id="a", name="А", questionnaire_complete=True),
                   Participant(id="b", name="Б", questionnaire_complete=True)]
         trip = new_trip(participants=people, meals=[meal],
+                        skipped_meals=[dict(day=d, kind=k) for d in (1, 2)
+                                       for k in ("Завтрак", "Обед", "Ужин", "Перекус") if (d,k) != (1,"Завтрак")],
                         purchase_settings={"гречка": PurchaseSettings(in_stock_g=0, buyer_id="b")},
                         food_packing={"food_meal-a:product-a": {"packaging_g": 5, "packer_id": "a"}},
                         equipment_rules={"require_repair": False, "require_first_aid": False},
