@@ -152,7 +152,10 @@ type Suggestion = {
   id: string; author: string; section: 'food' | 'equipment'; item_id: string; changes: Record<string, ChangeValue>;
   reason: string; status: string; can_decide: boolean; decision_comment: string; created_at: string;
 };
-const suggestionStatuses: Record<string, string> = { pending: 'На рассмотрении', accepted: 'Принято', rejected: 'Отклонено', needs_review: 'Исходная позиция изменилась' };
+const suggestionStatuses: Record<string, string> = {
+  pending: 'На рассмотрении', accepted: 'Принято', rejected: 'Отклонено',
+  needs_review: 'Исходная позиция изменилась', kit_edit_required: 'Правка доступна в параметрах комплекта',
+};
 const changeLabels: Record<string, string> = { title: 'Название', name: 'Название', cooking_minutes: 'Время готовки, мин', weight_g: 'Вес, г', ingredient_grams: 'Масса ингредиента на порцию' };
 
 export function TripHistory({ data, disabled, onChange }: Props) {
@@ -180,7 +183,9 @@ export function TripHistory({ data, disabled, onChange }: Props) {
     });
     return () => { active = false; };
   }, [path, trip.version, revision]);
-  const rows = section === 'food' ? trip.meals.map(m => ({ id: m.id, label: `День ${m.day} · ${m.title}` })) : trip.gear.map(g => ({ id: g.id, label: g.name }));
+  const rows = section === 'food'
+    ? trip.meals.map(m => ({ id: m.id, label: `День ${m.day} · ${m.title}` }))
+    : trip.gear.filter(g => !g.equipment?.set_id).map(g => ({ id: g.id, label: g.name }));
   const portionChange = field === 'ingredient_grams';
   const numeric = field === 'cooking_minutes' || field === 'weight_g' || portionChange;
   const selectedMeal = trip.meals.find(meal => meal.id === item);
@@ -209,7 +214,7 @@ export function TripHistory({ data, disabled, onChange }: Props) {
             <option value="">Выберите ингредиент</option>{selectedMeal?.ingredients.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
           </select></label>}
           <label>Почему нужно изменить?<textarea required rows={2} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
-          <button className="button primary">Предложить</button>
+          <button className="button primary" disabled={!rows.some(row => row.id === item)}>Предложить</button>
         </fieldset>
       </form>
     </section>}
@@ -225,7 +230,7 @@ export function TripHistory({ data, disabled, onChange }: Props) {
           return `${changeLabels[key]}: ${val ?? 'не указано'}`;
         }).join(' · ')}</p>
         {row.decision_comment && <p>{row.decision_comment}</p>}
-        {row.can_decide && ['pending', 'needs_review'].includes(row.status) && <div className="workflow-actions">
+        {row.can_decide && ['pending', 'needs_review', 'kit_edit_required'].includes(row.status) && <div className="workflow-actions">
           <button className="button secondary" disabled={busy || disabled} onClick={() => { setComment(''); setDecision({ row, accept: false }); }}>Отклонить</button>
           <button className="button primary" disabled={busy || disabled || row.status !== 'pending'} onClick={() => { setComment(''); setDecision({ row, accept: true }); }}>Принять</button>
         </div>}

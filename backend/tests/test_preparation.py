@@ -1,6 +1,8 @@
 from copy import deepcopy
+from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from backend.app.domain import cargo, distribute
 from backend.app.equipment import EquipmentPart, EquipmentSet, FuelPlan, GearDetails, estimate_fuel, get_equipment_report, set_units
@@ -8,6 +10,7 @@ from backend.app.food import nutrition_summary, shopping_rows
 from backend.app.food_models import PurchaseSettings
 from backend.app.main import create_app
 from backend.app.models import Gear, Ingredient, Meal, MealSlot, Participant, Trip
+from backend.app.workflow import ChangeSuggestion
 from backend.tests.helpers import register
 
 
@@ -222,3 +225,40 @@ def test_food_edit_permissions_and_stale_suggestion(tmp_path):
             assert owner.get(path + "/suggestions").json()[0]["status"] == "needs_review"
             decision = owner.post(f"{path}/suggestions/{proposal['id']}/decision", json={"version": after.json()["trip"]["version"], "accept": True})
             assert decision.status_code == 409
+
+
+def test_kit_weight_cannot_be_proposed_or_approved(tmp_path):
+    with client_for(tmp_path) as owner:
+        register(owner)
+        kit = EquipmentSet(id="kit", name="Аптечка", category="Аптечка", carry_mode="whole",
+                           parts=[EquipmentPart(name="Чехол", weight_g=100)])
+        kit_row, = set_units(kit, [])
+        loose_item = Gear(id="bottle", name="Бутылка", weight_g=100)
+        trip = new_trip(equipment_sets=[kit], gear=[kit_row, loose_item])
+        path = f"/api/trips/{trip.id}"
+        created = owner.post("/api/trips", json=trip.model_dump(mode="json"))
+        assert created.status_code == 201, created.text
+        version = created.json()["trip"]["version"]
+        data = {"version": version, "section": "equipment", "item_id": kit_row.id,
+                "changes": {"weight_g": 150}, "reason": "Уточнить вес"}
+        invalid = owner.post(path + "/suggestions", json=data)
+        assert invalid.status_code == 422
+        assert invalid.json()["message"] == "Название и вес комплекта меняются в его параметрах."
+
+        with Session(owner.app.state.engine) as db:
+            db.add(ChangeSuggestion(id="old-kit-edit", trip_id=trip.id, author="Участник",
+                                    section="equipment", item_id=kit_row.id, baseline=kit_row.model_dump(mode="json"),
+                                    changes=data["changes"], reason=data["reason"], status="pending",
+                                    created_at=datetime.now(timezone.utc)))
+            db.commit()
+        assert owner.get(path + "/suggestions").json()[0]["status"] == "kit_edit_required"
+        decision = path + "/suggestions/old-kit-edit/decision"
+        assert owner.post(decision, json={"version": version, "accept": True}).status_code == 422
+        assert owner.post(decision, json={"version": version, "accept": False}).status_code == 200
+
+        valid = owner.post(path + "/suggestions", json={**data, "item_id": loose_item.id})
+        assert valid.status_code == 201, valid.text
+        proposal_id = valid.json()["id"]
+        applied = owner.post(f"{path}/suggestions/{proposal_id}/decision", json={"version": version, "accept": True})
+        assert applied.status_code == 200, applied.text
+        assert {row["name"]: row["weight_g"] for row in applied.json()["trip"]["gear"]} == {"Аптечка": 100, "Бутылка": 150}

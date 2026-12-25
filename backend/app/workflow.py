@@ -13,7 +13,7 @@ from .db import Base, Invitation, InvitationDetails, Membership, MigrationBackup
 from .domain import cargo
 from .expenses import ExpenseInput, ExpenseRecord, expense_posted
 from .medical import MedicalRecord
-from .models import FoodPacking, Model, Trip, new_id
+from .models import FoodPacking, Gear, Model, Trip, new_id
 from .personal_kit import KitRecord, deserialize, kit_summary
 from .plan_state import assert_version, persist_trip, require_active
 from .workflow_state import plan_tasks, readiness
@@ -261,7 +261,13 @@ def is_current_target(target, baseline):
     return all(snapshot.get(key) == value for key, value in baseline.items())
 
 
+def is_kit_row(target):
+    return isinstance(target, Gear) and target.equipment.set_id is not None
+
+
 def proposed_target(target, section, changes):
+    if is_kit_row(target):
+        raise HTTPException(422, "Название и вес комплекта меняются в его параметрах.")
     simple = {"title", "cooking_minutes"} if section == "food" else {"name", "weight_g"}
     allowed = simple | ({"ingredient_grams"} if section == "food" else set())
     if not changes or not changes.keys() <= allowed:
@@ -283,11 +289,16 @@ def proposed_target(target, section, changes):
 
 def describe_suggestion(suggestion, trip, member, rights):
     target = suggestion_target(trip, suggestion.section, suggestion.item_id)
-    stale = not is_current_target(target, suggestion.baseline)
+    status = suggestion.status
+    if status == "pending":
+        if is_kit_row(target):
+            status = "kit_edit_required"
+        elif not is_current_target(target, suggestion.baseline):
+            status = "needs_review"
     return {
         "id": suggestion.id, "author": suggestion.author, "section": suggestion.section,
         "item_id": suggestion.item_id, "changes": suggestion.changes, "reason": suggestion.reason,
-        "status": "needs_review" if stale and suggestion.status == "pending" else suggestion.status,
+        "status": status,
         "can_decide": trip.status != "archived" and (
             member.role == "organizer" or target is not None and suggestion_permission(target, suggestion.section) in rights
         ),
