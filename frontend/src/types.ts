@@ -47,7 +47,7 @@ export type Trip = {
   schema_version: 2; id: string; version: number; title: string; region: string; start_date: string; end_date: string; notes: string;
   participants: Participant[]; meals: Meal[]; gear: Gear[]; assignments: Record<string, string>;
   locked_ids: string[]; distribution_hash: string | null; food_packing: Record<string, FoodPacking>;
-  overnights?: number | null; season?: Season; conditions?: string; hot_meals?: HotMeals; route_url?: string | null;
+  overnights?: number | null; season?: Season; conditions?: string; hot_meals?: HotMeals;
   status?: TripStatus; handoffs?: string[];
   itinerary?: Itinerary;
   utc_offset_minutes?: number;

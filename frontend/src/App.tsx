@@ -435,7 +435,6 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                   { spring: 'Весна', summer: 'Лето', autumn: 'Осень', winter: 'Зима', unspecified: 'Сезон не указан' }[trip.season ?? 'unspecified']
                 } · {{ all: 'Нагрев в любые приёмы пищи', breakfast_dinner: 'Горячие завтраки и ужины', none: 'Меню без нагрева' }[trip.hot_meals ?? 'all']}</p>
                 {trip.conditions && <p>{trip.conditions}</p>}
-                {trip.route_url && /^https?:\/\//i.test(trip.route_url) && <a href={trip.route_url} target="_blank" rel="noreferrer">Открыть маршрут</a>}
               </section>
               </div>
             </div>}

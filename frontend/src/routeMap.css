@@ -1,0 +1,28 @@
+.route-map-canvas {
+  height: clamp(280px, 55vh, 560px);
+  width: 100%;
+  isolation: isolate;
+  background: #e8ede7;
+  border: 1px solid #d5ded4;
+  border-radius: 0.6rem;
+  margin-block: 0.75rem;
+}
+
+.route-map-pin {
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #a44c26;
+  box-shadow: 0 0 0 1px #79391e;
+}
+
+.route-map-waypoints {
+  margin-block: 0.75rem;
+}
+
+.route-map .leaflet-container a {
+  color: #155947;
+}
+
+@media print {
+  .route-map { display: none; }
+}

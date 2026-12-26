@@ -48,7 +48,7 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
   function chooseTemplate(base: boolean) {
     if (base === baseTrip) return;
     const next = other.current ?? {...draft, title:'', region:'', start_date:today, end_date:summerEnd(today),
-      season: 'unspecified' as const, overnights:null, hot_meals:'all' as const, conditions:'', notes:'', route_url:null};
+      season: 'unspecified' as const, overnights:null, hot_meals:'all' as const, conditions:'', notes:''};
     other.current = draft;
     set(next);
     setBaseTrip(base);
@@ -61,7 +61,6 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
       const days = (Date.parse(draft.end_date) - Date.parse(draft.start_date)) / 86400000 + 1;
       if (days < 1 || days > 30) { setValidation('Выберите даты в пределах 1–30 дней'); return; }
       if (draft.overnights != null && draft.overnights >= days) { setValidation('Число ночёвок должно быть меньше длительности похода'); return; }
-      if (draft.route_url && !/^https?:\/\//i.test(draft.route_url)) { setValidation('Укажите ссылку, начинающуюся с http:// или https://'); return; }
       const resized = resizeMenu(draft, days);
       if (trip && days !== daysCount(trip)) {
         const mass = (plan: Trip) => weight(getCargo(plan).filter(row => row.kind === 'food').reduce((total, row) => total + (row.weight_g ?? 0), 0));
@@ -91,7 +90,7 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
         <label>Район похода<input maxLength={160} value={draft.region} onChange={e => set({ ...draft, region: e.target.value })} placeholder="Где будем идти" /></label>
         <div className="form-row"><label>Начало<input required type="date" value={draft.start_date} onChange={e => set({ ...draft, start_date: e.target.value, end_date: baseTrip ? summerEnd(e.target.value) : draft.end_date })} /></label><label>Окончание<input readOnly={baseTrip} required type="date" value={draft.end_date} onChange={e => set({ ...draft, end_date: e.target.value })} /></label></div>
         {trip && draft.start_date !== trip.start_date && <label className="choice"><input type="checkbox" checked={shiftStages} onChange={e => setShiftStages(e.target.checked)} />Сдвинуть даты этапов вместе с меню</label>}
-        <details open={!!trip}><summary style={{cursor:'pointer', fontWeight:600}}>Условия, маршрут и заметки</summary>
+        <details open={!!trip}><summary style={{cursor:'pointer', fontWeight:600}}>Условия и заметки</summary>
         <div className="form-fields">
         <div className="form-row">
           <label>Ночёвки<input readOnly={baseTrip} type="number" min={0} max={29} step={1} placeholder="По длительности похода" value={draft.overnights ?? ''} onChange={e => set({ ...draft, overnights: e.target.value === '' ? null : Number(e.target.value) })} /></label>
@@ -99,7 +98,6 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
         </div>
         <label>Горячее питание<select disabled={baseTrip} value={draft.hot_meals ?? 'all'} onChange={e => set({ ...draft, hot_meals: e.target.value as HotMeals })}><option value="all">Любые приёмы пищи</option><option value="breakfast_dinner">Завтрак и ужин</option><option value="none">Без приготовления</option></select></label>
         <label>Ожидаемые условия<textarea rows={2} maxLength={1000} value={draft.conditions ?? ''} onChange={e => set({ ...draft, conditions: e.target.value })} /></label>
-        <label>Ссылка на маршрут<input type="url" maxLength={2083} value={draft.route_url ?? ''} onChange={e => set({ ...draft, route_url: e.target.value || null })} /></label>
         <label>Заметка<textarea rows={3} maxLength={2000} value={draft.notes} onChange={e => set({ ...draft, notes: e.target.value })} placeholder="Особенности маршрута и подготовки" /></label>
         <label>Смещение от UTC, минут<input type="number" min={-720} max={840} value={draft.utc_offset_minutes ?? 180}
           onChange={e => set({ ...draft, utc_offset_minutes: Number(e.target.value) })} /></label>
