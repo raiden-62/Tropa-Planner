@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Backpack, CalendarDays, ChevronLeft, ChevronRight, CookingPot, MapPinned, Printer, Route, Scale } from 'lucide-react';
+import { ArrowRight, Backpack, CalendarDays, ChevronLeft, ChevronRight, CookingPot, MapPinned, Printer, Route, Scale } from 'lucide-react';
 import type { Cargo, Envelope, View, Trip } from './types';
 import { foodMealPeople, foodDayPeople } from './food';
 import { daysCount, weight } from './utils';
+import { stageTrackSegments } from './trackStages';
 
 const RouteCanvas = lazy(() => import('./RouteCanvas'));
 
@@ -14,13 +15,10 @@ const amount = (rows: Cargo[]) => weight(mass(rows)) + (rows.some(r => r.weight_
 const km = (s: NonNullable<Trip['itinerary']>['stages'][number], scale: number) =>
   s.distance_source === 'map' ? s.map_cm == null ? null : s.map_cm * scale : s.distance_km;
 const fmt = (n: number) => n.toLocaleString('ru-RU',{maximumFractionDigits:1});
-function MapLink({trip}: {trip: Trip}) {
-  return trip.route_url && /^https?:\/\//i.test(trip.route_url) ? <a href={trip.route_url} target="_blank" rel="noreferrer">Карта <ArrowUpRight size={14}/></a> : null;
-}
 
 export function TripBriefing({data, today, go, event}: Props & {event?: {title:string; start:string}}) {
   const {trip, cargo, access} = data;
-  const walking = trip.itinerary?.stages.filter(s => s.hiking) ?? [];
+  const walking = trip.itinerary?.stages.filter(s => s.hiking && s.track_link?.branch !== 'simplified_route') ?? [];
   const distances = walking.map(s => km(s, trip.itinerary!.map_scale));
   const days = Math.round((Date.parse(trip.start_date)-Date.parse(today))/86400000);
   const own = cargo.filter(c => trip.assignments[c.id] === access.participant_id);
@@ -32,7 +30,7 @@ export function TripBriefing({data, today, go, event}: Props & {event?: {title:s
   const max = Math.max(1,...loads.map(l => l.total));
   return <aside className="briefing">
     <section className="dispatch">
-      <div className="dispatch-title"><Route size={21}/><strong>{days > 0 ? 'До старта · '+days+' дн.' : today > trip.end_date ? 'Маршрут завершён по плану' : 'День '+(1-days)+' из '+daysCount(trip)}</strong><MapLink trip={trip}/></div>
+      <div className="dispatch-title"><Route size={21}/><strong>{days > 0 ? 'До старта · '+days+' дн.' : today > trip.end_date ? 'Маршрут завершён по плану' : 'День '+(1-days)+' из '+daysCount(trip)}</strong></div>
       <p>{walking.length ? (distances.every(d => d == null) ? 'Расстояние не задано' : distances.includes(null) ? 'Расстояние заполнено частично' : fmt(distances.reduce<number>((a,b)=>a+(b??0),0))+' км пешком') : 'Ходовые этапы не добавлены'} · {trip.overnights ?? daysCount(trip)-1} ноч.</p>
       <button onClick={()=>go('day')}>Открыть план дня <ArrowRight size={18}/></button>
     </section>
@@ -56,10 +54,13 @@ export function FieldBook({data,go,today}: Props) {
   const [day,setDay] = useState(today >= trip.start_date && today <= trip.end_date ? 1+(Date.parse(today)-Date.parse(trip.start_date))/86400000 : 1);
   const [mapOpen, setMapOpen] = useState(false);
   const date = dateOf(trip.start_date,day-1);
-  const stages = trip.itinerary?.stages ?? [];
+  const stages = trip.itinerary?.stages.filter(stage => stage.track_link?.branch !== 'simplified_route') ?? [];
   const selected = stages.filter(s=>s.start_date && s.start_date <= date && (s.end_date ?? s.start_date) >= date);
   const stageIds = selected.map(stage => stage.id);
   const track = trip.itinerary?.map_tracks?.main_route;
+  const focusStops = selected.flatMap(stage => stage.track_link && stage.distance_km != null
+    ? [stage.track_link.from_id, stage.track_link.to_id] : []);
+  const highlight = mapOpen && track ? stageTrackSegments(track, selected) : [];
   const showMap = track && (track.segments.length > 0 || track.waypoints.some(point => point.stage_id != null && stageIds.includes(point.stage_id)));
   const undated = stages.filter(s=>!s.start_date);
   const me = access.participant_id;
@@ -71,7 +72,6 @@ export function FieldBook({data,go,today}: Props) {
       <button aria-label="Предыдущий день" disabled={day===1} onClick={()=>setDay(day-1)}><ChevronLeft/></button>
       <select aria-label="День похода" value={day} onChange={e=>setDay(Number(e.target.value))}>{Array.from({length:days},(_,i)=><option key={i} value={i+1}>День {i+1} · {short(dateOf(trip.start_date,i))}</option>)}</select>
       <button aria-label="Следующий день" disabled={day===days} onClick={()=>setDay(day+1)}><ChevronRight/></button>
-      <MapLink trip={trip}/>
       <button className="print-day" onClick={()=>window.print()}><Printer size={17}/>Печать / PDF</button>
     </div>
     <h2 className="print-title">{trip.title} · День {day} · {date} · {name(me)}</h2>
@@ -93,7 +93,7 @@ export function FieldBook({data,go,today}: Props) {
       {showMap && <details open={mapOpen} onToggle={event => setMapOpen(event.currentTarget.open)}>
         <summary>Карта дня</summary>
         {mapOpen && <Suspense fallback={<p role="status">Загружаем карту…</p>}>
-          <RouteCanvas key={date} track={track} focus={stageIds} />
+          <RouteCanvas key={date} track={track} focus={stageIds} focusStops={focusStops} highlight={highlight} />
         </Suspense>}
       </details>}
       <section><h2><CookingPot/>Еда на день <button onClick={()=>go('food')}>Раскладка</button></h2>

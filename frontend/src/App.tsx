@@ -434,7 +434,6 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                   { spring: 'Весна', summer: 'Лето', autumn: 'Осень', winter: 'Зима', unspecified: 'Сезон не указан' }[trip.season ?? 'unspecified']
                 } · {{ all: 'Нагрев в любые приёмы пищи', breakfast_dinner: 'Горячие завтраки и ужины', none: 'Меню без нагрева' }[trip.hot_meals ?? 'all']}</p>
                 {trip.conditions && <p>{trip.conditions}</p>}
-                {trip.route_url && /^https?:\/\//i.test(trip.route_url) && <a href={trip.route_url} target="_blank" rel="noreferrer">Открыть маршрут</a>}
               </section>
               </div>
             </div>}
@@ -496,7 +495,6 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
                 <Invitations key={trip.id} trip={trip} disabled={dirty || busy || !canEdit} />}
             </>}
             {view === 'route' && <ItineraryEditor key={trip.id} trip={trip} editable={!!canEdit} onEditorActive={setGridInputActive}
-              updateUrl={url => edit(draft => { draft.route_url = url; }, false)}
               update={(itinerary, automatic) => edit(draft => { draft.itinerary = itinerary; }, false, undefined, automatic)} />}
             {view === 'calendar' && data && (isOuting
               ? <div className="panel padded"><button className="button secondary" onClick={() => groupId && switchTrip(groupId, 'calendar')}>Открыть календарь похода</button></div>

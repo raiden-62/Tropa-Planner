@@ -15,18 +15,6 @@
   box-shadow: 0 0 0 1px #79391e;
 }
 
-.route-map-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
-}
-
-.route-map-heading label {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 .route-map-waypoints {
   margin-block: 0.75rem;
 }

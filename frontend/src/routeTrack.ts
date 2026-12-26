@@ -1,7 +1,9 @@
 import { uid } from './types';
 
 export type MapPoint = { lat: number; lng: number; ele?: number | null };
-export type Waypoint = MapPoint & { id: string; name: string; stage_id: string | null };
+export type Waypoint = MapPoint & {
+  id: string; name: string; stage_id: string | null; stage_stop?: boolean; snap_km?: number | null; snap_segment?: number | null;
+};
 export type RouteTrack = { segments: MapPoint[][]; waypoints: Waypoint[] };
 export type RouteBranch = 'main_route' | 'simplified_route';
 
@@ -11,30 +13,16 @@ export const MAX_WAYPOINTS = 200;
 export const EMPTY_TRACK: RouteTrack = { segments: [], waypoints: [] };
 export const trackPointCount = (track: RouteTrack) => track.segments.reduce((count, segment) => count + segment.length, 0);
 
+const radians = Math.PI / 180;
+export function pointDistance(a: MapPoint, b: MapPoint): number {
+  const arc = Math.sin((b.lat - a.lat) * radians / 2) ** 2
+    + Math.cos(b.lat * radians) * Math.cos(a.lat * radians) * Math.sin((b.lng - a.lng) * radians / 2) ** 2;
+  return 2 * 6371.0088 * Math.asin(Math.sqrt(Math.min(1, arc)));
+}
+
 export function trackDistance(track: RouteTrack): number {
-  const radians = Math.PI / 180;
-  return track.segments.reduce((total, segment) => total + segment.reduce((km, point, index) => {
-    if (!index) return km;
-    const previous = segment[index - 1];
-    const arc = Math.sin((point.lat - previous.lat) * radians / 2) ** 2
-      + Math.cos(point.lat * radians) * Math.cos(previous.lat * radians)
-        * Math.sin((point.lng - previous.lng) * radians / 2) ** 2;
-    return km + 2 * 6371.0088 * Math.asin(Math.sqrt(Math.min(1, arc)));
-  }, 0), 0);
-}
-
-export function routeLink(raw: string | null | undefined): URL | null {
-  try {
-    if (!raw) return null;
-    const url = new URL(raw);
-    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-export function isNakarte(url: URL): boolean {
-  return url.hostname === 'nakarte.me' || url.hostname === 'www.nakarte.me';
+  return track.segments.reduce((total, segment) => total + segment.reduce((km, point, index) =>
+    km + (index ? pointDistance(segment[index - 1], point) : 0), 0), 0);
 }
 
 const children = (element: Element, name: string) => Array.from(element.children).filter(child => child.localName === name);

@@ -21,3 +21,20 @@ def test_route_assessment_preserves_the_manual_result_and_methodology():
     report = itinerary_report(route)
     assert report["obstacle_points"] == 6 and report["obstacles_without_points"] == 1
     assert route.assessment.category == "II" and route.assessment.overall_score == 12
+
+
+def test_reports_linked_stages_without_adding_fallback_route_to_the_main_distance():
+    track = {"waypoints": [
+        {"id": "start", "name": "Старт", "lat": 67, "lng": 33},
+        {"id": "finish", "name": "Финиш", "lat": 67.1, "lng": 33},
+    ]}
+    route = Itinerary(stages=[
+        Stage(title="Основная", distance_source="track", distance_km=11.12,
+              track_link={"branch": "main_route", "from_id": "start", "to_id": "finish"}),
+        Stage(title="Запасная", distance_source="track", distance_km=14,
+              track_link={"branch": "simplified_route", "from_id": "start", "to_id": "finish"}),
+    ], map_tracks={"main_route": track, "simplified_route": track})
+    report = itinerary_report(route)
+    assert [stage["km"] for stage in report["stages"]] == [11.1, 14]
+    assert report["all"]["km"] == 11.1
+    assert Itinerary.model_validate_json(route.model_dump_json()) == route

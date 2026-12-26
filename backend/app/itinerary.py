@@ -6,6 +6,17 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+RouteBranch = Literal["main_route", "simplified_route"]
+
+
+class TrackStageLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    branch: RouteBranch
+    from_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    to_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+
+
 class Stage(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
 
@@ -16,7 +27,8 @@ class Stage(BaseModel):
     start_time: time | None = None
     end_time: time | None = None
     hiking: bool = True
-    distance_source: Literal["km", "map"] = "km"
+    distance_source: Literal["km", "map", "track"] = "km"
+    track_link: TrackStageLink | None = None
     distance_km: float | None = Field(default=None, ge=0, le=10000)
     map_cm: float | None = Field(default=None, ge=0, le=10000)
     ascent_m: int | None = Field(default=None, ge=0, le=100000)
@@ -26,9 +38,11 @@ class Stage(BaseModel):
     alternative: str = Field(default="", max_length=2000)
 
     @model_validator(mode="after")
-    def dates_in_order(self):
+    def validate_stage(self):
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValueError("Этап заканчивается раньше начала")
+        if (self.distance_source == "track") != (self.track_link is not None):
+            raise ValueError("Расстояние по треку должно быть связано с путевыми точками")
         return self
 
 
@@ -76,10 +90,12 @@ class RouteWaypoint(MapPoint):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     name: str = Field(min_length=1, max_length=120)
     stage_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    stage_stop: bool = True
+    snap_km: float | None = Field(default=None, ge=0)
+    snap_segment: int | None = Field(default=None, ge=0, lt=200)
 
 
 TrackSegment = Annotated[list[MapPoint], Field(min_length=2, max_length=12000)]
-RouteBranch = Literal["main_route", "simplified_route"]
 
 
 class RouteTrack(BaseModel):
@@ -115,11 +131,24 @@ class Itinerary(BaseModel):
         if any(point.stage_id is not None and point.stage_id not in stage_ids
                for track in self.map_tracks.values() for point in track.waypoints):
             raise ValueError("Путевая точка ссылается на отсутствующий этап")
+        stops = {branch: {point.id for point in track.waypoints} for branch, track in self.map_tracks.items()}
+        stage_pairs = set()
+        for stage in self.stages:
+            link = stage.track_link
+            if not link:
+                continue
+            pair = (link.branch, *sorted((link.from_id, link.to_id)))
+            if link.from_id == link.to_id or pair in stage_pairs:
+                raise ValueError("Каждая пара путевых точек должна определять один этап")
+            stage_pairs.add(pair)
+            if stage.distance_km is not None and not {link.from_id, link.to_id} <= stops.get(link.branch, set()):
+                raise ValueError("Этап по треку ссылается на отсутствующую путевую точку")
         return self
 
 
 def itinerary_report(itinerary: Itinerary):
     stages = []
+    main_stage_ids = {stage.id for stage in itinerary.stages if not stage.track_link or stage.track_link.branch == "main_route"}
     for stage in itinerary.stages:
         distance = stage.distance_km
         if stage.distance_source == "map":
@@ -138,8 +167,8 @@ def itinerary_report(itinerary: Itinerary):
 
     return {
         "stages": [{key: float(value) if isinstance(value, Decimal) else value for key, value in stage.items()} for stage in stages],
-        "all": totals(stages),
-        "hiking": totals([stage for stage in stages if stage["hiking"]]),
+        "all": totals([stage for stage in stages if stage["id"] in main_stage_ids]),
+        "hiking": totals([stage for stage in stages if stage["hiking"] and stage["id"] in main_stage_ids]),
         "obstacle_points": sum(item.count * item.points_each for item in itinerary.assessment.obstacles if item.points_each is not None),
         "obstacles_without_points": sum(item.points_each is None for item in itinerary.assessment.obstacles),
     }

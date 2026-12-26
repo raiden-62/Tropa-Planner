@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_TRACK, isNakarte, routeLink, serializeGpx, trackDistance } from './routeTrack';
+import { EMPTY_TRACK, serializeGpx, trackDistance } from './routeTrack';
 
 describe('route map tracks', () => {
   it('sums segments without assigning a distance to the gap between them', () => {
@@ -13,14 +13,6 @@ describe('route map tracks', () => {
   it('uses the shorter path when crossing the dateline', () => {
     expect(trackDistance({ ...EMPTY_TRACK, segments: [[{ lat: 0, lng: 179 }, { lat: 0, lng: -179 }]] }))
       .toBeCloseTo(222.39, 2);
-  });
-
-  it('preserves the full Nakarte fragment and checks the exact host', () => {
-    const link = routeLink('https://nakarte.me/#m=13/67/33&nktl=track');
-    expect(link?.hash).toBe('#m=13/67/33&nktl=track');
-    expect(isNakarte(link!)).toBe(true);
-    expect(isNakarte(routeLink('https://nakarte.me.example/')!)).toBe(false);
-    expect(routeLink('javascript:alert(1)')).toBeNull();
   });
 
   it('exports separate GPX segments and escapes waypoint text', () => {

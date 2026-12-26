@@ -31,7 +31,6 @@ def build_template(source: Trip, options: TemplateInput, organizer_name: str) ->
         participants=[Participant(name=organizer_name, role="Организатор", load_category=source.carry_categories[0].id)],
     )
     if options.copy_route:
-        draft.route_url = source.route_url
         draft.itinerary = source.itinerary.model_copy(deep=True)
         shift = draft.start_date - source.start_date
         route_stage_ids = {}
