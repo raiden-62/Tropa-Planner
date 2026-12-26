@@ -57,12 +57,9 @@
 .completion progress::-webkit-progress-value {background:#19765f}
 .issue-row {border-top:1px solid var(--line);align-items:flex-start}
 .issue-row details {flex:1}
-.issue-row summary,.manage-trip summary {padding:12px 0;cursor:pointer;font-weight:600}
-.issue-row summary::marker {color:#995315}
 .issue-row ul {margin:0 0 14px}
 .issue-row button,.field-book h2 button {color:#116551;font-weight:600;font-size:14px;padding-block:12px}
 .manage-trip {margin-left:auto}
-.manage-trip summary {font-size:13px;color:#50645b}
 .manage-trip button {margin:4px}
 .workflow-panel .workflow-actions {align-items:center}
 .load-preview button:hover,.completion:hover,.issue-row button:hover,.field-book h2 button:hover,.next-event:hover {color:#0e604e;text-decoration:underline}

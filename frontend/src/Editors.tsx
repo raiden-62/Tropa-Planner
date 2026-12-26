@@ -90,7 +90,7 @@ export function TripEditor({ trip, close, submit, busy, error }: { trip: Trip | 
         <label>Район похода<input maxLength={160} value={draft.region} onChange={e => set({ ...draft, region: e.target.value })} placeholder="Где будем идти" /></label>
         <div className="form-row"><label>Начало<input required type="date" value={draft.start_date} onChange={e => set({ ...draft, start_date: e.target.value, end_date: baseTrip ? summerEnd(e.target.value) : draft.end_date })} /></label><label>Окончание<input readOnly={baseTrip} required type="date" value={draft.end_date} onChange={e => set({ ...draft, end_date: e.target.value })} /></label></div>
         {trip && draft.start_date !== trip.start_date && <label className="choice"><input type="checkbox" checked={shiftStages} onChange={e => setShiftStages(e.target.checked)} />Сдвинуть даты этапов вместе с меню</label>}
-        <details open={!!trip}><summary style={{cursor:'pointer', fontWeight:600}}>Условия и заметки</summary>
+        <details open={!!trip}><summary>Условия и заметки</summary>
         <div className="form-fields">
         <div className="form-row">
           <label>Ночёвки<input readOnly={baseTrip} type="number" min={0} max={29} step={1} placeholder="По длительности похода" value={draft.overnights ?? ''} onChange={e => set({ ...draft, overnights: e.target.value === '' ? null : Number(e.target.value) })} /></label>
