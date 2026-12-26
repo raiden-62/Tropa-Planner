@@ -28,6 +28,7 @@ import FoodPlanning from './FoodPlanning';
 import Members from './Members';
 import LoadBreakdown from './LoadBreakdown';
 import PlanOptions from './PlanOptions';
+import MealProposal from './MealProposal';
 import { PersonalTasks, TripHistory, TripReadiness } from './PlannerWorkflow';
 import TripExports from './TripExports';
 import AccountGate, { Reauthenticate } from './Auth';
@@ -71,7 +72,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [modal, setModal] = useState<'account' | 'new' | 'settings' | 'participant' | 'gear' | 'generate' | 'distribute' | 'gear_only' | 'food_only' | 'food_balance' | 'equipment' | 'export' | null>(null);
+  const [modal, setModal] = useState<'account' | 'new' | 'settings' | 'participant' | 'gear' | 'generate' | 'distribute' | 'gear_only' | 'food_only' | 'food_balance' | 'equipment' | 'ai_meals' | 'export' | null>(null);
   const [expired, setExpired] = useState(false);
   const [inviteToken, setInviteToken] = useState(() => window.location.hash.startsWith('#invite=') ? window.location.hash.slice(8) : '');
   const [loaded, setLoaded] = useState(false);
@@ -325,7 +326,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
     if (!trip || !canBalance) return;
     edit(t => { if (participantId) t.assignments[id] = participantId; else { delete t.assignments[id]; t.locked_ids = t.locked_ids.filter(x => x !== id); } }, trip.locked_ids.includes(id) || !participantId);
   }
-  function openProposal(kind: 'generate' | 'distribute' | 'gear_only' | 'food_only' | 'food_balance' | 'equipment') {
+  function openProposal(kind: 'generate' | 'distribute' | 'gear_only' | 'food_only' | 'food_balance' | 'equipment' | 'ai_meals') {
     if (dirty) {
       setError('Сохраните изменения перед расчётом, чтобы сравнить варианты с текущим планом.');
       return;
@@ -511,6 +512,7 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
               initialView={view === 'food' ? viewFilter ? 'packing' : 'menu' : view} initialUnassigned={viewFilter === 'Без назначения'}
               trip={trip} edit={edit} editGrid={saveGridChange} onEditorActive={setGridInputActive} canEdit={may('food')} canBalance={canBalance}
               generate={may('food') || canBalance ? include => openProposal(include ? 'food_balance' : 'food_only') : undefined} assign={assign} toggle={togglePacked}
+              proposeMenu={may('food') ? () => openProposal('ai_meals') : undefined}
               mixtures={data?.mixtures} preparationTask={(canEdit || (active && duties.length > 0)) && !dirty && !busy ? async title => {
                 applySaved(await request<Envelope>(`/trips/${trip.id}/todos`, 'POST', { version: trip.version, title }));
               } : undefined}
@@ -594,6 +596,11 @@ function Workspace({ session, signedOut }: { session: AccountSession; signedOut:
       applySaved(result);
       setModal(null);
       setToast('Предложение применено и сохранено');
+    }} />}
+    {trip && modal === 'ai_meals' && <MealProposal trip={trip} close={close} applied={result => {
+      applySaved(result);
+      setModal(null);
+      setToast('Черновик меню применён и сохранён');
     }} />}
     {modal === 'export' && trip && data && <TripExports trip={trip} participantId={data.access.participant_id} dirty={dirty} current={distributionValid} close={close} />}
   </div>;

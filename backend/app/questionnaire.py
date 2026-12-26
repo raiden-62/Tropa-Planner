@@ -55,7 +55,7 @@ def preference_key(name: str) -> str:
     return " ".join(name.casefold().replace("ё", "е").split())
 
 
-def preference_rating(participant, kind: str, name: str):
+def preference_rating(participant, kind: str, name: str, *, include_survey: bool = False):
     preferences = getattr(participant, "preferences", [])
     key = preference_key(name)
     manual = next(
@@ -67,6 +67,8 @@ def preference_rating(participant, kind: str, name: str):
         return manual
     answers = getattr(participant, "food_answers", {})
     ratings = [answers[question].rating for question in ratings_by_product().get(key, []) if question in answers]
+    if include_survey and manual is None:
+        manual = next((rating for rating in ratings if rating is not None), None)
     return next((rating for rating in ("allergy", "avoid") if rating in ratings or manual == rating), manual)
 
 

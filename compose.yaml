@@ -19,6 +19,8 @@ services:
       INITIAL_TRIPS_FILE: /app/data/initial-trips.json
       APP_ORIGINS: ${APP_ORIGINS:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
     depends_on:
       db:
         condition: service_healthy

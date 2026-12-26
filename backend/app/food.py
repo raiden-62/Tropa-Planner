@@ -26,13 +26,13 @@ def derived_mixtures(trip):
     return mixture_report(trip, food_catalog()["products"])
 
 
-def meal_issues(trip, mixtures=None):
+def meal_issues(trip, mixtures=None, *, meals=None):
     from .questionnaire import BLOCKING_RATINGS, diet_conflict, preference_key, ratings_by_product
 
     issues = []
     mixtures = derived_mixtures(trip) if mixtures is None else mixtures
     restricted = {person.id: person for person in trip.participants if has_food_restrictions(person)}
-    for meal in trip.meals:
+    for meal in trip.meals if meals is None else meals:
         eaters = tuple(restricted[person_id] for person_id in meal_people(trip, meal) if person_id in restricted)
         heated = meal.requires_heat if meal.requires_heat is not None else meal.cooking_minutes > 0
         if heated and (trip.hot_meals == "none" or trip.hot_meals == "breakfast_dinner" and meal.kind not in {"Завтрак", "Ужин"}):

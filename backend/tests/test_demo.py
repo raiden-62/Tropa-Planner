@@ -25,19 +25,32 @@ def test_demo_accounts_share_prepared_trips_with_real_permissions(tmp_path):
             assert login.status_code == 200
             assert client.get("/api/auth/me").json()["user"]["id"] == "demo-login-" + key
             client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
-            assert {trip["id"] for trip in client.get("/api/trips").json()} == {"demo-login-summer"}
+            assert {trip["id"] for trip in client.get("/api/trips").json()} == {"demo-login-summer", "demo-login-menu-test"}
             trip = client.get("/api/trips/demo-login-summer").json()
             assert len(trip["trip"]["participants"]) == 7 and trip["trip"]["meals"] and trip["trip"]["gear"]
             assert trip["summary"]["distribution_valid"]
             assert trip["access"]["can_edit"] is can_edit
             assert set(trip["access"].get("permissions", [])) == permissions
+            menu_test = client.get("/api/trips/demo-login-menu-test").json()
+            test_trip = menu_test["trip"]
+            assert test_trip["title"] == "menu creation test trip"
+            assert (test_trip["start_date"], test_trip["end_date"]) == ("2027-07-23", "2027-07-25")
+            assert not any(test_trip[field] for field in ("meals", "skipped_meals", "gear", "todos", "assignments"))
+            assert len(test_trip["participants"]) == 7
+            assert menu_test["access"]["can_edit"] is can_edit
+            assert set(menu_test["access"].get("permissions", [])) == permissions
             if can_edit:
+                for person in test_trip["participants"]:
+                    assert person["questionnaire_complete"] and person["exclusions"] and person["food_answers"]
+                    assert any(rule["rating"] == "allergy" for rule in person["preferences"])
+                    assert any(rule["rating"] in {"love", "dislike"} for rule in person["preferences"])
                 updated = {**trip["trip"], "notes": "Тестовое изменение"}
                 assert client.put("/api/trips/demo-login-summer", json=updated).status_code == 200
             assert client.post("/api/auth/logout").status_code == 204
     with TestClient(create_app(url, demo_mode=True)) as client:
         client.post("/api/auth/demo", json={"account": "organizer"}, headers={"Origin": "http://testserver"})
         assert client.get("/api/trips/demo-login-summer").json()["trip"]["notes"] == "Тестовое изменение"
+        assert client.get("/api/trips/demo-login-menu-test").json()["trip"]["meals"] == []
 
 
 def test_summer_starter_and_finance_scope(tmp_path):

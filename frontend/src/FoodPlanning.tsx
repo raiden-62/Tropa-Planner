@@ -24,6 +24,7 @@ type Props = {
   initialView?: FoodView;
   initialUnassigned?: boolean;
   generate?: (include: boolean) => void;
+  proposeMenu?: () => void;
   assign: (id: string, person: string) => void;
   toggle: (item: Cargo) => void;
   splitPackage?: (item: Cargo, grams: number, carrier: string | null) => Promise<void>;
@@ -38,7 +39,7 @@ type Dialog = { kind: 'meal' | 'recipe'; meal: Meal | null; slot: Meal['kind']; 
   | { kind: 'purchase'; row?: ShoppingRow }
   | { kind: 'targets' };
 
-export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, canEdit, canBalance, initialView = 'menu', initialUnassigned = false, generate, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
+export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, canEdit, canBalance, initialView = 'menu', initialUnassigned = false, generate, proposeMenu, assign, toggle, splitPackage, mixtures = {}, preparationTask }: Props) {
   const [view, setView] = useState<FoodView>(initialView);
   const [catalogView, setCatalogView] = useState<'products' | 'recipes' | 'mixtures'>('products');
   const [selectedDay, setDay] = useState(1);
@@ -91,6 +92,7 @@ export default function FoodPlanning({ trip, edit, editGrid, onEditorActive, can
         {([['menu', 'Меню'], ['packing', 'Фасовка'], ['load', days < 4 ? 'Кто несёт' : 'Нагрузка'], ['norms', 'Нормы'], ['catalog', 'Продукты и рецепты']] as const).map(([id, label]) =>
           <button key={id} className={view === id ? 'selected' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
       </div>
+      {view === 'menu' && proposeMenu && <button className="button secondary" onClick={proposeMenu}>Предложить меню с ИИ</button>}
       {generate && <details><summary className="button primary">Распределить продукты</summary><div className="toolbar">
         <button className="button secondary" onClick={() => generate(true)}>С учётом снаряжения</button>
         <button className="button secondary" onClick={() => generate(false)}>Без учёта снаряжения</button>

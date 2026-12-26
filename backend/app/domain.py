@@ -209,9 +209,12 @@ def food_catalog() -> dict:
     return {"products": built_in_products(RECIPES), "recipes": [{"id": f"recipe_{index + 1}", "day": 1, **entry} for index, entry in enumerate(RECIPES)]}
 
 
-def recipe_preference(person, recipe) -> int:
+def recipe_preference(person, recipe, *, include_survey: bool = False) -> int:
     score = 2 * PREFERENCE_WEIGHTS.get(preference_rating(person, "meal", recipe["title"]), 0)
-    return score + sum(PREFERENCE_WEIGHTS.get(preference_rating(person, "product", i["name"]), 0) for i in recipe["ingredients"])
+    return score + sum(
+        PREFERENCE_WEIGHTS.get(preference_rating(person, "product", item["name"], include_survey=include_survey), 0)
+        for item in recipe["ingredients"]
+    )
 
 
 def compatible_recipe(recipe, person, mixtures=None) -> bool:

@@ -3,6 +3,8 @@ services:
     build: ./backend
     environment:
       TROPA_DEMO_MODE: "1"
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
     volumes:
       - sandbox_data:/app/demo-data
     healthcheck:

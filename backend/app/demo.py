@@ -8,11 +8,38 @@ from sqlalchemy.orm import Session
 from .access import MemberAccess
 from .auth import database, guard_credentials, hasher, issue_session
 from .db import Membership, TripRecord, User
-from .models import Model
+from .models import Model, Participant, Trip
 from .summer import ACCOUNTS, summer_trip
 
 USER_PREFIX = "demo-login-"
 router = APIRouter(prefix="/api/auth/demo", tags=["Демонстрация"])
+
+
+def menu_test_trip() -> Trip:
+    # Fictional dietary profiles with at least one common catalog option for every meal.
+    diets = {
+        "organizer": ("молоко", "Сухое молоко", "Гречневая каша с изюмом", "love", "13"),
+        "food": ("орехи", "Орехи", "Рисовая каша с курагой", "love", "17"),
+        "finance": ("глютен", "Макароны", "Картофель с сушёными грибами", "love", "14"),
+        "medic": ("рыба", "Рыба", "Рис с чечевицей и овощами", "love", "15"),
+        "repair": ("молоко", "Сыр", "Чечевичный суп", "love", "16"),
+        "member": ("глютен", "Галеты", "Картофель с сушёными грибами", "dislike", "17"),
+        "member2": ("орехи", "Шоколад тёмный", "Мюсли с фруктами без варки", "love", "18"),
+    }
+    participants = []
+    for key, (name, role, participant_id, _) in ACCOUNTS.items():
+        exclusion, allergen, dish, rating, question = diets[key]
+        participants.append(Participant(
+            id=participant_id, name=name, role=role, questionnaire_complete=True,
+            exclusions=[exclusion],
+            preferences=[
+                {"kind": "product", "name": allergen, "rating": "allergy"},
+                {"kind": "meal", "name": dish, "rating": rating},
+            ],
+            food_answers={question: {"rating": "eat"}},
+        ))
+    return Trip(id="demo-login-menu-test", title="menu creation test trip", start_date="2027-07-23",
+                end_date="2027-07-25", participants=participants)
 
 
 def seed_demo(db: Session):
@@ -22,19 +49,20 @@ def seed_demo(db: Session):
             db.add(User(id=user_id, name=name, email=f"{key}@tropa.example.test",
                         password_hash=hasher.hash(secrets.token_urlsafe(32))))
     db.flush()
-    if db.get(TripRecord, "demo-login-summer") is not None:
-        return
-    trip = summer_trip()
-    trip.version = 1
-    db.add(TripRecord(id=trip.id, version=1, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
-    db.flush()
-    for key, (_, _, participant_id, duties) in ACCOUNTS.items():
-        user_id = USER_PREFIX + key
-        db.add(Membership(trip_id=trip.id, user_id=user_id, participant_id=participant_id,
-                          role="organizer" if key == "organizer" else "member"))
-        if duties:
-            db.flush()
-            db.add(MemberAccess(trip_id=trip.id, user_id=user_id, duties=duties, grants=[]))
+    for trip_id, create_trip in (("demo-login-summer", summer_trip), ("demo-login-menu-test", menu_test_trip)):
+        if db.get(TripRecord, trip_id) is not None:
+            continue
+        trip = create_trip()
+        trip.version = 1
+        db.add(TripRecord(id=trip.id, version=1, payload=trip.model_dump(mode="json"), updated_at=datetime.now(timezone.utc)))
+        db.flush()
+        for key, (_, _, participant_id, duties) in ACCOUNTS.items():
+            user_id = USER_PREFIX + key
+            db.add(Membership(trip_id=trip.id, user_id=user_id, participant_id=participant_id,
+                              role="organizer" if key == "organizer" else "member"))
+            if duties:
+                db.flush()
+                db.add(MemberAccess(trip_id=trip.id, user_id=user_id, duties=duties, grants=[]))
 
 
 @router.get("")
