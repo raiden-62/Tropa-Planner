@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 from .access import MemberAccess
 from .auth import database, guard_credentials, hasher, issue_session
 from .db import Membership, TripRecord, User
+from .expenses import ExpenseRecord
 from .models import Model, Participant, Trip
+from .presentation import PRESENTATION_TRIP_ID, presentation_expenses, presentation_trip
 from .summer import ACCOUNTS, summer_trip
 
 USER_PREFIX = "demo-login-"
@@ -49,7 +51,11 @@ def seed_demo(db: Session):
             db.add(User(id=user_id, name=name, email=f"{key}@tropa.example.test",
                         password_hash=hasher.hash(secrets.token_urlsafe(32))))
     db.flush()
-    for trip_id, create_trip in (("demo-login-summer", summer_trip), ("demo-login-menu-test", menu_test_trip)):
+    for trip_id, create_trip in (
+        ("demo-login-summer", summer_trip),
+        ("demo-login-menu-test", menu_test_trip),
+        (PRESENTATION_TRIP_ID, presentation_trip),
+    ):
         if db.get(TripRecord, trip_id) is not None:
             continue
         trip = create_trip()
@@ -63,6 +69,15 @@ def seed_demo(db: Session):
             if duties:
                 db.flush()
                 db.add(MemberAccess(trip_id=trip.id, user_id=user_id, duties=duties, grants=[]))
+        if trip_id == PRESENTATION_TRIP_ID:
+            people = {person.id: person.name for person in trip.participants}
+            for expense in presentation_expenses(trip):
+                payload = expense.model_dump(mode="json", exclude={"id", "version"})
+                involved = set(expense.shares)
+                if expense.payer is not None:
+                    involved.add(expense.payer)
+                db.add(ExpenseRecord(plan_id=trip.id, id=expense.id, author_id=USER_PREFIX + "finance",
+                                     version=1, payload={**payload, "names": {pid: people[pid] for pid in involved}}))
 
 
 @router.get("")

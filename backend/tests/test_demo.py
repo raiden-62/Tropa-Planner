@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
+from backend.app.presentation import PRESENTATION_TRIP_ID
 
 
 def test_normal_instance_has_no_demo_accounts_or_shortcut(tmp_path):
@@ -25,7 +26,9 @@ def test_demo_accounts_share_prepared_trips_with_real_permissions(tmp_path):
             assert login.status_code == 200
             assert client.get("/api/auth/me").json()["user"]["id"] == "demo-login-" + key
             client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
-            assert {trip["id"] for trip in client.get("/api/trips").json()} == {"demo-login-summer", "demo-login-menu-test"}
+            assert {trip["id"] for trip in client.get("/api/trips").json()} == {
+                "demo-login-summer", "demo-login-menu-test", PRESENTATION_TRIP_ID,
+            }
             trip = client.get("/api/trips/demo-login-summer").json()
             assert len(trip["trip"]["participants"]) == 7 and trip["trip"]["meals"] and trip["trip"]["gear"]
             assert trip["summary"]["distribution_valid"]
@@ -40,6 +43,22 @@ def test_demo_accounts_share_prepared_trips_with_real_permissions(tmp_path):
             assert menu_test["access"]["can_edit"] is can_edit
             assert set(menu_test["access"].get("permissions", [])) == permissions
             if can_edit:
+                root = f"/api/trips/{PRESENTATION_TRIP_ID}"
+                presentation = client.get(root).json()
+                plan = presentation["trip"]
+                assert plan["title"] == "Мещёра · три дня вдоль Пры"
+                assert len(plan["participants"]) == 7 and len(plan["meals"]) == 12
+                assert all(person["profile"]["last_name"] for person in plan["participants"])
+                assert presentation["summary"]["distribution_valid"]
+                assert len(plan["itinerary"]["stages"]) == 3
+                assert len(plan["itinerary"]["map_tracks"]["main_route"]["waypoints"]) == 4
+                members = client.get(root + "/members").json()["members"]
+                assert len(members) == 7 and all(member["email"].endswith(".test") for member in members)
+                expenses = client.get(root + "/expenses").json()
+                assert len(expenses["entries"]) == 7
+                assert expenses["posted"] == 2_791_000 and expenses["draft"] == 175_000
+                assert len(expenses["balances"]) == 7
+                assert sum(row["balance"] for row in expenses["balances"].values()) == 0
                 for person in test_trip["participants"]:
                     assert person["questionnaire_complete"] and person["exclusions"] and person["food_answers"]
                     assert any(rule["rating"] == "allergy" for rule in person["preferences"])
